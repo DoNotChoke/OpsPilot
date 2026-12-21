@@ -23,9 +23,6 @@ STANDARD_TARGETS = [
 ]
 
 TODO_TARGETS = [
-    ("cluster-up", "P0-03"),
-    ("cluster-down", "P0-03"),
-    ("status", "P0-03"),
     ("up", "P0-04"),
     ("down", "P0-04"),
     ("port-forward", "P0-05"),

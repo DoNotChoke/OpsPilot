@@ -8,6 +8,9 @@ SCENARIO ?=
 SCENARIOS ?=
 RUNS ?= 1
 
+CLUSTER := opspilot
+KUBE_CONTEXT := kind-$(CLUSTER)
+
 todo = @echo "TODO: $(1) not implemented yet (task $(2))"
 
 .PHONY: help hooks check-arm64 fmt lint typecheck test test-int \
@@ -40,14 +43,21 @@ test: ## Unit tests (skips integration)
 test-int: ## Integration tests against real backends on kind
 	$(call todo,test-int,P1-04)
 
-cluster-up: ## Create the opspilot kind cluster
-	$(call todo,cluster-up,P0-03)
+cluster-up: ## Create the opspilot kind cluster (idempotent)
+	uv run python scripts/preflight.py
+	@if kind get clusters 2>/dev/null | grep -qx '$(CLUSTER)'; then \
+		echo "cluster $(CLUSTER) already exists, only exporting kubeconfig"; \
+		kind export kubeconfig --name $(CLUSTER); \
+	else \
+		kind create cluster --config infra/kind/cluster.yaml --wait 180s; \
+	fi
+	kubectl --context $(KUBE_CONTEXT) wait --for=condition=Ready nodes --all --timeout=180s
 
-cluster-down: ## Delete the opspilot kind cluster
-	$(call todo,cluster-down,P0-03)
+cluster-down: ## Delete the opspilot kind cluster (leaves other clusters alone)
+	kind delete cluster --name $(CLUSTER)
 
-status: ## Pods per namespace + requests.memory vs budget
-	$(call todo,status,P0-03)
+status: ## Pods per namespace + requests.memory vs budget (PROFILE=...)
+	uv run python scripts/status.py --context $(KUBE_CONTEXT) --profile $(PROFILE)
 
 up: ## Enable a profile via ArgoCD (PROFILE=core|agent|data|ml)
 	$(call todo,up PROFILE=$(PROFILE),P0-04)
