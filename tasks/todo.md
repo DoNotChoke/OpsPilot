@@ -26,30 +26,30 @@
 
 ---
 
-## T1: git init + uv workspace + `make lint test` xanh  *(P0-01)*
+## T1: git init + uv workspace + `make lint test` xanh ✅ *(P0-01)*
 **Description:** Initialize git (branch `main`, first commit containing the 3 spec files). Create branch `feat/P0-01-scaffold`. Set up a Python 3.12 uv workspace at the root, configure ruff (format + check), mypy strict for `services/` and `evals/`, and pytest (+ hypothesis, pytest-asyncio). Create the directory tree per PROJECT §11; empty directories get a `.gitkeep` or a one-line README. Create a Makefile with all standard targets from CLAUDE.md §3; unimplemented targets print `TODO: <target> (task Pxx-yy)` and exit 0. Create `.gitignore` (`.env`, `.venv`, `data/`, `evals/reports/`) and `.env.example` (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`). Delete the old 3.13 `.venv`, then run `uv sync`.
 **Acceptance criteria:**
-- [ ] `make lint test typecheck` exits 0 on the near-empty repo (with at least 1 sanity test so pytest does not return exit code 5).
-- [ ] `uv run python --version` ra 3.12.x.
-- [ ] `make help` lists all targets from CLAUDE.md §3 (plus `test-int`).
+- [x] `make lint test typecheck` exits 0 on the near-empty repo (with at least 1 sanity test so pytest does not return exit code 5).
+- [x] `uv run python --version` ra 3.12.x.
+- [x] `make help` lists all targets from CLAUDE.md §3 (plus `test-int`).
 **Verification:**
-- [ ] `make lint test typecheck`
-- [ ] Manual: `make chaos SCENARIO=S01` prints TODO with the task id.
+- [x] `make lint test typecheck`
+- [x] Manual: `make chaos SCENARIO=S01` prints TODO with the task id.
 **Depends on:** T0
 **Files:** `pyproject.toml`, `uv.lock`, `Makefile`, `.gitignore`, `.env.example`, `tests/test_sanity.py`, the `.gitkeep` files
 **Size:** M
 
-## T2: pre-commit + gitleaks  *(P0-01)*
+## T2: pre-commit + gitleaks ✅ *(P0-01)*
 **Description:** Create `.pre-commit-config.yaml` with these hooks: ruff (format + check), gitleaks, end-of-file-fixer, trailing-whitespace, check-yaml (multi-doc allowed), check-added-large-files. Add `make hooks` to install the hooks. Write a verification script: create a file containing a fake secret in a temp directory (e.g. a self-generated sample AWS key `AKIA…`), stage it, then confirm the commit is blocked.
 **Acceptance criteria:**
-- [ ] `pre-commit run --all-files` xanh.
-- [ ] Committing a file containing a fake secret is blocked by gitleaks (with output as evidence).
+- [x] `pre-commit run --all-files` xanh.
+- [x] Committing a file containing a fake secret is blocked by gitleaks (with output as evidence).
 **Verification:** `scripts/verify-secret-block.sh` (runs in a temporary git worktree, leaves no trace), output pasted into `docs/evidence/P0-01/`.
 **Depends on:** T1
 **Files:** `.pre-commit-config.yaml`, `.gitleaks.toml` (if an allowlist is needed), `scripts/verify-secret-block.sh`, `Makefile`
 **Size:** S
 
-## T3: Docs skeleton + GitHub Actions CI → **closes P0-01**
+## T3: Docs skeleton + GitHub Actions CI → **closes P0-01** ✅
 **Description:** Create the following docs files:
 - `docs/progress.md` (in the CLAUDE.md §8 format, with a P0-01 entry).
 - `docs/adr/0001-record-architecture-decisions.md`.
@@ -59,9 +59,9 @@
 
 Create `.github/workflows/ci.yml`: runs on PRs and pushes to main; sets up uv, then runs `make lint typecheck test`, plus a gitleaks job. Close the task: ROADMAP P0-01 → `[x]`, commit `chore(repo): scaffold ...`.
 **Acceptance criteria:**
-- [ ] `actionlint` is clean on the workflow.
-- [ ] All the docs files above exist; `docs/evidence/P0-01/README.md` contains the `make lint test` output and the blocked-secret output.
-- [ ] ROADMAP P0-01 `[x]`, with results recorded in progress.
+- [x] `actionlint` is clean on the workflow.
+- [x] All the docs files above exist; `docs/evidence/P0-01/README.md` contains the `make lint test` output and the blocked-secret output.
+- [x] ROADMAP P0-01 `[x]`, with results recorded in progress.
 **Verification:** `actionlint`; `make lint test`; if a remote exists (Q3), check that CI is green on the PR.
 **Depends on:** T1, T2
 **File:** `docs/progress.md`, `docs/adr/0001-*.md`, `docs/limitations.md`, `versions.md`, `.github/workflows/ci.yml`, `docs/evidence/P0-01/README.md`

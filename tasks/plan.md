@@ -92,12 +92,12 @@ T0 Machine setup (human approves tool installs, settles the runtime)
 Details (acceptance criteria, verification steps, expected files) are in `tasks/todo.md`.
 
 ### Step 0: Setup
-- [ ] T0: Machine setup (runtime, tools, Python 3.12) — *needs the user*
+- [x] T0: Machine setup (runtime, tools, Python 3.12) — *needs the user*
 
 ### Phase A: Repo and tooling (P0-01, P0-02)
-- [ ] T1: git init + uv workspace + `make lint test` xanh
-- [ ] T2: pre-commit + gitleaks block a fake secret
-- [ ] T3: Docs skeleton + GitHub Actions CI → **closes P0-01**
+- [x] T1: git init + uv workspace + `make lint test` xanh
+- [x] T2: pre-commit + gitleaks block a fake secret
+- [x] T3: Docs skeleton + GitHub Actions CI → **closes P0-01**
 - [ ] T4: `versions.md` with the full table + arm64 column → **closes P0-02**
 
 ### Checkpoint A

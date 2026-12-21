@@ -50,7 +50,7 @@ gantt
 
 ## Phase 0 — Foundation (week 1)
 
-### [ ] P0-01 Scaffold repo
+### [x] P0-01 Scaffold repo
 - **Goal:** repo structured as in PROJECT §11, tooling works.
 - **Depends on:** —
 - **Work:** uv workspace; `ruff`, `mypy`, `pytest`, pre-commit (ruff, gitleaks, end-of-file); `.gitignore`, `.env.example`; Makefile with empty targets that print "TODO"; `docs/progress.md`, `docs/adr/0001-record-architecture-decisions.md`, `docs/limitations.md`; GitHub Actions runs `make lint test` on PRs.
