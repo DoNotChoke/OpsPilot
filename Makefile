@@ -10,7 +10,7 @@ RUNS ?= 1
 
 todo = @echo "TODO: $(1) not implemented yet (task $(2))"
 
-.PHONY: help hooks fmt lint typecheck test test-int \
+.PHONY: help hooks check-arm64 fmt lint typecheck test test-int \
 	cluster-up cluster-down up down status build llm-smoke chaos eval port-forward
 
 help: ## List targets
@@ -19,6 +19,9 @@ help: ## List targets
 
 hooks: ## Install the pre-commit hook into .git/hooks
 	uv run pre-commit install
+
+check-arm64: ## Check whether images in scripts/arm64-images.txt have linux/arm64
+	uv run python scripts/check_arm64.py
 
 fmt: ## Auto-format code with ruff
 	uv run ruff format .

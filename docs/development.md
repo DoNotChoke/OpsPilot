@@ -25,6 +25,10 @@ make lint typecheck test
 | `test-int` | integration tests against real backends on kind (from P1-04) |
 | `fmt` | auto-format + autofix |
 | `hooks` | install pre-commit |
+| `check-arm64` | checks each image in `scripts/arm64-images.txt` for `linux/arm64` using `docker buildx imagetools inspect --raw` (registry read-only). When changing a version in `versions.md`, update this list and rerun |
+
+## Script Python trong `scripts/`
+`scripts/` is on pytest's `pythonpath` and mypy's `mypy_path`, so tests in `tests/scripts/` can import directly (e.g. `from check_arm64 import ...`). Pure functions (parsing, classification) must have unit tests that make no network calls; external CLI calls are injected as a `runner`.
 
 ## Code conventions
 - Every function has a 1–2 line docstring; few comments, only to explain "why".

@@ -1,0 +1,99 @@
+# Image list for `make check-arm64` (P0-02). Format: <component> <image-ref>
+# Taken from `helm template` of the charts pinned in versions.md (default values), plus the
+# job/runtime images needed by later tasks. When changing a version in versions.md, update it here.
+
+kind kindest/node:v1.37.0
+argocd quay.io/argoproj/argocd:v3.6.7
+argocd public.ecr.aws/docker/library/redis:8.10.1-alpine
+
+kube-prometheus-stack quay.io/prometheus/prometheus:v3.17.0-distroless
+kube-prometheus-stack quay.io/prometheus-operator/prometheus-operator:v0.96.0
+kube-prometheus-stack quay.io/prometheus-operator/prometheus-config-reloader:v0.96.0
+kube-prometheus-stack quay.io/prometheus/alertmanager:v0.35.1-distroless
+kube-prometheus-stack quay.io/prometheus/node-exporter:v1.13.1-distroless
+kube-prometheus-stack registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0
+kube-prometheus-stack ghcr.io/jkroepke/kube-webhook-certgen:1.11.3
+kube-prometheus-stack quay.io/kiwigrid/k8s-sidecar:2.18.0
+
+loki docker.io/grafana/loki:3.7.11
+loki docker.io/library/memcached:1.6.47-alpine
+loki docker.io/nginx/nginx-unprivileged:1.31.11-alpine3.24
+tempo docker.io/grafana/tempo:3.1.2
+grafana docker.io/grafana/grafana:13.4.0-distroless
+otel-collector otel/opentelemetry-collector-contrib:0.167.0
+
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-ad
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-cart
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-checkout
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-currency
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-email
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-frontend
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-frontend-proxy
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-image-provider
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-load-generator
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-payment
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-product-catalog
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-quote
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-recommendation
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-shipping
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-flagd-ui
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-opamp-server
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-telemetry-docs
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-accounting
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-fraud-detection
+otel-demo ghcr.io/open-telemetry/demo:3.2.0-kafka
+otel-demo ghcr.io/open-feature/flagd:v0.19.0
+otel-demo ghcr.io/valkey-io/valkey:9.2.1-alpine3.24  # gitleaks:allow (image name contains "key", not a secret)
+otel-demo postgres:19.0
+otel-demo busybox:latest
+
+kagent ghcr.io/kagent-dev/kagent/controller:1.1.0
+kagent ghcr.io/kagent-dev/kagent/ui:1.1.0
+kagent ghcr.io/kagent-dev/kagent/tools:0.3.2
+kagent ghcr.io/kagent-dev/kagent/golang-adk:1.1.0
+agentgateway cr.agentgateway.dev/controller:v1.8.1
+agentgateway cr.agentgateway.dev/agentgateway:v1.8.1
+
+chaos-mesh cr.chaos-mesh.dev/chaos-mesh/chaos-mesh:v2.8.10
+chaos-mesh cr.chaos-mesh.dev/chaos-mesh/chaos-daemon:v2.8.10
+chaos-mesh cr.chaos-mesh.dev/chaos-mesh/chaos-dashboard:v2.8.10
+chaos-mesh cr.chaos-mesh.dev/chaos-mesh/chaos-coredns:v0.2.8
+
+strimzi quay.io/strimzi/operator:1.4.0
+flink-operator apache/flink-kubernetes-operator:1.16.1
+flink-operator ghcr.io/apache/flink-kubernetes-operator:1c895a3
+flink-operator flink:2.3.1
+spark-operator ghcr.io/kubeflow/spark-operator/controller:2.6.1
+airflow apache/airflow:3.2.2
+airflow apache/airflow:3.4.1
+airflow docker.io/bitnamilegacy/postgresql:16.1.0-debian-11-r15
+airflow redis:7.2-bookworm
+airflow quay.io/prometheus/statsd-exporter:v0.30.0
+trino trinodb/trino:484
+lakekeeper quay.io/lakekeeper/catalog:v0.15.3
+
+minio quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+minio docker.io/minio/minio:latest
+minio cgr.dev/chainguard/minio:latest
+minio-alt ghcr.io/chrislusf/seaweedfs:4.59
+minio-alt dxflrs/garage:v2.6.0
+minio-alt rustfs/rustfs:1.1.0
+
+feast quay.io/feastdev/feature-server:0.69.0
+kfp ghcr.io/kubeflow/kfp-api-server:2.18.3
+kfp ghcr.io/kubeflow/kfp-persistence-agent:2.18.3
+kfp ghcr.io/kubeflow/kfp-scheduled-workflow-controller:2.18.3
+kfp ghcr.io/kubeflow/kfp-frontend:2.18.3
+kfp ghcr.io/kubeflow/kfp-launcher:2.18.3
+kfp ghcr.io/kubeflow/kfp-driver:2.18.3
+kfp mysql:8.4.13
+kfp quay.io/argoproj/workflow-controller:v4.1.7
+kfp quay.io/argoproj/argoexec:v4.1.7
+mlflow ghcr.io/mlflow/mlflow:v3.19.0
+mlflow burakince/mlflow:3.16.0
+kserve kserve/kserve-controller:v0.21.0
+kserve kserve/storage-initializer:v0.21.0
+kserve kserve/lgbserver:v0.21.0
+kserve kserve/sklearnserver:v0.21.0
+kserve quay.io/brancz/kube-rbac-proxy:v0.18.0
+vllm vllm/vllm-openai:v0.35.0
