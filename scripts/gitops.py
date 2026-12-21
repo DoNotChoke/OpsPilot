@@ -87,9 +87,13 @@ def branch_push_problem(branch: str, local_sha: str, remote_sha: str | None) -> 
 
 
 def pending_apps(apps: Sequence[App], revision_sha: str | None) -> list[str]:
-    """List apps that are not yet Synced + Healthy (at `revision_sha`, when given)."""
+    """List apps not Synced + Healthy (at `revision_sha`) and declared children not created."""
     pending = []
+    names = {app["metadata"]["name"] for app in apps}
     for app in apps:
+        for res in app.get("status", {}).get("resources", []):
+            if res.get("kind") == "Application" and res["name"] not in names:
+                pending.append(f"{res['name']}: not created")
         status = app.get("status", {})
         sync = status.get("sync", {}).get("status", "Unknown")
         health = status.get("health", {}).get("status", "Unknown")

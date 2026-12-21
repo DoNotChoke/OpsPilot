@@ -138,6 +138,17 @@ def test_pending_handles_apps_without_status_yet() -> None:
     assert pending_apps([{"metadata": {"name": "new"}}], None) == ["new: Unknown/Unknown"]
 
 
+def test_pending_lists_children_a_root_declares_but_are_missing() -> None:
+    """A synced root whose child Application does not exist yet is not done."""
+    root = app("root-core", "Synced", "Healthy")
+    root["status"]["resources"] = [
+        {"kind": "Application", "name": "nginx-smoke"},
+        {"kind": "ConfigMap", "name": "ignored"},
+    ]
+    assert pending_apps([root], "abc") == ["nginx-smoke: not created"]
+    assert pending_apps([root, app("nginx-smoke", "Synced", "Healthy")], "abc") == []
+
+
 def render_chart(profile: str) -> list[dict[str, Any]]:
     """Render the apps chart for one profile and parse the manifests."""
     out = subprocess.run(
