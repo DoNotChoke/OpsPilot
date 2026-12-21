@@ -104,8 +104,8 @@ Details (acceptance criteria, verification steps, expected files) are in `tasks/
 - [ ] `make lint test` green; pre-commit blocks secrets; `versions.md` complete; user review
 
 ### Phase B: Cluster and GitOps (P0-03, P0-04)
-- [ ] T5: kind cluster `opspilot` + `make cluster-up/down` + preflight RAM
-- [ ] T6: `make status` + `infra/profiles.yaml` → **closes P0-03**
+- [x] T5: kind cluster `opspilot` + `make cluster-up/down` + preflight RAM
+- [x] T6: `make status` + `infra/profiles.yaml` → **closes P0-03**
 - [ ] T7: ArgoCD core + git server trong cluster + ADR 0002
 - [ ] T8: `make up/down PROFILE=` + test nginx app → **closes P0-04**
 

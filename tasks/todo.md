@@ -85,22 +85,23 @@ Create `.github/workflows/ci.yml`: runs on PRs and pushes to main; sets up uv, t
 
 ---
 
-## T5: kind cluster `opspilot` + cluster-up/down + preflight  *(P0-03)*
+## T5: kind cluster `opspilot` + cluster-up/down + preflight ✅ *(P0-03)*
 **Description:** Create `infra/kind/cluster.yaml`: 1 control-plane, node image pinned per `versions.md`, `extraPortMappings` 80/443, a note on the containerd socket for Chaos Mesh (to be verified in P1-08). Write the scripts:
 - `scripts/preflight.sh`: checks that docker is running, VM RAM ≥ 14 GiB, and the required tools are present.
 - `scripts/require-context.sh`: stops if the context ≠ `kind-opspilot`.
 
 Target `cluster-up`: runs preflight, then `kind create cluster --name opspilot`, idempotent (skips if the cluster already exists). Target `cluster-down`: deletes only the `opspilot` cluster and never touches other clusters. Write `docs/local-setup.md` (installing the runtime, allocating RAM, handling other clusters such as `kind-lab`).
 **Acceptance criteria:**
-- [ ] `make cluster-up && kubectl get nodes` shows `Ready`; running `make cluster-up` a second time does not error.
-- [ ] Preflight fails clearly when docker is stopped or RAM < 14 GiB (tested by faking values via env vars).
-- [ ] `make cluster-down` does not delete the `kind-lab` cluster.
+- [x] `make cluster-up && kubectl get nodes` shows `Ready`; running `make cluster-up` a second time does not error.
+- [x] Preflight fails clearly when docker is stopped or RAM < 14 GiB (tested by faking values via env vars).
+- [x] `make cluster-down` does not delete the `kind-lab` cluster. (`--name opspilot` is fixed; `kind-lab` was deleted in T0)
 **Verification:** run for real; bats or pytest tests for the preflight RAM parsing (if written in Python).
 **Depends on:** T0, T3
 **File:** `infra/kind/cluster.yaml`, `scripts/preflight.sh`, `scripts/require-context.sh`, `Makefile`, `docs/local-setup.md`
 **Size:** M
+**Deviation:** preflight written in Python (`scripts/preflight.py`, with unit tests); `require-context` moved to T7 (P0-04).
 
-## T6: `make status` + `infra/profiles.yaml` → **closes P0-03**
+## T6: `make status` + `infra/profiles.yaml` → **closes P0-03** (actually uses `infra/profiles.toml`) ✅
 **Description:**
 - `infra/profiles.yaml`: declares 4 profiles with budgets (core 6, agent 11, data 12, ml 10 GiB) and inheritance (`agent` includes `core`, `data` includes a trimmed-down core).
 - `scripts/status.py` (Python 3.12, mypy strict, run via `uv run`):
@@ -111,9 +112,9 @@ Target `cluster-up`: runs preflight, then `kind create cluster --name opspilot`,
   - Print a table, then compare the total against the budget.
   - Exit code: over budget → 2; pods missing requests → warning.
 **Acceptance criteria:**
-- [ ] `make status` runs on an empty cluster and prints totals per namespace along with the budget.
-- [ ] Unit tests for the quantity parser (including hypothesis property tests: round-trip and summation) and for the init container calculation.
-- [ ] Over budget (fake JSON fixture) → exit code 2 with a clear message.
+- [x] `make status` runs on an empty cluster and prints totals per namespace along with the budget.
+- [x] Unit tests for the quantity parser (including hypothesis property tests: round-trip and summation) and for the init container calculation.
+- [x] Over budget (fake JSON fixture) → exit code 2 with a clear message.
 **Verification:** `make test`; `make status` on kind; output goes into `docs/evidence/P0-03/`. Closes P0-03.
 **Depends on:** T5
 **File:** `infra/profiles.yaml`, `scripts/status.py`, `tests/scripts/test_status.py`, `tests/scripts/fixtures/pods.json`, `Makefile`

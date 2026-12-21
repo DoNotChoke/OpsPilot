@@ -33,3 +33,7 @@ evals/reports/
 .idea/
 .vscode/
 .DS_Store
+
+# Claude Code (agent worktrees, personal config)
+.claude/worktrees/
+.claude/settings.local.json

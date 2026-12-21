@@ -46,3 +46,27 @@
 - Airflow pinned at 3.2.2 (chart 1.22.0 default), not 3.4.1; the community MLflow chart is at 3.16.0 (latest is 3.19.0). Upgrading requires an ADR.
 - The OTel Demo minimal values were only read from the chart, not run for real yet (P0-06 will check). Unknown whether checkout works with an empty `KAFKA_ADDR`.
 - gitleaks flags a false-positive `generic-api-key` on the line `valkey:9.2.1-alpine3.24` in `scripts/arm64-images.txt` (the image name contains "key"). Added `# gitleaks:allow` for that line only.
+
+## P0-03 kind cluster + basic Makefile — 2026-12-21
+**Plan:**
+- `infra/kind/cluster.yaml`: 1 control-plane, node image pinned to `kindest/node:v1.37.0@sha256:a1ed…` (kind 0.33.0 default), ports 80/443, label `ingress-ready`.
+- `scripts/preflight.py`: checks required tools, that docker is running, and VM RAM ≥ 14 GiB; unit tests for the logic.
+- `make cluster-up` is idempotent (if the cluster exists, it only exports the kubeconfig + waits for Ready); `make cluster-down` deletes only `opspilot`.
+- `infra/profiles.toml` (stdlib `tomllib`, no added dependency): budgets for the 4 profiles.
+- `scripts/status.py`: parses quantities, computes each pod's effective requests.memory (init/sidecar/overhead), sums per namespace (including kube-system), compares against the budget, exits 2 when over; always uses `--context kind-opspilot`.
+- Test: unit + hypothesis cho parser quantity, fixture JSON cho pod; `docs/local-setup.md`.
+
+**Result:**
+- `make cluster-up` creates a Ready node (v1.37.0, arm64, containerd 2.3.4); re-running is idempotent; down → up rebuilds it in 25 seconds.
+- `make status` measures total requests per namespace against the budget: empty cluster 0.28 GiB / 6 GiB.
+- Exit codes 0/1/2 verified both by tests and on the real cluster; 43 tests in total.
+
+**Evidence:** docs/evidence/P0-03/
+
+**Notes / tech debt:**
+- Deviations from `tasks/todo.md`:
+  - Uses `profiles.toml` (stdlib) instead of `profiles.yaml`, to avoid adding a dependency.
+  - Preflight is written in Python to get unit tests.
+  - `require-context.sh` moved to P0-04 (when apply commands first appear); `status` always passes `--context kind-opspilot`.
+- The kind control-plane sets no memory requests, so `make status` reads about 0.5 GiB below actual RAM usage.
+- The active profile is currently passed via `PROFILE=`; it will be auto-detected from ArgoCD labels in P0-04.

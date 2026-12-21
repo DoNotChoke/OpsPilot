@@ -64,7 +64,7 @@ gantt
 - **Work:** look up the latest releases and record them in `versions.md`: kind, Kubernetes, ArgoCD, kube-prometheus-stack, Loki, Tempo, Grafana, OTel Collector, OTel Demo chart, kagent (chart + CRD API version), agentgateway, Chaos Mesh, Strimzi, Flink operator, Spark operator, Airflow chart, Trino, Lakekeeper, MinIO, Feast, KFP, MLflow, KServe, vLLM. For each component also note whether an arm64 image exists (yes/no/unknown).
 - **Acceptance:** `versions.md` table complete; every "no arm64" row has a workaround.
 
-### [ ] P0-03 kind cluster + basic Makefile
+### [x] P0-03 kind cluster + basic Makefile
 - **Goal:** `make cluster-up/down/status` works on OrbStack.
 - **Depends on:** P0-01
 - **Work:** `infra/kind/cluster.yaml` (1 control-plane, port mapping 80/443, `extraMounts` if Chaos Mesh needs it); script that checks VM RAM ≥ 14 GiB; `make status` prints total `requests.memory` per namespace against the profile budget; write OrbStack install instructions in `docs/local-setup.md`.
