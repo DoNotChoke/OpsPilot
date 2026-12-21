@@ -1,0 +1,16 @@
+# ArgoCD core does not create the `default` project (the API server normally does).
+# All OpsPilot Applications use this project; sourceRepos is an allowlist (add Helm repos as needed).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: opspilot
+spec:
+  description: OpsPilot components (ADR 0003)
+  sourceRepos:
+    - https://github.com/DoNotChoke/OpsPilot.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"

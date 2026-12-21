@@ -11,7 +11,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: opspilot
   source:
     repoURL: {{ $.Values.repoURL }}
     targetRevision: {{ $.Values.revision }}

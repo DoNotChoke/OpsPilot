@@ -5,6 +5,7 @@ kind: Kustomization
 namespace: argocd
 resources:
   - namespace.yaml
+  - appproject.yaml
   - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/core-install.yaml
 patches:
   - target: {kind: StatefulSet, name: argocd-application-controller}
