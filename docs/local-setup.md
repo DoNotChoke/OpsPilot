@@ -16,11 +16,12 @@ OrbStack only uses RAM when needed; 16 GiB is a ceiling, not reserved upfront. I
 brew install kind kubectl helm gitleaks actionlint argocd
 uv python install 3.12 && uv sync && make hooks
 ```
+- **kubectl version skew:** OrbStack links its own kubectl (v1.33.9) into `/usr/local/bin`, which comes before Homebrew's on the default PATH. That is four minor versions behind the v1.37 cluster (outside the ±1 support window). Check with `which -a kubectl`; put `/opt/homebrew/bin` first in PATH to use the Homebrew v1.37 client.
 
 ## 3. Cluster
 ```bash
 make cluster-up     # preflight → kind create (if missing) → wait for node Ready
-make status         # requests.memory per namespace vs budget (PROFILE=core by default)
+make status         # requests.memory per namespace vs budget (enabled profile by default)
 make cluster-down   # deletes only the opspilot cluster
 ```
 
@@ -38,7 +39,7 @@ make cluster-down   # deletes only the opspilot cluster
 - Exit codes: `0` within budget, `2` over budget, `1` error (invalid profile, kubectl failure).
 - The script always calls `kubectl --context kind-opspilot`, so it never reads another cluster by mistake, whatever the current-context is.
 - Containers without requests (outside `kube-system` and `local-path-storage`) are listed in the warning section.
-- From P0-04, the active profile will be taken from the ArgoCD Application label. For now it is passed via `PROFILE=`.
+- The budget is that of the enabled profile, read from the ArgoCD root Applications (`opspilot.io/root=true`, label `opspilot.io/profile`); with several, the largest budget wins; with none, `core`. `PROFILE=` overrides it. See `docs/gitops.md`.
 
 ## 5. What if there are other kind clusters?
 - OpsPilot targets always specify `--name opspilot` or `--context kind-opspilot`, so they never touch other clusters.

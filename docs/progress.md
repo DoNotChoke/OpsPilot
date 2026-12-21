@@ -88,3 +88,7 @@
 - `make status` detects active profiles from root Application labels.
 - Smoke component `nginx-smoke` in profile `core` (removed in P0-05).
 - Tests: profile chain resolution, root manifest rendering, pushed-branch check, active-profile detection; chart rendering via `helm template` (skipped when helm is missing).
+
+**Result:** `make up/down PROFILE=...` drives per-profile ArgoCD root apps from the pushed branch on GitHub. `up` waits until every app is Synced/Healthy at the origin commit; `down` cascades cleanly, and the `smoke` namespace is gone afterwards. `make status` picks the enabled profile's budget. Core profile: 0.81 GiB of 6 GiB (ArgoCD 528 Mi). Checkpoint B rebuilds from scratch in 1m41s with no manual steps. 83 tests; CI installs helm so the chart test runs there too.
+**Evidence:** docs/evidence/P0-04/
+**Notes / tech debt:** the chart only supports repo-path components (P0-05 adds upstream Helm charts). `make up` needs GitHub access and a pushed branch (L3). Bring profiles down top-down. OrbStack's kubectl v1.33 shadows Homebrew's v1.37 on PATH (docs/local-setup.md).

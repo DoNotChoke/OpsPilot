@@ -31,14 +31,14 @@ Phase 0 lays the foundation for every later phase, consisting of:
 
 ## Architecture decisions (proposed; finalized as ADRs during implementation)
 
-1. **Repo source for ArgoCD locally:** proposal is to run a **lightweight in-cluster git server** (namespace `gitops`, e.g. soft-serve or git-http-backend). `make up` will `git push` the current HEAD there before syncing. Rationale:
+1. **Repo source for ArgoCD locally:** *(superseded: ADR 0003 points ArgoCD at the public GitHub repo; no in-cluster git server.)* Original proposal was to run a **lightweight in-cluster git server** (namespace `gitops`, e.g. soft-serve or git-http-backend). `make up` will `git push` the current HEAD there before syncing. Rationale:
    - Keeps the same GitOps mechanism as on EKS.
    - No GitHub remote or credentials needed.
    - ArgoCD core has no API server, so `argocd app create --local` is awkward.
    - Fallback: point directly at the GitHub repo (if one exists, see Q3).
    - → ADR `0003-local-gitops-source.md` (T7; number 0002 is already taken by SeaweedFS).
-2. **Profile mechanism:** each profile has a root Application `root-<profile>` pointing to `infra/argocd/profiles/<profile>/` (a kustomization listing the child `Application`s).
-   - Child Applications carry the label `opspilot.io/profile-<p>: "true"` so `make status` knows which profile is active, and the finalizer `resources-finalizer.argocd.argoproj.io` so `make down` cascades the deletion.
+2. **Profile mechanism:** each profile has a root Application `root-<profile>` pointing to the Helm chart `infra/argocd/apps` (parameter `profile`), which renders the child `Application`s from `values.yaml` (as built; ADR 0003).
+   - Root and child Applications carry the label `opspilot.io/profile: <p>` so `make status` knows which profile is active, and the finalizer `resources-finalizer.argocd.argoproj.io` so `make down` cascades the deletion.
    - `make up PROFILE=agent` = apply `root-core` + `root-agent`. `make down PROFILE=agent` deletes only `root-agent`.
    - This still follows the app-of-apps + label approach described in ROADMAP P0-04. → recorded together in ADR 0003.
 3. **RAM budget defined in one place:** `infra/profiles.yaml` declares the budgets and profile inheritance (`agent` ⊃ `core`). `make status` (a tested Python script) reads this file.
@@ -54,7 +54,7 @@ Phase 0 lays the foundation for every later phase, consisting of:
 | Group | Estimate |
 |---|---|
 | kube-system (kind: coredns, kindnet, local-path…) | ~0.35 GiB |
-| ArgoCD core + git server | ~0.6 GiB |
+| ArgoCD core | ~0.5 GiB (measured 528 Mi) |
 | Prometheus (retention 2d) + operator + KSM + node-exporter + Alertmanager | ~1.1 GiB |
 | Grafana | ~0.2 GiB |
 | Loki + Tempo + OTel Collector | ~0.9 GiB |
@@ -73,7 +73,7 @@ T0 Machine setup (human approves tool installs, settles the runtime)
      ├─ P0-02 ── T4 versions.md (needs web)        ┐ can run in parallel
      └─ P0-03 ── T5 kind cluster-up/down + preflight┘
                   └─ T6 make status + profiles.yaml
-                      └─ P0-04 ── T7 ArgoCD core + in-cluster git server (risk spike)
+                      └─ P0-04 ── T7 ArgoCD core + GitHub source (risk spike)
                                    └─ T8 make up/down PROFILE + test nginx app
                                        └─ P0-05 ── T9  metrics: kube-prometheus-stack + Grafana
                                                     └─ T10 traces/logs: Loki + Tempo + OTel Collector
@@ -106,11 +106,12 @@ Details (acceptance criteria, verification steps, expected files) are in `tasks/
 ### Phase B: Cluster and GitOps (P0-03, P0-04)
 - [x] T5: kind cluster `opspilot` + `make cluster-up/down` + preflight RAM
 - [x] T6: `make status` + `infra/profiles.yaml` → **closes P0-03**
-- [ ] T7: ArgoCD core + git server trong cluster + ADR 0003
-- [ ] T8: `make up/down PROFILE=` + test nginx app → **closes P0-04**
+- [x] T7: ArgoCD core + GitHub source + ADR 0003
+- [x] T8: `make up/down PROFILE=` + test nginx app → **closes P0-04**
 
 ### Checkpoint B
-- [ ] `make cluster-down && make cluster-up && make up PROFILE=core` rebuilds from scratch; nginx can be toggled on/off; user review
+- [x] `make cluster-down && make cluster-up && make up PROFILE=core` rebuilds from scratch (1m41s); nginx can be toggled on/off
+- [ ] user review
 
 ### Phase C: Observability and the target system (P0-05, P0-06)
 - [ ] T9: trimmed-down kube-prometheus-stack + Grafana shows cluster metrics
@@ -143,6 +144,7 @@ Details (acceptance criteria, verification steps, expected files) are in `tasks/
 - **Q1 — Runtime:** use OrbStack. Installed, VM allocated `memory_mib=16384` (docker reports about 15.7 GiB, arch aarch64). Docker Desktop is still on the machine but turned off.
 - **Q2 — `kind-lab`:** deleted (`kind delete cluster --name lab`).
 - **Q3 — GitHub:** the user will create the repo later. For now there is only local git; CI is checked only with `actionlint`. ArgoCD uses the in-cluster git server.
+  - **Update:** the repo `github.com/DoNotChoke/OpsPilot` now exists, CI runs on it, and ArgoCD reads it directly (ADR 0003).
 - **Q4 — Merge:** the user reviews each `feat/*` branch first; the agent **does not merge** into `main` on its own.
 - **Q5 — Tools:** installed helm 4.3.3, gitleaks 8.30.1, actionlint 1.7.12, argocd 3.6.7, pre-commit 4.3.0, and Python 3.12.16 (via uv).
 

@@ -70,11 +70,12 @@ gantt
 - **Work:** `infra/kind/cluster.yaml` (1 control-plane, port mapping 80/443, `extraMounts` if Chaos Mesh needs it); script that checks VM RAM ≥ 14 GiB; `make status` prints total `requests.memory` per namespace against the profile budget; write OrbStack install instructions in `docs/local-setup.md`.
 - **Acceptance:** `make cluster-up && kubectl get nodes` shows Ready; `make status` runs.
 
-### [ ] P0-04 GitOps bootstrap (ArgoCD core + profile)
+### [x] P0-04 GitOps bootstrap (ArgoCD core + profile)
 - **Goal:** turn component groups on/off with `make up/down PROFILE=...`.
 - **Depends on:** P0-03
 - **Work:** install ArgoCD core; `infra/argocd/root.yaml` in app-of-apps style; each component is an `Application` labeled `profile=core|agent|data|ml`; `make up PROFILE=x` enables the apps with that label (plus core if the profile needs it), `make down` deletes the apps. The repo is loaded from a local path (ArgoCD points at an in-cluster git server, or `argocd app create --local`); document the approach in an ADR.
 - **Acceptance:** enable a test nginx app via the `core` profile, then disable it.
+- **As built:** ArgoCD reads the GitHub repo at the pushed branch; one `root-<profile>` app per profile renders child apps from the Helm chart `infra/argocd/apps` (ADR 0003, `docs/gitops.md`).
 
 ### [ ] P0-05 Observability core
 - **Goal:** Prometheus, Alertmanager, Loki, Tempo, Grafana, OTel Collector running within budget.
