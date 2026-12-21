@@ -258,7 +258,7 @@ gantt
 - **Work:** v2 backend for `get_service_health` (Feast online + anomaly score); tool `rank_root_cause` (KServe); `run_readonly_sql` (Trino, whitelist); fall back to v1 when the v2 backend fails (with a metric counting fallbacks).
 - **Acceptance:** contract tests stay green; agents can use the new tools without heavy prompt changes.
 
-### [ ] P4-02 alert-bridge qua Kafka + KEDA
+### [ ] P4-02 alert-bridge via Kafka + KEDA
 - **Depends on:** P4-01, P2-01
 - **Work:** alert-bridge publishes to `alerts`; a consumer opens A2A tasks; KEDA ScaledObject for agents and MCP servers (driven by Kafka lag or gateway RPS).
 - **Acceptance:** firing a burst of 20 alerts makes KEDA scale up and back down; no incident is lost.
@@ -297,7 +297,7 @@ gantt
 - **Work:** Vault + External Secrets for the LLM key and DB password; NetworkPolicy (MCP accepts traffic only from the gateway; agents can only reach the gateway); Kyverno policy preventing agent SAs from touching `kube-system` or deleting namespaces; targeted test: an agent tries to exceed its permissions → blocked.
 - **Acceptance:** policy table + evidence of blocking.
 
-### [ ] P5-04 Observability cho agent / LLM
+### [ ] P5-04 Observability for agents / LLM
 - **Depends on:** P4-02
 - **Work:** Grafana dashboards: shop SLO, data pipeline (Kafka lag, Flink checkpoint), ML (latency, PSI), LLM (TTFT, tokens/s, errors), agent (sessions, tool error rate, approval wait time, cost/incident); alerts for OpsPilot itself.
 - **Acceptance:** 5 dashboards with real data (screenshots).

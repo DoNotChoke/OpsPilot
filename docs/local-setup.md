@@ -25,7 +25,7 @@ make cluster-down   # deletes only the opspilot cluster
 ```
 
 - **Preflight** (`scripts/preflight.py`) stops if: `docker`, `kind`, `kubectl` or `helm` is missing; the docker daemon is not running; the VM has less than 14 GiB.
-- **Config** (`infra/kind/cluster.yaml`): 1 control-plane, node image pin digest (kind v0.33.0 → Kubernetes v1.37.0), port 80/443 map ra host, label `ingress-ready=true`.
+- **Config** (`infra/kind/cluster.yaml`): 1 control-plane, node image pin digest (kind v0.33.0 → Kubernetes v1.37.0), ports 80/443 mapped to the host, label `ingress-ready=true`.
 - `cluster-up` is **idempotent**: if the cluster already exists, it only re-exports kubeconfig and waits for Ready.
 - The first run takes about 2 minutes (pulling the node image); rebuilding with a warm cache takes about 25 seconds.
 

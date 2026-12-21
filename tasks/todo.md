@@ -26,11 +26,11 @@
 
 ---
 
-## T1: git init + uv workspace + `make lint test` xanh ✅ *(P0-01)*
+## T1: git init + uv workspace + `make lint test` green ✅ *(P0-01)*
 **Description:** Initialize git (branch `main`, first commit containing the 3 spec files). Create branch `feat/P0-01-scaffold`. Set up a Python 3.12 uv workspace at the root, configure ruff (format + check), mypy strict for `services/` and `evals/`, and pytest (+ hypothesis, pytest-asyncio). Create the directory tree per PROJECT §11; empty directories get a `.gitkeep` or a one-line README. Create a Makefile with all standard targets from CLAUDE.md §3; unimplemented targets print `TODO: <target> (task Pxx-yy)` and exit 0. Create `.gitignore` (`.env`, `.venv`, `data/`, `evals/reports/`) and `.env.example` (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`). Delete the old 3.13 `.venv`, then run `uv sync`.
 **Acceptance criteria:**
 - [x] `make lint test typecheck` exits 0 on the near-empty repo (with at least 1 sanity test so pytest does not return exit code 5).
-- [x] `uv run python --version` ra 3.12.x.
+- [x] `uv run python --version` prints 3.12.x.
 - [x] `make help` lists all targets from CLAUDE.md §3 (plus `test-int`).
 **Verification:**
 - [x] `make lint test typecheck`
@@ -42,7 +42,7 @@
 ## T2: pre-commit + gitleaks ✅ *(P0-01)*
 **Description:** Create `.pre-commit-config.yaml` with these hooks: ruff (format + check), gitleaks, end-of-file-fixer, trailing-whitespace, check-yaml (multi-doc allowed), check-added-large-files. Add `make hooks` to install the hooks. Write a verification script: create a file containing a fake secret in a temp directory (e.g. a self-generated sample AWS key `AKIA…`), stage it, then confirm the commit is blocked.
 **Acceptance criteria:**
-- [x] `pre-commit run --all-files` xanh.
+- [x] `pre-commit run --all-files` green.
 - [x] Committing a file containing a fake secret is blocked by gitleaks (with output as evidence).
 **Verification:** `scripts/verify-secret-block.sh` (runs in a temporary git worktree, leaves no trace), output pasted into `docs/evidence/P0-01/`.
 **Depends on:** T1
@@ -78,7 +78,7 @@ Create `.github/workflows/ci.yml`: runs on PRs and pushes to main; sets up uv, t
 **Size:** M
 
 ### ✅ Checkpoint A — Repo and tooling
-- [x] `make lint typecheck test` xanh; `pre-commit run --all-files` xanh
+- [x] `make lint typecheck test` green; `pre-commit run --all-files` green
 - [x] Evidence that the fake secret is blocked
 - [x] `versions.md` complete; limitations have workarounds (MinIO → SeaweedFS, ADR 0002)
 - [x] **User review** (2026-12-21, P0-01..P0-03 merged into main) (especially the kagent/agentgateway versions and the answers to Q3/Q4)

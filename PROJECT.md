@@ -40,7 +40,7 @@ The target system is the **OpenTelemetry Demo (Astronomy Shop)**, playing the ro
 flowchart LR
   subgraph SRC[Sources]
     SHOP[OTel Demo shop<br/>~15 service]
-    CHAOS[Fault injector<br/>Chaos Mesh + flagd<br/>ghi truth]
+    CHAOS[Fault injector<br/>Chaos Mesh + flagd<br/>records truth]
     ITSM[(ITSM Postgres)]
     DOCS[Runbook / postmortem]
   end
@@ -103,7 +103,7 @@ flowchart LR
 | Spark | bronze → silver → gold → features on Iceberg | jobs have unit tests |
 | Iceberg + Lakekeeper (REST catalog) + SeaweedFS (S3) | Lakehouse | EKS: S3. MinIO is discontinued, see ADR 0002 |
 | Trino | Query SQL; tool `run_readonly_sql` | whitelist query |
-| Airflow | DP1–DP3, materialize, rag_index, drift_monitor, nightly_chaos_eval | backfill theo logical date |
+| Airflow | DP1–DP3, materialize, rag_index, drift_monitor, nightly_chaos_eval | backfill by logical date |
 | Great Expectations + data contract + DLQ | Data quality checks | |
 | OpenLineage → Marquez (local) / DataHub (EKS) | Lineage | DataHub is too heavy for a local machine |
 
@@ -122,7 +122,7 @@ flowchart LR
 | Component | Role |
 |---|---|
 | vLLM (Qwen3-8B, tool-call parser) | Primary LLM, runs on a rented GPU machine, connected via tunnel |
-| agentgateway | Route `/v1` (LLM), `/mcp` (gom MCP server), `/a2a` (agent). API key/JWT, rate limit, che PII, A/B split |
+| agentgateway | Route `/v1` (LLM), `/mcp` (aggregates MCP servers), `/a2a` (agent). API key/JWT, rate limit, PII masking, A/B split |
 | kagent | CRD `Agent`, `ModelConfig`, `RemoteMCPServer`; UI; HITL (`requireApproval`) |
 | `opsdata-mcp` | Tools for reading operational data (health, topology, logs, traces, changes, ranker) |
 | `rag-mcp` | Hybrid search over runbooks / postmortems on pgvector |
@@ -151,7 +151,7 @@ sequenceDiagram
   INJ->>SHOP: inject fault (record truth: service, fault_type, t_start)
   SHOP-->>AM: anomalous metric/log → alert
   AM->>BR: webhook
-  BR->>BR: gom alert theo fingerprint + topology
+  BR->>BR: group alerts by fingerprint + topology
   BR->>CMD: A2A task (incident_id, alerts)
   CMD->>TRI: A2A: assess severity
   TRI-->>CMD: SEV, blast radius, affected SLOs
@@ -404,7 +404,7 @@ opspilot/
 ├── observability/          # dashboards, alert rules, OTel collector config
 ├── infra/
 │   ├── kind/               # kind config, OrbStack notes
-│   ├── argocd/             # app-of-apps, ApplicationSet theo profile
+│   ├── argocd/             # app-of-apps, ApplicationSet per profile
 │   ├── k8s/                # manifest chung, kyverno/, karpenter/
 │   ├── terraform/
 │   └── ansible/

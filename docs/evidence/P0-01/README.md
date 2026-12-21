@@ -2,7 +2,7 @@
 
 Environment: macOS arm64, uv 0.13.13, Python 3.12.16, gitleaks 8.30.1, actionlint 1.7.12, pre-commit 4.3.0.
 
-## 1. `make lint typecheck test` xanh
+## 1. `make lint typecheck test` green
 ```text
 $ make lint typecheck test
 12 files already formatted

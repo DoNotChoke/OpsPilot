@@ -95,7 +95,7 @@ Details (acceptance criteria, verification steps, expected files) are in `tasks/
 - [x] T0: Machine setup (runtime, tools, Python 3.12) — *needs the user*
 
 ### Phase A: Repo and tooling (P0-01, P0-02)
-- [x] T1: git init + uv workspace + `make lint test` xanh
+- [x] T1: git init + uv workspace + `make lint test` green
 - [x] T2: pre-commit + gitleaks block a fake secret
 - [x] T3: Docs skeleton + GitHub Actions CI → **closes P0-01**
 - [x] T4: `versions.md` with the full table + arm64 column → **closes P0-02**

@@ -54,7 +54,7 @@
 - `make cluster-up` is idempotent (if the cluster exists, it only exports the kubeconfig + waits for Ready); `make cluster-down` deletes only `opspilot`.
 - `infra/profiles.toml` (stdlib `tomllib`, no added dependency): budgets for the 4 profiles.
 - `scripts/status.py`: parses quantities, computes each pod's effective requests.memory (init/sidecar/overhead), sums per namespace (including kube-system), compares against the budget, exits 2 when over; always uses `--context kind-opspilot`.
-- Test: unit + hypothesis cho parser quantity, fixture JSON cho pod; `docs/local-setup.md`.
+- Test: unit + hypothesis tests for the quantity parser, JSON fixtures for pods; `docs/local-setup.md`.
 
 **Result:**
 - `make cluster-up` creates a Ready node (v1.37.0, arm64, containerd 2.3.4); re-running is idempotent; down → up rebuilds it in 25 seconds.
