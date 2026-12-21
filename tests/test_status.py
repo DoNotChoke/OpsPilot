@@ -7,6 +7,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from scripts.status import (
+    active_profile,
     containers_missing_requests,
     load_budgets,
     main,
@@ -169,3 +170,21 @@ def test_main_rejects_unknown_profile(tmp_path: Path, capsys: pytest.CaptureFixt
     pods_json = write_pods(tmp_path, [pod("a")])
     assert main(["--profile", "foo", "--pods-json", str(pods_json)]) == 1
     assert "foo" in capsys.readouterr().err
+
+
+BUDGETS = {"core": 6 * GI, "agent": 11 * GI, "data": 12 * GI, "ml": 10 * GI}
+
+
+def test_active_profile_defaults_to_core_without_roots() -> None:
+    """With no root apps deployed the report falls back to the core budget."""
+    assert active_profile([], BUDGETS) == "core"
+
+
+def test_active_profile_is_the_largest_enabled_profile() -> None:
+    """`make up PROFILE=agent` also deploys root-core; agent's budget is the one that applies."""
+    assert active_profile(["core", "agent"], BUDGETS) == "agent"
+
+
+def test_active_profile_ignores_unknown_labels() -> None:
+    """A root labeled with a profile missing from profiles.toml is skipped."""
+    assert active_profile(["bogus", "core"], BUDGETS) == "core"

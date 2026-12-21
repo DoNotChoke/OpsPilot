@@ -118,6 +118,23 @@ def load_budgets(path: Path) -> dict[str, int]:
     return {name: int(Decimal(str(p["budget_gib"])) * GIB) for name, p in profiles.items()}
 
 
+def active_profile(root_profiles: Iterable[str], budgets: Mapping[str, int]) -> str:
+    """Pick the enabled profile with the largest budget; core when nothing is enabled."""
+    known = [p for p in root_profiles if p in budgets]
+    return max(known, key=lambda p: budgets[p]) if known else "core"
+
+
+def _fetch_root_profiles(context: str) -> list[str]:
+    """Read profile labels of the ArgoCD root Applications (empty if ArgoCD is absent)."""
+    cmd = ["kubectl", "--context", context, "-n", "argocd", "get", "applications"]
+    cmd += ["-l", "opspilot.io/root=true", "-o", "json"]
+    result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        return []
+    items = json.loads(result.stdout)["items"]
+    return [str(a["metadata"]["labels"].get("opspilot.io/profile", "")) for a in items]
+
+
 def _fetch_pods(context: str, pods_json: Path | None) -> list[Pod]:
     """Load pods from a JSON file or from `kubectl get pods -A`."""
     if pods_json:
@@ -156,12 +173,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Print the report; exit 0 within budget, 2 over budget, 1 on error."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--context", default="kind-opspilot")
-    parser.add_argument("--profile", default="core")
+    parser.add_argument("--profile", help="budget to compare against (default: enabled profile)")
     parser.add_argument("--profiles", type=Path, default=ROOT / "infra" / "profiles.toml")
     parser.add_argument("--pods-json", type=Path, help="read pods from a file instead of kubectl")
     args = parser.parse_args(argv)
 
     budgets = load_budgets(args.profiles)
+    if args.profile is None:
+        roots = [] if args.pods_json else _fetch_root_profiles(args.context)
+        args.profile = active_profile(roots, budgets)
     if args.profile not in budgets:
         print(f"unknown profile: {args.profile} (available: {', '.join(budgets)})", file=sys.stderr)
         return 1

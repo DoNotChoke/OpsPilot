@@ -1,0 +1,244 @@
+"""`make up/down PROFILE=...`: turn profiles on and off through ArgoCD root Applications."""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import tomllib
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+REPO_URL = "https://github.com/DoNotChoke/OpsPilot.git"
+NAMESPACE = "argocd"
+FINALIZER = "resources-finalizer.argocd.argoproj.io"
+ARGOCD_CRDS = ["crd/applications.argoproj.io", "crd/appprojects.argoproj.io"]
+
+App = Mapping[str, Any]
+
+
+def load_includes(path: Path) -> dict[str, list[str]]:
+    """Read each profile's `includes` list from profiles.toml (missing means none)."""
+    profiles = tomllib.loads(path.read_text())["profiles"]
+    return {name: list(p.get("includes", [])) for name, p in profiles.items()}
+
+
+def profile_chain(profile: str, includes: Mapping[str, Sequence[str]]) -> list[str]:
+    """Return the profile and everything it includes, dependencies first."""
+    order: list[str] = []
+    visiting: list[str] = []
+
+    def visit(name: str) -> None:
+        """Depth-first walk that appends a profile after its includes."""
+        if name not in includes:
+            raise ValueError(f"unknown profile: {name} (available: {', '.join(includes)})")
+        if name in visiting:
+            raise ValueError(f"include cycle: {' -> '.join([*visiting, name])}")
+        if name in order:
+            return
+        visiting.append(name)
+        for dep in includes[name]:
+            visit(dep)
+        visiting.pop()
+        order.append(name)
+
+    visit(profile)
+    return order
+
+
+def root_application(profile: str, revision: str, repo_url: str = REPO_URL) -> dict[str, Any]:
+    """Build the root Application that renders a profile's child apps from infra/argocd/apps."""
+    params = {"profile": profile, "revision": revision, "repoURL": repo_url}
+    return {
+        "apiVersion": "argoproj.io/v1alpha1",
+        "kind": "Application",
+        "metadata": {
+            "name": f"root-{profile}",
+            "namespace": NAMESPACE,
+            "labels": {"opspilot.io/root": "true", "opspilot.io/profile": profile},
+            "finalizers": [FINALIZER],
+        },
+        "spec": {
+            "project": "opspilot",
+            "source": {
+                "repoURL": repo_url,
+                "targetRevision": revision,
+                "path": "infra/argocd/apps",
+                "helm": {"parameters": [{"name": k, "value": v} for k, v in params.items()]},
+            },
+            "destination": {"server": "https://kubernetes.default.svc", "namespace": NAMESPACE},
+            "syncPolicy": {"automated": {"prune": True, "selfHeal": True}},
+        },
+    }
+
+
+def branch_push_problem(branch: str, local_sha: str, remote_sha: str | None) -> str | None:
+    """Explain why ArgoCD would not deploy the working copy's commit, or None if it would."""
+    if branch == "HEAD":
+        return "detached HEAD: check out a branch that exists on origin"
+    if remote_sha is None:
+        return f"branch {branch} is not on origin; run: git push -u origin {branch}"
+    if remote_sha != local_sha:
+        return f"branch {branch} has unpushed commits (or is behind origin); run: git push"
+    return None
+
+
+def pending_apps(apps: Sequence[App], revision_sha: str | None) -> list[str]:
+    """List apps that are not yet Synced + Healthy (at `revision_sha`, when given)."""
+    pending = []
+    for app in apps:
+        status = app.get("status", {})
+        sync = status.get("sync", {}).get("status", "Unknown")
+        health = status.get("health", {}).get("status", "Unknown")
+        stale = revision_sha is not None and status.get("sync", {}).get("revision") != revision_sha
+        if sync != "Synced" or health != "Healthy" or stale:
+            note = " (old revision)" if stale and sync == "Synced" else ""
+            pending.append(f"{app['metadata']['name']}: {sync}/{health}{note}")
+    return pending
+
+
+def _run(cmd: Sequence[str], stdin: str | None = None, quiet: bool = False) -> str:
+    """Run a command, echoing it unless quiet, and return stdout; raises on failure."""
+    if not quiet:
+        print(f"$ {' '.join(cmd)}", flush=True)
+    result = subprocess.run(cmd, input=stdin, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise subprocess.CalledProcessError(result.returncode, cmd, result.stdout, result.stderr)
+    if not quiet and result.stdout.strip():
+        print(result.stdout.rstrip(), flush=True)
+    return result.stdout
+
+
+def _git_revision() -> tuple[str, str | None, str]:
+    """Return (branch, origin sha or None, local sha) for the working copy."""
+    branch = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"], quiet=True).strip()
+    local = _run(["git", "rev-parse", "HEAD"], quiet=True).strip()
+    remote_out = _run(["git", "ls-remote", "origin", f"refs/heads/{branch}"], quiet=True)
+    remote = remote_out.split()[0] if remote_out.strip() else None
+    return branch, remote, local
+
+
+def _install_argocd(kubectl: list[str]) -> None:
+    """Apply ArgoCD core + the opspilot AppProject, retrying once the CRDs are established."""
+    apply = [*kubectl, "apply", "-k", str(ROOT / "infra/argocd/install"), "--server-side"]
+    apply.append("--force-conflicts")
+    try:
+        _run(apply)
+    except subprocess.CalledProcessError as err:
+        if "no matches for kind" not in err.stderr:
+            raise
+        print("ArgoCD CRDs not ready yet; waiting and applying again", flush=True)
+        _run([*kubectl, "wait", "--for=condition=Established", *ARGOCD_CRDS, "--timeout=60s"])
+        _run(apply)
+    ns = [*kubectl, "-n", NAMESPACE]
+    _run([*ns, "wait", "--for=condition=Available", "deploy", "--all", "--timeout=180s"])
+    _run([*ns, "rollout", "status", "statefulset/argocd-application-controller", "--timeout=180s"])
+
+
+def _wait_healthy(kubectl: list[str], chain: Sequence[str], sha: str | None, timeout: int) -> bool:
+    """Poll the chain's Applications until all are Synced + Healthy or the timeout passes."""
+    selector = f"opspilot.io/profile in ({','.join(chain)})"
+    get = [*kubectl, "-n", NAMESPACE, "get", "applications", "-l", selector, "-o", "json"]
+    deadline = time.monotonic() + timeout
+    last: list[str] | None = None
+    while True:
+        apps = json.loads(_run(get, quiet=True))["items"]
+        roots = {a["metadata"]["name"] for a in apps if a["metadata"]["name"].startswith("root-")}
+        missing = [f"root-{p}: not created" for p in chain if f"root-{p}" not in roots]
+        pending = missing + pending_apps(apps, sha)
+        if not pending:
+            names = ", ".join(sorted(a["metadata"]["name"] for a in apps))
+            print(f"All {len(apps)} applications Synced/Healthy: {names}", flush=True)
+            return True
+        if pending != last:
+            print("waiting for: " + "; ".join(pending), flush=True)
+            last = pending
+        if time.monotonic() > deadline:
+            print(f"timed out after {timeout}s; still pending: {'; '.join(pending)}")
+            return False
+        time.sleep(5)
+
+
+def up(
+    kubectl: list[str], chain: Sequence[str], revision: str, sha: str | None, timeout: int
+) -> int:
+    """Install ArgoCD, apply the chain's root apps, refresh them and wait until healthy."""
+    _install_argocd(kubectl)
+    for profile in chain:
+        manifest = json.dumps(root_application(profile, revision))
+        _run([*kubectl, "apply", "-f", "-"], stdin=manifest)
+        selector = f"opspilot.io/profile={profile}"
+        refresh = "argocd.argoproj.io/refresh=normal"
+        _run(
+            [
+                *kubectl,
+                "-n",
+                NAMESPACE,
+                "annotate",
+                "applications",
+                "-l",
+                selector,
+                refresh,
+                "--overwrite",
+            ]
+        )
+    return 0 if _wait_healthy(kubectl, chain, sha, timeout) else 1
+
+
+def down(kubectl: list[str], profile: str, timeout: int) -> int:
+    """Delete the profile's root app and wait for its child apps (and their resources) to go."""
+    ns = [*kubectl, "-n", NAMESPACE]
+    wait = f"--timeout={timeout}s"
+    _run([*ns, "delete", "application", f"root-{profile}", "--ignore-not-found", "--wait", wait])
+    selector = f"opspilot.io/profile={profile}"
+    _run([*ns, "wait", "--for=delete", "applications", "-l", selector, wait])
+    print(f"profile {profile} is down (profiles it includes stay up)")
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Parse `up|down PROFILE`; exit 0 on success, 1 on any error."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["up", "down"])
+    parser.add_argument("profile")
+    parser.add_argument("--context", default="kind-opspilot")
+    parser.add_argument("--profiles", type=Path, default=ROOT / "infra" / "profiles.toml")
+    parser.add_argument("--revision", help="git revision to deploy (default: current branch)")
+    parser.add_argument("--timeout", type=int, default=600, help="seconds to wait for health")
+    args = parser.parse_args(argv)
+
+    try:
+        chain = profile_chain(args.profile, load_includes(args.profiles))
+        current = _run(["kubectl", "config", "current-context"], quiet=True).strip()
+        if current != args.context:
+            print(f"current kube context is {current}, expected {args.context}; stopping")
+            return 1
+        kubectl = ["kubectl", "--context", args.context]
+        if args.action == "down":
+            return down(kubectl, args.profile, args.timeout)
+
+        sha: str | None = None
+        revision = args.revision
+        if revision is None:
+            revision, sha, local = _git_revision()
+            problem = branch_push_problem(revision, local, sha)
+            if problem and os.environ.get("ALLOW_UNPUSHED") != "1":
+                print(f"{problem}\n(ArgoCD deploys from origin; ALLOW_UNPUSHED=1 to skip)")
+                return 1
+            if problem:
+                print(f"warning: {problem}; deploying origin/{revision} anyway")
+        print(f"profile {args.profile}: applying {', '.join(chain)} at {revision}", flush=True)
+        return up(kubectl, chain, revision, sha, args.timeout)
+    except ValueError as err:
+        print(err, file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError as err:
+        print(f"command failed: {' '.join(err.cmd)}\n{err.stderr.strip()}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

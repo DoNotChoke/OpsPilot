@@ -1,5 +1,6 @@
 # RAM budget per profile (total requests.memory of all pods, including kube-system).
 # Source: CLAUDE.md §4 / PROJECT §9.1. `make status` reads this file.
+# `includes`: profiles that `make up` enables first (scripts/gitops.py, ADR 0003).
 
 [profiles.core]
 budget_gib = 6
@@ -7,10 +8,12 @@ description = "ArgoCD core, trimmed observability, OTel Collector, shop (minimal
 
 [profiles.agent]
 budget_gib = 11
+includes = ["core"]
 description = "core + kagent, agentgateway, 3 MCP server, pgvector, Chaos Mesh, alert-bridge"
 
 [profiles.data]
 budget_gib = 12
+includes = ["core"]
 description = "trimmed core + Kafka, Flink, SeaweedFS, Lakekeeper, Trino, Airflow, Postgres"
 
 [profiles.ml]

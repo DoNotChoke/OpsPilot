@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-PROFILE ?= core
+PROFILE ?=
 SVC ?=
 SCENARIO ?=
 SCENARIOS ?=
@@ -56,14 +56,14 @@ cluster-up: ## Create the opspilot kind cluster (idempotent)
 cluster-down: ## Delete the opspilot kind cluster (leaves other clusters alone)
 	kind delete cluster --name $(CLUSTER)
 
-status: ## Pods per namespace + requests.memory vs budget (PROFILE=...)
-	uv run python scripts/status.py --context $(KUBE_CONTEXT) --profile $(PROFILE)
+status: ## Pods per namespace + requests.memory vs budget (default: enabled profile)
+	uv run python scripts/status.py --context $(KUBE_CONTEXT) $(if $(PROFILE),--profile $(PROFILE))
 
-up: ## Enable a profile via ArgoCD (PROFILE=core|agent|data|ml)
-	$(call todo,up PROFILE=$(PROFILE),P0-04)
+up: ## Enable a profile via ArgoCD from the pushed branch (PROFILE=core|agent|data|ml)
+	uv run python scripts/gitops.py up $(or $(PROFILE),core) --context $(KUBE_CONTEXT)
 
-down: ## Disable a profile (PROFILE=...)
-	$(call todo,down PROFILE=$(PROFILE),P0-04)
+down: ## Disable a profile; included profiles stay up (PROFILE=...)
+	uv run python scripts/gitops.py down $(or $(PROFILE),core) --context $(KUBE_CONTEXT)
 
 port-forward: ## Grafana, kagent UI, Langfuse, ArgoCD
 	$(call todo,port-forward,P0-05)
