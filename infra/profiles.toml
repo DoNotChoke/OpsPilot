@@ -1,0 +1,18 @@
+# RAM budget per profile (total requests.memory of all pods, including kube-system).
+# Source: CLAUDE.md §4 / PROJECT §9.1. `make status` reads this file.
+
+[profiles.core]
+budget_gib = 6
+description = "ArgoCD core, trimmed observability, OTel Collector, shop (minimal), flagd"
+
+[profiles.agent]
+budget_gib = 11
+description = "core + kagent, agentgateway, 3 MCP server, pgvector, Chaos Mesh, alert-bridge"
+
+[profiles.data]
+budget_gib = 12
+description = "trimmed core + Kafka, Flink, MinIO, Lakekeeper, Trino, Airflow, Postgres"
+
+[profiles.ml]
+budget_gib = 10
+description = "MinIO, Feast + Redis, MLflow, KFP standalone, KServe RawDeployment"

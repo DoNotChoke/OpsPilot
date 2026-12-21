@@ -2,7 +2,8 @@ import json
 from typing import Any
 
 import pytest
-from check_arm64 import (
+
+from scripts.check_arm64 import (
     ARM64,
     NO_ARM64,
     UNKNOWN,

@@ -36,12 +36,11 @@ convention = "google"
 python_version = "3.12"
 strict = true
 explicit_package_bases = true
-mypy_path = ["scripts"]
 exclude = ['^\.venv/', '^data/']
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["scripts"]
+pythonpath = ["."]
 addopts = "-ra --strict-markers -m 'not integration'"
 markers = ["integration: needs real backends on kind (run with make test-int)"]
 asyncio_mode = "auto"
