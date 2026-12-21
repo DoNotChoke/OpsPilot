@@ -11,8 +11,8 @@ description = "core + kagent, agentgateway, 3 MCP server, pgvector, Chaos Mesh, 
 
 [profiles.data]
 budget_gib = 12
-description = "trimmed core + Kafka, Flink, MinIO, Lakekeeper, Trino, Airflow, Postgres"
+description = "trimmed core + Kafka, Flink, SeaweedFS, Lakekeeper, Trino, Airflow, Postgres"
 
 [profiles.ml]
 budget_gib = 10
-description = "MinIO, Feast + Redis, MLflow, KFP standalone, KServe RawDeployment"
+description = "SeaweedFS, Feast + Redis, MLflow, KFP standalone, KServe RawDeployment"

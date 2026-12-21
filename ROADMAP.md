@@ -124,7 +124,7 @@ gantt
 ### [ ] P1-05 `action-mcp` (allowlist + dry-run + audit)
 - **Goal:** safe actions per PROJECT §6.2.
 - **Depends on:** P1-03
-- **Work:** `propose_remediation` (validate allowlist, server-side dry-run, return diff, store proposal with TTL), `apply_remediation`, `verify_slo`, `get_incident_timeline`, `write_postmortem` (writes to MinIO, or a temp directory if MinIO is not available yet); ServiceAccount + Role scoped to `shop` only; JSON audit log.
+- **Work:** `propose_remediation` (validate allowlist, server-side dry-run, return diff, store proposal with TTL), `apply_remediation`, `verify_slo`, `get_incident_timeline`, `write_postmortem` (writes to S3 object storage — SeaweedFS, or a temp directory if not available yet); ServiceAccount + Role scoped to `shop` only; JSON audit log.
 - **Acceptance:** property-based tests prove that no input can slip through the allowlist to produce a delete/exec command or touch another namespace; integration test: rolling back deployment `currency` succeeds on kind; RBAC: the server's SA is denied `get` in `kube-system`.
 
 ### [ ] P1-06 `rag-mcp` v0
@@ -143,7 +143,7 @@ gantt
 ### [ ] P1-08 Chaos Mesh + injector + truth
 - **Goal:** inject the 10 scenarios from PROJECT §8.1, recording truth each time.
 - **Depends on:** P0-06
-- **Work:** install Chaos Mesh (runtime/socket config for kind); `target/scenarios/S01..S10.yaml` (Chaos Mesh manifests, flagd operations, or faulty-deploy scripts); CLI `target/injector.py inject S01 --duration 10m` writes truth JSONL (local: `./data/truth/`; once MinIO exists, write to MinIO bucket `truth`); `make chaos SCENARIO=S01`.
+- **Work:** install Chaos Mesh (runtime/socket config for kind); `target/scenarios/S01..S10.yaml` (Chaos Mesh manifests, flagd operations, or faulty-deploy scripts); CLI `target/injector.py inject S01 --duration 10m` writes truth JSONL (local: `./data/truth/`; once SeaweedFS exists, write to S3 bucket `truth`); `make chaos SCENARIO=S01`.
 - **Acceptance:** run each scenario and observe its impact in Grafana; record in limitations which scenarios cannot run on kind, along with replacement scenarios.
 - **Evidence:** table of the 10 scenarios with impact screenshots.
 
@@ -184,9 +184,9 @@ gantt
 - **Work:** `generator/` produces about 90 days of synthetic telemetry for the same topology as the shop, with profiles `small` (≤ 10 GB) and `large` (~100 GB, cloud only); injects defects at measurable rates: duplicate spans, late spans, a mid-period log format change (plaintext → JSON), hot keys, clock skew; synthetic incidents with truth; **one known drift day** (a v2 release of one service shifts the latency baseline); reports the actual defect rates.
 - **Acceptance:** rerunning with the same seed yields the same data; reported defect rates match the config (within ±10%).
 
-### [ ] P2-04 MinIO + Iceberg (Lakekeeper) + Trino
+### [ ] P2-04 SeaweedFS (S3) + Iceberg (Lakekeeper) + Trino
 - **Depends on:** P2-01
-- **Work:** MinIO (buckets `landing`, `lake`, `truth`, `mlflow`, `postmortems`); Lakekeeper as the REST catalog; Trino connected to Iceberg; move truth from local files to MinIO.
+- **Work:** SeaweedFS in allInOne mode + S3 (ADR 0002; buckets `landing`, `lake`, `truth`, `mlflow`, `postmortems`); Lakekeeper as the REST catalog; Trino connected to Iceberg; move truth from local files to the `truth` bucket.
 - **Acceptance:** create and query a test Iceberg table via Trino.
 
 ### [ ] P2-05 Spark: bronze → silver
@@ -241,7 +241,7 @@ gantt
 
 ### [ ] P3-05 KServe RawDeployment
 - **Depends on:** P3-04
-- **Work:** InferenceService for the ranker (model loaded from MLflow/MinIO); the endpoint accepts an `incident_id` or a candidate list, then fetches features from Feast online; 10% canary for challenger.
+- **Work:** InferenceService for the ranker (model loaded from MLflow/S3); the endpoint accepts an `incident_id` or a candidate list, then fetches features from Feast online; 10% canary for challenger.
 - **Acceptance:** p95 latency < 200 ms locally; canary splits traffic at the right ratio (verified via metrics).
 
 ### [ ] P3-06 Drift monitor + retrain

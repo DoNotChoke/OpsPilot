@@ -78,10 +78,10 @@ Create `.github/workflows/ci.yml`: runs on PRs and pushes to main; sets up uv, t
 **Size:** M
 
 ### ✅ Checkpoint A — Repo and tooling
-- [ ] `make lint typecheck test` xanh; `pre-commit run --all-files` xanh
-- [ ] Evidence that the fake secret is blocked
-- [ ] `versions.md` complete; limitations have workarounds
-- [ ] **User review** (especially the kagent/agentgateway versions and the answers to Q3/Q4)
+- [x] `make lint typecheck test` xanh; `pre-commit run --all-files` xanh
+- [x] Evidence that the fake secret is blocked
+- [x] `versions.md` complete; limitations have workarounds (MinIO → SeaweedFS, ADR 0002)
+- [x] **User review** (2026-12-21, P0-01..P0-03 merged into main) (especially the kagent/agentgateway versions and the answers to Q3/Q4)
 
 ---
 
@@ -120,15 +120,15 @@ Target `cluster-up`: runs preflight, then `kind create cluster --name opspilot`,
 **File:** `infra/profiles.yaml`, `scripts/status.py`, `tests/scripts/test_status.py`, `tests/scripts/fixtures/pods.json`, `Makefile`
 **Size:** M
 
-## T7: ArgoCD core + in-cluster git server + ADR 0002  *(P0-04 — risk spike)*
-**Description:** Write ADR `docs/adr/0002-local-gitops-source.md` before starting, choosing between an in-cluster git server and a GitHub remote. Install ArgoCD core (manifest `core-install.yaml` pinned per `versions.md`, with requests/limits patched in). Deploy a lightweight git server in namespace `gitops`. Target `make gitops-push`: push the current HEAD (including feature branches) to the git server via port-forward. Register the repo in ArgoCD with a `repository` Secret, without real credentials.
+## T7: ArgoCD core + in-cluster git server + ADR 0003  *(P0-04 — risk spike)*
+**Description:** Write ADR `docs/adr/0003-local-gitops-source.md` before starting, choosing between an in-cluster git server and a GitHub remote. Install ArgoCD core (manifest `core-install.yaml` pinned per `versions.md`, with requests/limits patched in). Deploy a lightweight git server in namespace `gitops`. Target `make gitops-push`: push the current HEAD (including feature branches) to the git server via port-forward. Register the repo in ArgoCD with a `repository` Secret, without real credentials.
 **Acceptance criteria:**
 - [ ] ArgoCD core and git server pods are all Running, with requests/limits.
 - [ ] A test Application (`path: infra/argocd/smoke`) syncs from the git server, with status `Synced/Healthy`.
-- [ ] ADR 0002 records the decision, the alternatives, and how to switch to GitHub on EKS.
+- [ ] ADR 0003 records the decision, the alternatives, and how to switch to GitHub on EKS.
 **Verification:** `kubectl get applications -n argocd`; if the spike runs past 2 hours without stabilizing → stop, record it in progress, and ask the user (Q3).
 **Depends on:** T6
-**File:** `docs/adr/0002-local-gitops-source.md`, `infra/argocd/install/kustomization.yaml`, `infra/k8s/gitops-server/*.yaml`, `scripts/gitops-push.sh`, `Makefile`
+**File:** `docs/adr/0003-local-gitops-source.md`, `infra/argocd/install/kustomization.yaml`, `infra/k8s/gitops-server/*.yaml`, `scripts/gitops-push.sh`, `Makefile`
 **Size:** M
 
 ## T8: `make up/down PROFILE=` + test nginx app → **closes P0-04**
@@ -151,7 +151,7 @@ Target `cluster-up`: runs preflight, then `kind create cluster --name opspilot`,
 ### ✅ Checkpoint B — Cluster and GitOps
 - [ ] `make cluster-down && make cluster-up && make up PROFILE=core` rebuilds from scratch with no manual steps
 - [ ] `make status` is correct; `make lint test` green
-- [ ] **User review** of the profile mechanism and ADR 0002
+- [ ] **User review** of the profile mechanism and ADR 0003
 
 ---
 

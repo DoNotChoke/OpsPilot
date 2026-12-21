@@ -72,13 +72,6 @@ airflow quay.io/prometheus/statsd-exporter:v0.30.0
 trino trinodb/trino:484
 lakekeeper quay.io/lakekeeper/catalog:v0.15.3
 
-minio quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
-minio docker.io/minio/minio:latest
-minio cgr.dev/chainguard/minio:latest
-minio-alt ghcr.io/chrislusf/seaweedfs:4.59
-minio-alt dxflrs/garage:v2.6.0
-minio-alt rustfs/rustfs:1.1.0
-
 feast quay.io/feastdev/feature-server:0.69.0
 kfp ghcr.io/kubeflow/kfp-api-server:2.18.3
 kfp ghcr.io/kubeflow/kfp-persistence-agent:2.18.3
@@ -97,3 +90,4 @@ kserve kserve/lgbserver:v0.21.0
 kserve kserve/sklearnserver:v0.21.0
 kserve quay.io/brancz/kube-rbac-proxy:v0.18.0
 vllm vllm/vllm-openai:v0.35.0
+seaweedfs chrislusf/seaweedfs:4.59

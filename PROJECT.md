@@ -48,7 +48,7 @@ flowchart LR
   subgraph L1[Layer 1 · Data platform]
     KAFKA[(Kafka)]
     FLINK[Flink: red_metrics,<br/>log_templates, change_cep]
-    LAKE[(Iceberg on MinIO/S3<br/>bronze/silver/gold)]
+    LAKE[(Iceberg on SeaweedFS/S3<br/>bronze/silver/gold)]
     AIRFLOW[Airflow DP1–DP3<br/>+ GE + lineage]
     TRINO[Trino]
   end
@@ -101,7 +101,7 @@ flowchart LR
 | Debezium (Kafka Connect) | CDC from ITSM Postgres | Phase 2 |
 | Flink | `red_metrics`, `log_templates` (Drain3), `change_cep` (MATCH_RECOGNIZE), `push_online` | event-time, watermark, DLQ |
 | Spark | bronze → silver → gold → features on Iceberg | jobs have unit tests |
-| Iceberg + Lakekeeper (REST catalog) + MinIO | Lakehouse | EKS: S3 |
+| Iceberg + Lakekeeper (REST catalog) + SeaweedFS (S3) | Lakehouse | EKS: S3. MinIO is discontinued, see ADR 0002 |
 | Trino | Query SQL; tool `run_readonly_sql` | whitelist query |
 | Airflow | DP1–DP3, materialize, rag_index, drift_monitor, nightly_chaos_eval | backfill theo logical date |
 | Great Expectations + data contract + DLQ | Data quality checks | |
@@ -174,7 +174,7 @@ sequenceDiagram
 `Airflow DP3 → Feast offline → KFP (train, eval gate) → MLflow registry → KServe`. In parallel, `drift_monitor` computes PSI; when it exceeds the threshold, it triggers a KFP retrain.
 
 ### 5.4 Knowledge flywheel
-Postmortems written by agents are stored in MinIO, and the `rag_index` DAG re-indexes them into pgvector. The next time a similar fault occurs, `similar_incidents` returns the old postmortem for the agent to reference.
+Postmortems written by agents are stored in object storage (SeaweedFS S3), and the `rag_index` DAG re-indexes them into pgvector. The next time a similar fault occurs, `similar_incidents` returns the old postmortem for the agent to reference.
 
 ## 6. Agent design
 
@@ -270,7 +270,7 @@ Enum `fault_type`: `latency | error_rate | crashloop | oom | cpu_saturation | ba
 | `*.dlq` | — | Flink / Spark | Airflow checks | records that violate the contract |
 
 ### 7.2 Ground truth
-`truth.fault_injections` (JSONL on MinIO, **not** in the landing zone; no agent tool can read this table):
+`truth.fault_injections` (JSONL on SeaweedFS S3 object storage, **not** in the landing zone; no agent tool can read this table):
 
 ```json
 {"injection_id": "inj-0007", "scenario_id": "S01", "incident_hint": null,
@@ -333,8 +333,8 @@ During eval runs, the harness plays the SRE: it only **Approves** when `action.k
 |---|---|---|
 | `core` | ArgoCD (core), kube-prometheus-stack (trimmed), Loki, Tempo, Grafana, OTel Collector, shop (minimal mode), flagd | ≤ 6 GiB |
 | `agent` | core + kagent, agentgateway, 3 MCP server, pgvector, Chaos Mesh, alert-bridge | ≤ 11 GiB |
-| `data` | trimmed core + Kafka, Flink, MinIO, Lakekeeper, Trino, Airflow (LocalExecutor), Postgres | ≤ 12 GiB |
-| `ml` | MinIO, Feast + Redis, MLflow, KFP standalone, KServe RawDeployment | ≤ 10 GiB |
+| `data` | trimmed core + Kafka, Flink, SeaweedFS, Lakekeeper, Trino, Airflow (LocalExecutor), Postgres | ≤ 12 GiB |
+| `ml` | SeaweedFS, Feast + Redis, MLflow, KFP standalone, KServe RawDeployment | ≤ 10 GiB |
 
 - LLM: vLLM on a rented GPU machine. The OpenAI-compatible endpoint is exposed via Cloudflare Tunnel or Tailscale, with an API key. Environment variables: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.
 - Multi-arch image builds (`linux/arm64,linux/amd64`) with `docker buildx`.
@@ -361,7 +361,7 @@ During eval runs, the harness plays the SRE: it only **Approves** when `action.k
 | Local K8s | kind + OrbStack, Helm, ArgoCD app-of-apps | Same GitOps mechanism as EKS |
 | Agent | kagent, agentgateway, A2A, MCP | Project requirement |
 | LLM | vLLM + Qwen3-8B (AWQ) | Better tool calling than 1.5B models |
-| Data | Strimzi Kafka, Flink (PyFlink/SQL), Spark, Iceberg, Lakekeeper, MinIO, Trino, Airflow, GE | |
+| Data | Strimzi Kafka, Flink (PyFlink/SQL), Spark, Iceberg, Lakekeeper, SeaweedFS (S3), Trino, Airflow, GE | |
 | ML | Feast, LightGBM, scikit-learn, KFP, MLflow, KServe, Evidently | |
 | Chaos | Chaos Mesh, flagd (built into OTel Demo) | |
 | Observability | kube-prometheus-stack, Loki, Tempo, Grafana, Langfuse | |

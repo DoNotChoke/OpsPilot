@@ -36,17 +36,17 @@ Phase 0 lays the foundation for every later phase, consisting of:
    - No GitHub remote or credentials needed.
    - ArgoCD core has no API server, so `argocd app create --local` is awkward.
    - Fallback: point directly at the GitHub repo (if one exists, see Q3).
-   - → ADR `0002-local-gitops-source.md` (T7).
+   - → ADR `0003-local-gitops-source.md` (T7; number 0002 is already taken by SeaweedFS).
 2. **Profile mechanism:** each profile has a root Application `root-<profile>` pointing to `infra/argocd/profiles/<profile>/` (a kustomization listing the child `Application`s).
    - Child Applications carry the label `opspilot.io/profile-<p>: "true"` so `make status` knows which profile is active, and the finalizer `resources-finalizer.argocd.argoproj.io` so `make down` cascades the deletion.
    - `make up PROFILE=agent` = apply `root-core` + `root-agent`. `make down PROFILE=agent` deletes only `root-agent`.
-   - This still follows the app-of-apps + label approach described in ROADMAP P0-04. → recorded together in ADR 0002.
+   - This still follows the app-of-apps + label approach described in ROADMAP P0-04. → recorded together in ADR 0003.
 3. **RAM budget defined in one place:** `infra/profiles.yaml` declares the budgets and profile inheritance (`agent` ⊃ `core`). `make status` (a tested Python script) reads this file.
    - **Count every namespace, including `kube-system`.** Stricter, but honest.
    - Exit with code ≠ 0 when over budget, so eval/CI can use it.
 4. **Metrics from the OTel Collector into Prometheus:** prefer **Prometheus's native OTLP receiver** (`enableOTLPReceiver`) and also enable the remote-write receiver for the Tempo metrics-generator (service graph). If the pinned version does not support it, fall back to the `prometheusremotewrite` exporter. Finalized in T9.
 5. **Use the Grafana bundled with kube-prometheus-stack** instead of installing a separate Grafana, to save RAM. The Prometheus, Loki, and Tempo datasources are provisioned via values, with service map and trace→logs configured.
-6. **Loki single-binary uses filesystem storage** (local-path PVC), because the `core` profile has no MinIO yet. **Tempo monolithic** also uses the filesystem.
+6. **Loki single-binary uses filesystem storage** (local-path PVC), because the `core` profile has no object storage yet (SeaweedFS, ADR 0002). **Tempo monolithic** also uses the filesystem.
 7. **OTel Demo "minimal mode":** the Helm chart has no minimal flag, so each component must be disabled individually in values. Disable Kafka and its consumers (accounting, fraud-detection), and disable the collector, Jaeger, Prometheus, Grafana, and OpenSearch bundled with the demo. The OTLP endpoint points to the `observability` collector.
 
 ### Expected RAM budget for the core profile (requests, to be re-measured)
@@ -106,7 +106,7 @@ Details (acceptance criteria, verification steps, expected files) are in `tasks/
 ### Phase B: Cluster and GitOps (P0-03, P0-04)
 - [x] T5: kind cluster `opspilot` + `make cluster-up/down` + preflight RAM
 - [x] T6: `make status` + `infra/profiles.yaml` → **closes P0-03**
-- [ ] T7: ArgoCD core + git server trong cluster + ADR 0002
+- [ ] T7: ArgoCD core + git server trong cluster + ADR 0003
 - [ ] T8: `make up/down PROFILE=` + test nginx app → **closes P0-04**
 
 ### Checkpoint B

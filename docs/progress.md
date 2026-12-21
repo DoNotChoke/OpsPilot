@@ -70,3 +70,11 @@
   - `require-context.sh` moved to P0-04 (when apply commands first appear); `status` always passes `--context kind-opspilot`.
 - The kind control-plane sets no memory requests, so `make status` reads about 0.5 GiB below actual RAM usage.
 - The active profile is currently passed via `PROFILE=`; it will be auto-detected from ArgoCD labels in P0-04.
+
+## ADR 0002 SeaweedFS thay MinIO — 2026-12-21
+**Result:**
+- The user chose SeaweedFS: chart `seaweedfs/seaweedfs` 4.59.0, image `chrislusf/seaweedfs:4.59`, with arm64.
+- Updated PROJECT.md, ROADMAP (P1-05, P1-08, P2-04, P3-05), `versions.md`, `infra/profiles.toml` and limitations L2.
+- The ADR on the local GitOps source is renumbered to 0003.
+
+**Notes / tech debt:** S3 compatibility with Iceberg, Trino, MLflow and Feast must be verified for real in P2-04 and P3.
