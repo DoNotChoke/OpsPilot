@@ -1,0 +1,5 @@
+apiVersion: v2
+name: opspilot-apps
+description: App-of-apps — renders the child Applications of one profile (ADR 0003)
+type: application
+version: 0.1.0

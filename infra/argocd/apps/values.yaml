@@ -1,0 +1,14 @@
+# Set by the root Application (scripts/gitops.py): which profile and which git revision to render.
+profile: core
+revision: main
+repoURL: https://github.com/DoNotChoke/OpsPilot.git
+
+# Components per profile. `path` = directory in this repo synced as plain manifests.
+components:
+  core:
+    - name: nginx-smoke
+      namespace: smoke
+      path: infra/k8s/nginx-smoke
+  agent: []
+  data: []
+  ml: []

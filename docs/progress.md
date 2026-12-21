@@ -78,3 +78,13 @@
 - The ADR on the local GitOps source is renumbered to 0003.
 
 **Notes / tech debt:** S3 compatibility with Iceberg, Trino, MLflow and Feast must be verified for real in P2-04 and P3.
+
+## P0-04 GitOps bootstrap (ArgoCD core + profiles) — 2026-12-21
+**Plan:**
+- ADR 0003: ArgoCD reads the public GitHub repo over HTTPS (no credentials, no in-cluster git server); `make up` deploys the current branch, which must be pushed first.
+- Install ArgoCD v3.6.7 `core-install.yaml` via kustomize (remote base pinned by tag) with requests/limits patches; server-side apply for the large CRDs.
+- App-of-apps via a small Helm chart `infra/argocd/apps`: values list components per profile; the chart renders child `Application`s (label `opspilot.io/profile`, cascade finalizer, automated sync + prune).
+- `scripts/gitops.py`: resolve the profile chain from `infra/profiles.toml` (`includes`), check the branch is pushed, render/apply `root-<profile>` Applications, wait for Healthy, delete on `make down`.
+- `make status` detects active profiles from root Application labels.
+- Smoke component `nginx-smoke` in profile `core` (removed in P0-05).
+- Tests: profile chain resolution, root manifest rendering, pushed-branch check, active-profile detection; chart rendering via `helm template` (skipped when helm is missing).
