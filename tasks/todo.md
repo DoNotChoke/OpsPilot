@@ -70,8 +70,8 @@ Create `.github/workflows/ci.yml`: runs on PRs and pushes to main; sets up uv, t
 ## T4: Pin versions → **closes P0-02**
 **Description:** Look up the latest stable release (as of the working date) of the 24 components listed in ROADMAP P0-02, with **chart version + app version**. For kagent, also record the CRD apiVersion. For each main image, check arm64 with `docker buildx imagetools inspect <image>:<tag>` and record yes / no / unknown. Any row without arm64 must have a workaround, recorded in `docs/limitations.md`. Also record: whether Prometheus or the operator supports the OTLP receiver (decision 4 in the plan); which Tempo chart is still maintained; the values that enable "minimal" for OTel Demo.
 **Acceptance criteria:**
-- [ ] `versions.md` has all 24 rows: name, chart version, app version, source (release URL), arm64, notes.
-- [ ] Every row with arm64 = no or unknown has a workaround.
+- [x] `versions.md` has all 24 rows: name, chart version, app version, source (release URL), arm64, notes.
+- [x] Every row with arm64 = no or unknown has a workaround.
 **Verification:** script `scripts/check-arm64.sh` reads the image list and prints a table of manifest platforms; output goes into `docs/evidence/P0-02/`.
 **Depends on:** T1 (can run in parallel with T5–T6)
 **File:** `versions.md`, `scripts/check-arm64.sh`, `docs/limitations.md`, `docs/evidence/P0-02/README.md`

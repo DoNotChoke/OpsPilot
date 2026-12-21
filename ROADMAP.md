@@ -58,7 +58,7 @@ gantt
 - **Acceptance:** `make lint test` green on the empty repo; pre-commit blocks a fake secret.
 - **Evidence:** `docs/evidence/P0-01/`.
 
-### [ ] P0-02 Pin versions
+### [x] P0-02 Pin versions
 - **Goal:** pin the latest stable version of the main components.
 - **Depends on:** P0-01
 - **Work:** look up the latest releases and record them in `versions.md`: kind, Kubernetes, ArgoCD, kube-prometheus-stack, Loki, Tempo, Grafana, OTel Collector, OTel Demo chart, kagent (chart + CRD API version), agentgateway, Chaos Mesh, Strimzi, Flink operator, Spark operator, Airflow chart, Trino, Lakekeeper, MinIO, Feast, KFP, MLflow, KServe, vLLM. For each component also note whether an arm64 image exists (yes/no/unknown).

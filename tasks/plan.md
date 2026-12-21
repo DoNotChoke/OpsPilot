@@ -98,7 +98,7 @@ Details (acceptance criteria, verification steps, expected files) are in `tasks/
 - [x] T1: git init + uv workspace + `make lint test` xanh
 - [x] T2: pre-commit + gitleaks block a fake secret
 - [x] T3: Docs skeleton + GitHub Actions CI → **closes P0-01**
-- [ ] T4: `versions.md` with the full table + arm64 column → **closes P0-02**
+- [x] T4: `versions.md` with the full table + arm64 column → **closes P0-02**
 
 ### Checkpoint A
 - [ ] `make lint test` green; pre-commit blocks secrets; `versions.md` complete; user review
