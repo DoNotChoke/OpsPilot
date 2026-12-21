@@ -1,0 +1,45 @@
+# Local development
+
+## Requirements
+- macOS arm64, OrbStack (VM ≥ 14 GiB, see `docs/local-setup.md` from P0-03)
+- `uv` (Python 3.12 is installed by uv according to `.python-version`)
+- `gitleaks`, `actionlint` (`brew install gitleaks actionlint`)
+- `kind`, `kubectl`, `helm` (used from P0-03)
+
+## Getting started
+```bash
+uv sync            # create .venv (Python 3.12) + dev deps
+make hooks         # install pre-commit into .git/hooks
+cp .env.example .env
+make lint typecheck test
+```
+
+## Makefile targets
+`make help` lists all targets. A target not implemented yet prints `TODO: ... (task Pxx-yy)` and exits 0. `tests/test_repo_contract.py` checks this contract, so when you finish a target remember to remove it from `TODO_TARGETS`.
+
+| Target | What it does |
+|---|---|
+| `lint` | `ruff format --check` + `ruff check` (including the required-docstring rule for public functions) |
+| `typecheck` | `mypy --strict` on the whole repo |
+| `test` | pytest, skipping tests marked `@pytest.mark.integration` |
+| `test-int` | integration tests against real backends on kind (from P1-04) |
+| `fmt` | auto-format + autofix |
+| `hooks` | install pre-commit |
+
+## Code conventions
+- Every function has a 1–2 line docstring; few comments, only to explain "why".
+- Configure via `pydantic-settings` with a per-service env prefix. Do not hard-code URLs or keys.
+- Commit with Conventional Commits (`feat(opsdata-mcp): ...`); branch `feat/<task-id>-<slug>`.
+
+## Secret
+- `.env` and `.env.*` (except `.env.example`) are already in `.gitignore`.
+- The `gitleaks-system` hook scans staged files on every commit. CI rescans the full git history.
+- `scripts/verify-secret-block.sh` proves a commit with a fake secret is blocked (runs in a temporary git worktree, leaves no trace).
+- The upstream gitleaks hook lacks `pass_filenames: false`, so the repo sets an override in `.pre-commit-config.yaml`.
+
+## CI
+`.github/workflows/ci.yml`: on PRs and pushes to `main`, runs `uv sync --locked` → `make lint` → `make typecheck` → `make test` → `gitleaks git`. gitleaks is installed from the official release (pinned version), so the secret-scan test also runs in CI.
+
+## Limitations
+- There is no GitHub remote yet, so CI has only been checked with `actionlint` (`docs/limitations.md` L1).
+- macOS ships GNU make 3.81, so the Makefile only uses compatible syntax.
