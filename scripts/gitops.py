@@ -1,6 +1,7 @@
 """`make up/down PROFILE=...`: turn profiles on and off through ArgoCD root Applications."""
 
 import argparse
+import base64
 import json
 import os
 import secrets
@@ -16,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO_URL = "https://github.com/DoNotChoke/OpsPilot.git"
 NAMESPACE = "argocd"
 FINALIZER = "resources-finalizer.argocd.argoproj.io"
+# One gateway key per client; remediation-agent alone may later call the apply tool.
+GATEWAY_CLIENTS = ("kagent", "remediation-agent", "alert-bridge", "evals", "test")
 ARGOCD_CRDS = ["crd/applications.argoproj.io", "crd/appprojects.argoproj.io"]
 
 App = Mapping[str, Any]
@@ -136,6 +139,21 @@ def grafana_admin_secret(password: str) -> dict[str, Any]:
     }
 
 
+def gateway_clients_secret(existing: Mapping[str, str]) -> dict[str, Any]:
+    """Build the Secret with the gateway's client keys, keeping the keys that exist."""
+
+    def entry(client: str) -> str:
+        """A new key; the metadata names the client in limits, rules and traces."""
+        return json.dumps({"key": secrets.token_urlsafe(24), "metadata": {"client": client}})
+
+    return {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": "gateway-clients", "namespace": "agentgateway"},
+        "stringData": {name: existing.get(name) or entry(name) for name in GATEWAY_CLIENTS},
+    }
+
+
 def _run(cmd: Sequence[str], stdin: str | None = None, quiet: bool = False) -> str:
     """Run a command, echoing it unless quiet, and return stdout; raises on failure."""
     if not quiet:
@@ -185,6 +203,23 @@ def _ensure_grafana_secret(kubectl: list[str]) -> None:
         _run([*kubectl, "apply", "-f", "-"], stdin=json.dumps(manifest))
 
 
+def _ensure_gateway_clients(kubectl: list[str]) -> None:
+    """Create or complete the Secret with the gateway's client keys."""
+    ns = "agentgateway"
+    get = [*kubectl, "-n", ns, "get", "secret", "gateway-clients", "--ignore-not-found"]
+    found = _run([*get, "-o", "json"], quiet=True).strip()
+    data = json.loads(found)["data"] if found else {}
+    existing = {name: base64.b64decode(value).decode() for name, value in data.items()}
+    secret = gateway_clients_secret(existing)
+    if secret["stringData"] == existing:
+        return
+    namespace = {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": ns}}
+    _run([*kubectl, "apply", "-f", "-"], stdin=json.dumps(namespace))
+    if found:  # replace, so that keys of removed clients disappear
+        _run([*kubectl, "-n", ns, "delete", "secret", "gateway-clients"])
+    _run([*kubectl, "create", "-f", "-"], stdin=json.dumps(secret))
+
+
 def _wait_healthy(kubectl: list[str], chain: Sequence[str], sha: str | None, timeout: int) -> bool:
     """Sync manual apps and poll until all are Synced + Healthy or the timeout passes."""
     selector = f"opspilot.io/profile in ({','.join(chain)})"
@@ -223,6 +258,8 @@ def up(
     _install_argocd(kubectl)
     if "core" in chain:
         _ensure_grafana_secret(kubectl)
+    if "agent" in chain:
+        _ensure_gateway_clients(kubectl)
     for profile in chain:
         manifest = json.dumps(root_application(profile, revision))
         _run([*kubectl, "apply", "-f", "-"], stdin=manifest)

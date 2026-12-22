@@ -1,0 +1,38 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: llm}
+spec:
+  parentRefs: [{name: gateway}]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /v1}}]
+      backendRefs: [{group: agentgateway.dev, kind: AgentgatewayBackend, name: llm}]
+---
+# The stub model until the GPU machine is there (P1-01).
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata: {name: llm}
+spec:
+  ai:
+    provider:
+      custom:
+        backendRef: {name: stub-llm, port: 8000}
+        formats: [{type: Completions}]
+---
+# Reserved for the MCP servers (P1-04) and agents (P1-03): 503 until then.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: reserved}
+spec:
+  parentRefs: [{name: gateway}]
+  rules:
+    - matches:
+        - {path: {type: PathPrefix, value: /mcp}}
+        - {path: {type: PathPrefix, value: /a2a}}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata: {name: reserved}
+spec:
+  targetRefs: [{group: gateway.networking.k8s.io, kind: HTTPRoute, name: reserved}]
+  traffic:
+    directResponse: {status: 503, body: "no backend yet\n"}

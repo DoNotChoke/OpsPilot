@@ -5,7 +5,8 @@ repoURL: https://github.com/DoNotChoke/OpsPilot.git
 
 # Components per profile, one of two kinds:
 #   path                                   directory in this repo, synced as plain manifests
-#   chartRepo + chart + version + valuesFile   upstream Helm chart with values from this repo
+#   chartRepo + chart + version + valuesFile   upstream Helm chart with values from this repo;
+#                                          an OCI registry is written without oci://
 # Optional `autoSync: false` keeps manual changes on the cluster until the next `make up`.
 # Optional `ignoreDifferences` lists fields that ArgoCD neither compares nor overwrites.
 components:
@@ -64,5 +65,26 @@ components:
           jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
         - {group: apps, kind: Deployment, jsonPointers: [/spec/template/metadata/annotations/rollme]}
         - {group: apps, kind: DaemonSet, jsonPointers: [/spec/template/metadata/annotations/rollme]}
+    - name: gateway-api-crds
+      namespace: agentgateway
+      path: gateway/crds
+    - name: agentgateway-crds
+      namespace: agentgateway
+      chartRepo: cr.agentgateway.dev/charts
+      chart: agentgateway-crds
+      version: v1.8.1
+      valuesFile: gateway/values/agentgateway-crds.yaml
+    - name: agentgateway
+      namespace: agentgateway
+      chartRepo: cr.agentgateway.dev/charts
+      chart: agentgateway
+      version: v1.8.1
+      valuesFile: gateway/values/agentgateway.yaml
+    - name: gateway-config
+      namespace: agentgateway
+      path: gateway/config
+    - name: stub-llm   # replaced by the real model in P1-01
+      namespace: agentgateway
+      path: tests/stub_llm
   data: []
   ml: []

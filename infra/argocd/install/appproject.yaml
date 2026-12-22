@@ -12,6 +12,7 @@ spec:
     - https://grafana-community.github.io/helm-charts
     - https://open-telemetry.github.io/opentelemetry-helm-charts
     - https://charts.chaos-mesh.org
+    - cr.agentgateway.dev/charts   # OCI registry: no scheme
   destinations:
     - server: https://kubernetes.default.svc
       namespace: "*"

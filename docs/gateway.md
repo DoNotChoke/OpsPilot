@@ -1,0 +1,46 @@
+# Gateway (agentgateway)
+
+One entry point for model, tool and agent traffic. Part of profile `agent`, namespace `agentgateway`.
+
+| Path | Goes to | State |
+|---|---|---|
+| `/v1` | The model, OpenAI chat completions | Stub model until the GPU machine is there (P1-01) |
+| `/mcp` | MCP servers | Reserved, answers 503 (P1-04) |
+| `/a2a` | Agents | Reserved, answers 503 (P1-03) |
+
+## How it works
+Everything is Kubernetes objects in git:
+
+| What | Where |
+|---|---|
+| Gateway API CRDs | `gateway/crds/` |
+| Control plane (Helm chart) | `gateway/values/agentgateway.yaml` |
+| Proxy, its size and port | `gateway/config/gateway.yaml` |
+| Routes and the model backend | `gateway/config/routes.yaml` |
+| Keys, rate limit, masking, telemetry | `gateway/config/policies.yaml` |
+| Stub model | `tests/stub_llm/` |
+
+Keys and the rate limit are attached to the Gateway itself, so they also apply to every route added later.
+
+**Keys.** Each client has its own: `kagent`, `remediation-agent`, `alert-bridge`, `evals` and `test`. `make up PROFILE=agent` creates them in the Secret `gateway-clients` and never changes existing ones. The list is `GATEWAY_CLIENTS` in `scripts/gitops.py`. Removing a name revokes its key at the next `make up`.
+
+**Rate limit.** 120 requests per minute for each client. Above that the client gets 429; other clients are not affected.
+
+**Masking.** Email addresses, IPv4 addresses, bearer tokens, common API key formats, JWTs and `password=...` pairs become `<EMAIL_ADDRESS>` or `<masked>` before the model sees them. This covers system prompts, messages and tool results.
+
+**Telemetry.** Metrics `agentgateway_*` in Prometheus and traces in Tempo, both with the label `client`. The chart also adds a Grafana dashboard.
+
+## Try it
+```bash
+kubectl -n agentgateway port-forward svc/gateway 8080 &
+KEY=$(kubectl -n agentgateway get secret gateway-clients -o jsonpath='{.data.test}' | base64 -d | jq -r .key)
+curl localhost:8080/v1/chat/completions -H "Authorization: Bearer $KEY" \
+  -H 'content-type: application/json' -d '{"model":"stub","messages":[{"role":"user","content":"hi"}]}'
+```
+
+## Limitations
+- The stub gives one fixed answer. It proves the wiring, not agent quality; no eval result may use it.
+- All IP addresses become the same `<masked>`, so the model cannot tell two of them apart.
+- Arguments of tool calls the model made itself are not masked: masking could break their JSON.
+- The rate limit is counted in each proxy pod. There is one pod.
+- Traffic inside the cluster is plain HTTP.

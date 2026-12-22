@@ -93,3 +93,4 @@ kserve kserve/sklearnserver:v0.21.0
 kserve quay.io/brancz/kube-rbac-proxy:v0.18.0
 vllm vllm/vllm-openai:v0.35.0
 seaweedfs chrislusf/seaweedfs:4.59
+stub-llm python:3.12.12-alpine3.22

@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: agentgateway
+resources: [stub-llm.yaml]
+configMapGenerator:   # the name changes with the code, which restarts the pod
+  - {name: stub-llm, files: [server.py]}

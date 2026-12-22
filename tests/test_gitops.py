@@ -1,3 +1,4 @@
+import json
 import re
 import shutil
 import subprocess
@@ -8,8 +9,10 @@ import pytest
 import yaml
 
 from scripts.gitops import (
+    GATEWAY_CLIENTS,
     REPO_URL,
     branch_push_problem,
+    gateway_clients_secret,
     grafana_admin_secret,
     load_includes,
     pending_apps,
@@ -197,8 +200,9 @@ def test_chart_components_are_pinned_and_allowlisted() -> None:
     project = yaml.safe_load((ROOT / "infra/argocd/install/appproject.yaml").read_text())
     versions = (ROOT / "versions.md").read_text()
     for component in (c for c in all_components() if "chart" in c):
-        assert re.fullmatch(r"\d+\.\d+\.\d+", component["version"]), component["name"]
+        assert re.fullmatch(r"v?\d+\.\d+\.\d+", component["version"]), component["name"]
         assert component["version"] in versions, component["name"]
+        assert not component["chartRepo"].startswith("oci://"), "ArgoCD wants OCI repos bare"
         assert component["chartRepo"] in project["spec"]["sourceRepos"], component["name"]
 
 
@@ -291,3 +295,24 @@ def test_manual_sync_uses_the_options_of_the_app() -> None:
     """An operation does not inherit syncOptions from the app's policy."""
     sync = sync_operation(manual_app("OutOfSync"))["operation"]["sync"]
     assert sync == {"prune": True, "syncOptions": ["ServerSideApply=true"]}
+
+
+def test_every_gateway_client_gets_its_own_key() -> None:
+    """The gateway tells clients apart by key, for rate limits and tool permissions."""
+    data = gateway_clients_secret({})["stringData"]
+    entries = {name: json.loads(value) for name, value in data.items()}
+    assert set(entries) == set(GATEWAY_CLIENTS)
+    assert "remediation-agent" in entries
+    assert all(entry["metadata"] == {"client": name} for name, entry in entries.items())
+    assert len({entry["key"] for entry in entries.values()}) == len(entries)
+    assert min(len(entry["key"]) for entry in entries.values()) >= 24
+
+
+def test_existing_gateway_keys_are_kept_and_unknown_ones_dropped() -> None:
+    """Adding a client must not lock out the others; removing one revokes its key."""
+    first = gateway_clients_secret({})["stringData"]
+    kept = first["kagent"]
+    second = gateway_clients_secret({"kagent": kept, "retired": "x"})["stringData"]
+    assert second["kagent"] == kept
+    assert set(second) == set(GATEWAY_CLIENTS)
+    assert gateway_clients_secret(first)["stringData"] == first

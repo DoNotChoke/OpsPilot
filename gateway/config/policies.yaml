@@ -1,0 +1,50 @@
+# Attached to the Gateway, so every route, also a new one, needs a key and is limited.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata: {name: clients}
+spec:
+  targetRefs: [{group: gateway.networking.k8s.io, kind: Gateway, name: gateway}]
+  traffic:
+    apiKeyAuthentication:
+      mode: Strict
+      secretRef: {name: gateway-clients}   # made by `make up`, one key per client
+    rateLimit:
+      local:
+        - {requests: 120, unit: Minutes, key: apiKey.client}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata: {name: telemetry}
+spec:
+  targetRefs: [{group: gateway.networking.k8s.io, kind: Gateway, name: gateway}]
+  frontend:
+    tracing:
+      url: http://otel-collector.observability:4317
+      protocol: GRPC
+      randomSampling: "true"
+      clientSampling: "true"
+      attributes:
+        add: [{name: client, expression: apiKey.client}]
+    metrics:   # requests and tokens per client
+      attributes:
+        add: [{name: client, expression: apiKey.client}]
+---
+# Covers system prompts, messages and tool results. Email is built in; the rest is ours.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata: {name: mask-prompts}
+spec:
+  targetRefs: [{group: agentgateway.dev, kind: AgentgatewayBackend, name: llm}]
+  backend:
+    ai:
+      promptGuard:
+        request:
+          - regex:
+              action: Mask
+              builtins: [Email]
+              matches:
+                - '\b(?:\d{1,3}\.){3}\d{1,3}\b'
+                - '(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}'
+                - '\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})'
+                - '\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+'
+                - '(?i)\b(?:password|passwd|secret|token|api[_-]?key)["'']?\s*[=:]\s*["'']?[^\s"'',}]{6,}'

@@ -1,0 +1,2 @@
+# The CRD chart has nothing to configure. The file ties the app to our git revision.
+{}
