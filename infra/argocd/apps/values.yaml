@@ -45,6 +45,9 @@ components:
       valuesFile: target/values/otel-demo.yaml
       selfHeal: false   # injected faults and remediations must not be reverted by ArgoCD
   agent:
+    - name: target-policies
+      namespace: shop
+      path: target/policies
     - name: chaos-mesh
       namespace: chaos-mesh
       chartRepo: https://charts.chaos-mesh.org

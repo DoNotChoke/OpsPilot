@@ -1,0 +1,30 @@
+# Chaos Mesh writes an event into the target pod's namespace for each network fault. Agents read
+# events in `shop`, so these events would tell them the answer. Chaos Mesh works without them.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: hide-chaos-events
+spec:
+  failurePolicy: Ignore   # never block ordinary events if this policy cannot be evaluated
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: [CREATE, UPDATE]
+        resources: [events]
+  validations:
+    - expression: >-
+        !(has(object.involvedObject.apiVersion) &&
+        object.involvedObject.apiVersion.startsWith('chaos-mesh.org/'))
+      message: Chaos Mesh events are not allowed in the shop
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: hide-chaos-events
+spec:
+  policyName: hide-chaos-events
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels: {kubernetes.io/metadata.name: shop}
