@@ -38,7 +38,7 @@ Most services also call `flagd`. `image-provider`, `astronomy-db` and `valkey-ca
 ## Feature flags
 From the ConfigMap `flagd-config`, key `demo.flagd.json`. A flag is on when its `defaultVariant` is not `off`.
 
-| Flag | Variants | Effect | Works here |
+| Flag | Variants | Effect | Usable here |
 |---|---|---|---|
 | `adFailure` | off, on | Fail ad service | yes |
 | `adHighCpu` | off, on | Triggers high cpu load in the ad service | yes |
@@ -62,6 +62,8 @@ From the ConfigMap `flagd-config`, key `demo.flagd.json`. A flag is on when its 
 | `recommendationCacheFailure` | off, on | Fail recommendation service cache | yes |
 | `valkeyMemoryPressure` | off, on | Valkey maxmemory just below usage, so cart writes fail | yes |
 | `webInteractionSlowdown` | off, 1200k, 300k, 600k | Slow third-party tag on every interaction | no: needs a real browser |
+
+"Usable" means the target service is deployed. Only `paymentFailure` has been tried so far.
 
 To toggle one, change its `defaultVariant` and save. flagd picks it up without a restart, usually within a minute:
 ```bash
