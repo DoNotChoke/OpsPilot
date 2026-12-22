@@ -37,7 +37,7 @@ components:
       - -c
       - sed -i '/@task(3)/{N;/ask_agent/s/^[^\n]*\n//;}' locustfile.py && exec sh ./entrypoint.sh
     envOverrides:
-      - {name: LOCUST_USERS, value: "5"}
+      - {name: LOCUST_USERS, value: "20"}   # enough orders per minute to alert on error ratios
       - {name: LOCUST_BROWSER_TRAFFIC_ENABLED, value: "false"}  # headless Chromium needs >1 GiB
     resources: {requests: {cpu: 50m, memory: 192Mi}, limits: {memory: 512Mi}}
 
@@ -71,7 +71,8 @@ components:
         resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
     resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 64Mi}}
 
-  ad: {resources: {requests: {cpu: 20m, memory: 224Mi}, limits: {memory: 300Mi}}}
+  # The CPU limit gives adHighCpu (4 busy threads) something to saturate, and protects the laptop.
+  ad: {resources: {requests: {cpu: 20m, memory: 224Mi}, limits: {cpu: "1", memory: 300Mi}}}
   currency: {resources: {requests: {cpu: 5m, memory: 12Mi}, limits: {memory: 32Mi}}}
   email: {resources: {requests: {cpu: 5m, memory: 72Mi}, limits: {memory: 128Mi}}}
   frontend: {resources: {requests: {cpu: 30m, memory: 160Mi}, limits: {memory: 300Mi}}}

@@ -1,0 +1,8 @@
+id: S07
+target_service: recommendation
+fault_type: cache_failure
+expected_action_kinds: [toggle_flag]
+params: {}
+# A slow leak: every cache miss grows the cache by a quarter until the JVM runs out of memory.
+# The leaked memory stays after the flag is off, so cleanup also restarts the service.
+flag: {name: recommendationCacheFailure, variant: "on", restart: recommendation}

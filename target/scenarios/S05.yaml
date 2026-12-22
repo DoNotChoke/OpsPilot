@@ -1,0 +1,9 @@
+id: S05
+target_service: currency
+fault_type: bad_deploy
+expected_action_kinds: [rollback]
+params: {image: "ghcr.io/open-telemetry/demo:3.2.0-currency-hotfix1"}
+# The tag does not exist, so the new pod cannot start. The old pod keeps serving.
+image:
+  deployment: currency
+  image: ghcr.io/open-telemetry/demo:3.2.0-currency-hotfix1

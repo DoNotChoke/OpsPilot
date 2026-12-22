@@ -18,15 +18,19 @@ SCENARIO_IDS = sorted(p.stem for p in SCENARIOS.glob("*.yaml"))
 
 
 class FakeCluster:
-    """Records calls instead of running kubectl; can fail on chosen steps."""
+    """A shop in memory instead of kubectl; can fail on chosen steps."""
 
     def __init__(self, fail: tuple[str, ...] = ()) -> None:
         self.calls: list[str] = []
+        self.written: list[Any] = []
         self.fail = fail
+        self.flags = {"paymentFailure": "off", "recommendationCacheFailure": "off"}
+        self.images = {"currency": "demo:3.2.0-currency"}
 
-    def _step(self, name: str) -> None:
-        """Record a call and fail if asked to."""
+    def _step(self, name: str, *written: Any) -> None:
+        """Record a call and what it sends to the cluster, and fail if asked to."""
         self.calls.append(name)
+        self.written.extend(written)
         if name in self.fail:
             raise InjectorError(f"{name} failed")
 
@@ -41,6 +45,36 @@ class FakeCluster:
     def delete(self, kind: str, name: str) -> None:
         """Pretend to remove the chaos object."""
         self._step("delete")
+
+    def get_flag(self, name: str) -> str:
+        """Current variant of a flag."""
+        return self.flags[name]
+
+    def set_flag(self, name: str, variant: str) -> None:
+        """Change a flag."""
+        self._step(f"flag {variant}", name, variant)
+        self.flags[name] = variant
+
+    def get_image(self, deployment: str) -> str:
+        """Current image of a deployment."""
+        return self.images[deployment]
+
+    def set_image(self, deployment: str, image: str) -> None:
+        """Change an image."""
+        self._step(f"image {image}", deployment, image)
+        self.images[deployment] = image
+
+    def wait_image_error(self, deployment: str) -> None:
+        """Pretend that the new pod cannot start."""
+        self._step("wait image error")
+
+    def wait_rollout(self, deployment: str) -> None:
+        """Pretend that all pods are ready."""
+        self._step("wait rollout")
+
+    def restart(self, deployment: str) -> None:
+        """Pretend to replace the pods."""
+        self._step("restart")
 
 
 class Clock:
@@ -86,6 +120,7 @@ def test_s01_matches_the_project_scenario_table(s01: Scenario) -> None:
     assert (s01.target_service, s01.fault_type) == ("payment", "latency")
     assert s01.expected_action_kinds == ["none", "escalate"]
     assert s01.params == {"delay_ms": 800}
+    assert s01.chaos is not None
     assert s01.chaos["spec"]["delay"]["latency"] == "800ms"
 
 
@@ -123,6 +158,10 @@ def broken(tmp_path: Path, change: Any) -> Path:
         lambda d: d.update(expected_action_kinds=[]),
         lambda d: d.update(id="S02"),
         lambda d: d.pop("target_service"),
+        lambda d: d.pop("chaos"),
+        lambda d: d.update(flag={"name": "paymentFailure", "variant": "50%"}),
+        lambda d: (d.pop("chaos"), d.update(flag={"name": "paymentFailure"})),
+        lambda d: (d.pop("chaos"), d.update(image={"deployment": "x", "namespace": "argocd"})),
     ],
 )
 def test_invalid_or_unsafe_scenario_is_rejected(tmp_path: Path, change: Any) -> None:
@@ -133,7 +172,7 @@ def test_invalid_or_unsafe_scenario_is_rejected(tmp_path: Path, change: Any) -> 
 
 def test_manifest_lives_outside_the_shop_and_hides_the_scenario(s01: Scenario) -> None:
     """Chaos objects are in chaos-mesh, end by themselves, and do not name the scenario."""
-    manifest = injector.chaos_manifest(s01, "inj-0007", 90)
+    manifest = injector.chaos_manifest(s01.chaos or {}, "inj-0007", 90)
     assert manifest["metadata"] == {"name": "inj-0007", "namespace": "chaos-mesh"}
     assert manifest["spec"]["duration"] == "90s"
     assert "S01" not in json.dumps(manifest)
@@ -249,7 +288,7 @@ def test_ctrl_c_message_tells_whether_the_fault_is_gone(
     def interrupted(scenario: Scenario, *args: Any) -> None:
         """Ctrl-C, with or without a finished cleanup."""
         if not cleaned:
-            store.begin(scenario, 60)
+            store.begin(scenario, 60, {})
         raise KeyboardInterrupt
 
     monkeypatch.setattr(injector, "_kubectl", lambda *args, **kwargs: injector.CONTEXT)
@@ -257,3 +296,135 @@ def test_ctrl_c_message_tells_whether_the_fault_is_gone(
     monkeypatch.setattr(injector, "inject", interrupted)
     assert injector.main(["inject", "S01"]) == 130
     assert message in capsys.readouterr().err
+
+
+SCENARIO_TABLE = {
+    "S05": ("currency", "bad_deploy", ["rollback"]),
+    "S06": ("payment", "error_rate", ["toggle_flag"]),
+    "S07": ("recommendation", "cache_failure", ["toggle_flag"]),
+    "S08": ("ad", "cpu_saturation", ["toggle_flag"]),
+}
+
+
+@pytest.mark.parametrize("scenario_id", SCENARIO_TABLE)
+def test_flag_and_deploy_scenarios_match_the_project_table(scenario_id: str) -> None:
+    """Labels used for scoring are the ones in PROJECT §8.1."""
+    s = injector.load_scenario(scenario_id)
+    labels = (s.target_service, s.fault_type, s.expected_action_kinds)
+    assert labels == SCENARIO_TABLE[scenario_id]
+
+
+def test_flag_scenario_switches_on_and_restores(store: TruthStore) -> None:
+    """S06 sets a percentage and puts the original variant back."""
+    clock, cluster = Clock(), FakeCluster()
+    s06 = injector.load_scenario("S06")
+    injector.inject(s06, 60, cluster, store, now=clock, sleep=clock.sleep)
+    assert cluster.calls == ["flag 50%", "flag off"]
+    assert [r["scenario_id"] for r in truth(store)] == ["S06"]
+
+
+def test_cache_scenario_restarts_the_service_to_drop_the_leak(store: TruthStore) -> None:
+    """S07 leaves leaked memory behind even with the flag off."""
+    clock, cluster = Clock(), FakeCluster()
+    s07 = injector.load_scenario("S07")
+    injector.inject(s07, 60, cluster, store, now=clock, sleep=clock.sleep)
+    assert cluster.calls == ["flag on", "flag off", "restart", "wait rollout"]
+
+
+def test_deploy_scenario_ships_a_bad_image_and_restores(store: TruthStore) -> None:
+    """S05 deploys an image that does not exist, then puts the good one back."""
+    clock, cluster = Clock(), FakeCluster()
+    s05 = injector.load_scenario("S05")
+    injector.inject(s05, 60, cluster, store, now=clock, sleep=clock.sleep)
+    bad = s05.image["image"] if s05.image else ""
+    good = "image demo:3.2.0-currency"
+    assert cluster.calls == [f"image {bad}", "wait image error", good, "wait rollout"]
+    assert cluster.images == {"currency": "demo:3.2.0-currency"}
+
+
+@pytest.mark.parametrize("scenario_id", ["S05", "S06", "S07"])
+def test_writes_to_the_shop_never_name_the_scenario(scenario_id: str, store: TruthStore) -> None:
+    """Agents can read what is written into the shop, so it carries no ids or labels."""
+    clock, cluster = Clock(), FakeCluster()
+    scenario = injector.load_scenario(scenario_id)
+    injector.inject(scenario, 60, cluster, store, now=clock, sleep=clock.sleep)
+    written = json.dumps(cluster.written).lower()
+    assert written != "[]"
+    for secret in (scenario_id.lower(), "inj-", "chaos", "truth", "opspilot", "bad"):
+        assert secret not in written
+
+
+def test_fault_that_is_already_present_is_refused(store: TruthStore) -> None:
+    """Without a healthy original there is nothing to restore, and the truth would be wrong."""
+    clock, cluster = Clock(), FakeCluster()
+    cluster.flags["paymentFailure"] = "10%"
+    with pytest.raises(InjectorError, match="not healthy"):
+        injector.inject(injector.load_scenario("S06"), 60, cluster, store, clock, clock.sleep)
+    s05 = injector.load_scenario("S05")
+    cluster.images["currency"] = s05.image["image"] if s05.image else ""
+    with pytest.raises(InjectorError, match="not healthy"):
+        injector.inject(s05, 60, cluster, store, clock, clock.sleep)
+    assert cluster.calls == []
+    assert not store.active.exists()
+
+
+def test_agent_fix_during_the_fault_survives_cleanup(store: TruthStore) -> None:
+    """If remediation already switched the flag off, cleanup keeps it off."""
+    clock, cluster = Clock(), FakeCluster()
+
+    def remediated(seconds: float) -> None:
+        """An approved toggle_flag action during the fault."""
+        cluster.flags["paymentFailure"] = "off"
+        clock.sleep(seconds)
+
+    s06 = injector.load_scenario("S06")
+    injector.inject(s06, 60, cluster, store, now=clock, sleep=remediated)
+    assert cluster.flags["paymentFailure"] == "off"
+
+
+def test_flag_fault_of_a_dead_injector_lasts_until_stop(store: TruthStore) -> None:
+    """Unlike Chaos Mesh faults, a flag stays on, so the truth ends when `stop` restores it."""
+    clock, cluster = Clock(), FakeCluster(fail=("flag off",))
+    with pytest.raises(InjectorError):
+        injector.inject(injector.load_scenario("S06"), 60, cluster, store, clock, clock.sleep)
+    clock.now += timedelta(hours=1)
+    cluster.fail = ()
+    record = injector.stop(cluster, store, now=clock)
+    assert cluster.flags["paymentFailure"] == "off"
+    assert record is not None
+    assert record["t_end"] == "2026-12-22T09:01:00Z"
+
+
+FLAGS = """{
+  "flags": {
+    "a": {
+      "defaultVariant": "off",
+      "variants": {
+        "10%": 0.1,
+        "off": 0
+      }
+    },
+    "b": {
+      "defaultVariant": "off",
+      "variants": {
+        "off": false,
+        "on": true
+      }
+    }
+  }
+}
+"""
+
+
+def test_changing_a_flag_touches_nothing_else() -> None:
+    """Only one word changes, so ArgoCD sees no difference after a restore."""
+    changed = injector.with_variant(FLAGS, "a", "10%")
+    assert changed == FLAGS.replace('"off"', '"10%"', 1)
+    assert injector.with_variant(changed, "a", "off") == FLAGS
+
+
+@pytest.mark.parametrize(("name", "variant"), [("a", "on"), ("c", "off")])
+def test_unknown_flag_or_variant_is_rejected(name: str, variant: str) -> None:
+    """flagd would ignore a wrong variant silently."""
+    with pytest.raises(InjectorError):
+        injector.with_variant(FLAGS, name, variant)

@@ -1,0 +1,6 @@
+id: S06
+target_service: payment
+fault_type: error_rate
+expected_action_kinds: [toggle_flag]
+params: {failure_ratio: 0.5}
+flag: {name: paymentFailure, variant: "50%"}

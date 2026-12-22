@@ -1,0 +1,6 @@
+id: S08
+target_service: ad
+fault_type: cpu_saturation
+expected_action_kinds: [toggle_flag]
+params: {busy_threads: 4}
+flag: {name: adHighCpu, variant: "on"}

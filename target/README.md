@@ -29,7 +29,7 @@ The Deployment name, the Service name and `service.name` in telemetry are the sa
 | `flagd` | Feature flags | - |
 | `astronomy-db` | Postgres | - |
 | `valkey-cart` | Cart storage | - |
-| `load-generator` | Locust, 5 simulated users | frontend-proxy, flagd |
+| `load-generator` | Locust, 20 simulated users | frontend-proxy, flagd |
 
 Most services also call `flagd`. `image-provider`, `astronomy-db` and `valkey-cart` have no RED metrics of their own.
 

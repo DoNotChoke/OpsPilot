@@ -1,11 +1,14 @@
-"""S01 on the real cluster: the fault is visible in metrics, hidden from agents, and cleaned up."""
+"""Faults on the real cluster: visible in metrics or pod state, hidden from agents, cleaned up."""
 
+import contextlib
 import json
 import subprocess
 import time
-from collections.abc import Iterator
+import urllib.error
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -117,3 +120,104 @@ def test_ordinary_events_are_still_accepted_in_the_shop() -> None:
         create = [*KUBECTL, "create", "--dry-run=server", "-f", "-"]
         result = subprocess.run(create, input=json.dumps(event), capture_output=True, text=True)
         assert (result.returncode == 0) is allowed, result.stderr
+
+
+def shop_pods(service: str) -> list[Any]:
+    """Pods of one shop service."""
+    pods = kubectl_json("shop", "get", "pods", "-l", f"app.kubernetes.io/name={service}")
+    return list(pods["items"])
+
+
+def shop_config() -> tuple[str, dict[str, str]]:
+    """The flag file and every deployed image, which a restore must bring back exactly."""
+    flags = kubectl_json("shop", "get", "configmap", "flagd-config")["data"]["demo.flagd.json"]
+    images = {
+        d["metadata"]["name"]: d["spec"]["template"]["spec"]["containers"][0]["image"]
+        for d in kubectl_json("shop", "get", "deployments")["items"]
+    }
+    return flags, images
+
+
+def during(scenario: str, tmp_path: Path, observe: Callable[[], None]) -> None:
+    """Run checks while a fault is active, then check that the shop's config is back."""
+    before = shop_config()
+    fault = load_scenario(scenario)
+    inject(fault, 600, KindCluster(), TruthStore(tmp_path), sleep=lambda _: observe())
+    assert shop_config() == before
+    assert (tmp_path / "fault_injections.jsonl").exists()
+
+
+def test_s05_bad_deploy_leaves_a_stuck_pod(urls: dict[str, str], tmp_path: Path) -> None:
+    """The new pod cannot start, while the old one still serves orders."""
+
+    def observe() -> None:
+        """One pod is ready and one is not; orders still work."""
+        ready = [p["status"]["containerStatuses"][0]["ready"] for p in shop_pods("currency")]
+        assert sorted(ready) == [False, True]
+        assert order_seconds(urls) < 1
+
+    during("S05", tmp_path, observe)
+    assert eventually(lambda: len(shop_pods("currency")) == 1)
+
+
+def test_s06_makes_payments_fail(urls: dict[str, str], tmp_path: Path) -> None:
+    """About half of the orders fail, and payment reports errors in its own metrics."""
+    failed = (
+        'sum(traces_spanmetrics_calls_total{service="payment",status_code="STATUS_CODE_ERROR"})'
+    )
+
+    def errors() -> float:
+        """Failed payment calls so far."""
+        rows = prom(urls, failed)
+        return float(rows[0]["value"][1]) if rows else 0
+
+    def outcome() -> bool:
+        """Whether one order succeeds."""
+        try:
+            order_seconds(urls)
+        except urllib.error.HTTPError:
+            return False
+        return True
+
+    def observe() -> None:
+        """Some orders fail, some succeed, and Prometheus sees it."""
+        before = errors()
+        assert {outcome() for _ in range(20)} == {True, False}
+        assert eventually(lambda: errors() > before)
+
+    during("S06", tmp_path, observe)
+    assert all(outcome() for _ in range(5))
+
+
+def test_s07_leaks_memory_until_recommendation_restarts(
+    urls: dict[str, str], tmp_path: Path
+) -> None:
+    """Enough cache misses exhaust the JVM; cleanup starts from a fresh pod."""
+    [pod] = shop_pods("recommendation")
+    restarts = pod["status"]["containerStatuses"][0]["restartCount"]
+
+    def crashed() -> bool:
+        """Ask for recommendations until the service has restarted."""
+        for _ in range(20):
+            with contextlib.suppress(urllib.error.HTTPError, TimeoutError):
+                http(f"{urls['frontend-proxy']}/api/recommendations?productIds=0PUK6V6EV0")
+        [now] = shop_pods("recommendation")
+        return bool(now["status"]["containerStatuses"][0]["restartCount"] > restarts)
+
+    during("S07", tmp_path, lambda: eventually(crashed, timeout=120))
+    [fresh] = shop_pods("recommendation")
+    assert fresh["metadata"]["name"] != pod["metadata"]["name"]
+
+
+def test_s08_saturates_the_cpu_limit_of_ad(urls: dict[str, str], tmp_path: Path) -> None:
+    """ad uses its whole CPU limit of one core."""
+    cpu = 'sum(rate(container_cpu_usage_seconds_total{namespace="shop",container="ad"}[1m]))'
+
+    def busy() -> bool:
+        """Whether ad is near its limit; each request makes it re-read the flag."""
+        http(f"{urls['frontend-proxy']}/api/data?contextKeys=telescopes")
+        return float(prom(urls, cpu)[0]["value"][1]) > 0.8
+
+    assert not busy()
+    during("S08", tmp_path, lambda: eventually(busy, timeout=150))
+    assert eventually(lambda: not busy(), timeout=150)
