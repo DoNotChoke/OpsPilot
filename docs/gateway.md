@@ -44,3 +44,4 @@ curl localhost:8080/v1/chat/completions -H "Authorization: Bearer $KEY" \
 - Arguments of tool calls the model made itself are not masked: masking could break their JSON.
 - The rate limit is counted in each proxy pod. There is one pod.
 - Traffic inside the cluster is plain HTTP.
+- `make down PROFILE=agent` leaves the CRDs of the gateway and of Chaos Mesh installed. They use no memory.

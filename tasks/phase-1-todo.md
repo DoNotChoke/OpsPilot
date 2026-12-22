@@ -94,13 +94,13 @@
 **Description:** Support OCI charts in the GitOps templates and allowlist. Install the Gateway API CRDs and agentgateway. Route `/v1` to a small stub model server, and pre-create `/mcp` and `/a2a`. `make up` generates the client keys, as it does for Grafana.
 
 **Acceptance criteria:**
-- [ ] `/v1/chat/completions` works with a key, returns 401 without one, and 429 above the limit
-- [ ] The stub receives masked text for an IP, a token and an email
-- [ ] `requests_total` is in Prometheus and a request trace is in Tempo
+- [x] `/v1/chat/completions` works with a key, returns 401 without one, and 429 above the limit
+- [x] The stub receives masked text for an IP, a token and an email
+- [x] `requests_total` is in Prometheus and a request trace is in Tempo
 
 **Verification:**
-- [ ] `make test` covers OCI chart rules
-- [ ] New `tests/integration/test_gateway.py`
+- [x] `make test` covers OCI chart rules
+- [x] New `tests/integration/test_gateway.py`
 
 **Depends on:** T13
 **Files:** `infra/argocd/apps/*`, `infra/argocd/install/appproject.yaml`, `gateway/*.yaml`, `tests/stub_llm/`, `tests/integration/test_gateway.py`

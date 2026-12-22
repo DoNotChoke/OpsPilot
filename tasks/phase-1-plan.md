@@ -72,7 +72,7 @@ After T19, the three MCP servers are independent and can be built in parallel.
 - [ ] User review
 
 ### Phase B — Agent platform wiring (no GPU, stub model)
-- [ ] T17: agentgateway with keys, rate limit, masking and metrics (M)
+- [x] T17: agentgateway with keys, rate limit, masking and metrics (M)
 - [ ] T18: kagent runs an agent; approvals work over A2A (M)
 
 ### Checkpoint B — the riskiest assumptions are settled

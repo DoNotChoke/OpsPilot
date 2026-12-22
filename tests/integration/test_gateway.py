@@ -17,6 +17,14 @@ pytestmark = pytest.mark.integration
 NAMESPACE = "agentgateway"
 
 
+class Key(str):
+    """A key that pytest does not print when a test fails."""
+
+    def __repr__(self) -> str:
+        """Hide the value."""
+        return "<key>"
+
+
 @pytest.fixture(scope="module")
 def urls() -> Iterator[dict[str, str]]:
     """Port-forward the gateway, the stub model behind it, Prometheus and Tempo."""
@@ -31,7 +39,7 @@ def urls() -> Iterator[dict[str, str]]:
 def keys() -> dict[str, str]:
     """Key of each gateway client."""
     data = kubectl_json(NAMESPACE, "get", "secret", "gateway-clients")["data"]
-    return {name: json.loads(base64.b64decode(value))["key"] for name, value in data.items()}
+    return {name: Key(json.loads(base64.b64decode(value))["key"]) for name, value in data.items()}
 
 
 def chat(urls: dict[str, str], key: str | None, text: str = "hi") -> Any:
@@ -85,7 +93,7 @@ def test_the_model_never_sees_secrets(urls: dict[str, str], keys: dict[str, str]
     http(url, {"model": "stub", "messages": messages}, headers)
     seen = http(f"{urls['stub-llm']}/last")["messages"]
     assert [leak for leak in leaks if leak in json.dumps(seen)] == []
-    texts = [message["content"] for message in seen if message["content"]]
+    texts = [message["content"] for message in seen if message.get("content")]
     assert len(texts) == 3
     assert all("checkout-7648b49844" in text for text in texts)
 

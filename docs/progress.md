@@ -132,6 +132,17 @@
 **Result so far:** kagent moves from 1.1.0 to 0.10.7, because 1.x runs agents on Agent Substrate instead of ordinary pods. All pins have arm64 images.
 **Evidence:** docs/evidence/P1-03/
 
+## P1-02 agentgateway — 2026-12-22 (T17 of T17, T27)
+**Plan:**
+- Install the Gateway API CRDs and agentgateway 1.8.1 from its OCI registry through the existing GitOps chart.
+- Attach keys and the rate limit to the Gateway, so that no route can miss them.
+- One key per client, created by `make up`, so later only `remediation-agent` can call the apply tool.
+- Use a stub model that shows what it received, to prove the masking. Reserve `/mcp` and `/a2a`.
+
+**Result so far:** `/v1` works with a key, gives 401 without one and 429 above 120 requests per minute for that client only. IPs, emails, tokens and passwords are masked before the model sees them. Requests and tokens are counted per client, and requests are traced. 195 unit and 35 integration tests.
+**Evidence:** docs/evidence/P1-02/
+**Notes / tech debt:** the backend is a stub; T27 connects the real model and closes the task. All masked IPs look the same, so agents must work with pod and service names.
+
 ## P1-08 Chaos Mesh + injector + truth — 2026-12-22
 **Plan:**
 - Install Chaos Mesh in profile `agent` for containerd: 1 controller, no dashboard, DNS server for S10.
