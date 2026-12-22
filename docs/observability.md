@@ -29,6 +29,7 @@ make grafana-password    # user: admin
 make test-int            # sends OTLP through the Collector and checks every backend
 ```
 - **Cluster metrics:** dashboard "Kubernetes / Compute Resources / Cluster".
+- **Shop health:** dashboard "Shop RED" (rate, errors, p50/p99 per service), built on Tempo's `traces_spanmetrics_*` metrics.
 - **Service graph:** Explore → Tempo → Service Graph. The raw metric is `traces_service_graph_request_total{client,server}`.
 - **Logs of a service:** `{service_name="<name>"}` in Loki. `trace_id` is structured metadata and links to the trace; a span links back to its logs.
 - **Metric labels:** `service.name` becomes both `job` and `service_name`.
@@ -37,6 +38,7 @@ make test-int            # sends OTLP through the Collector and checks every bac
 | What | Where |
 |---|---|
 | Chart, version, namespace | `infra/argocd/apps/values.yaml` |
+| Dashboards | `observability/dashboards/`; add the JSON file to `kustomization.yaml` |
 | Settings and requests/limits | `observability/values/<component>.yaml` |
 | Grafana admin password | Secret `grafana-admin`, generated once by `make up`; never in git |
 

@@ -114,3 +114,7 @@
 - "Shop RED" Grafana dashboard from Tempo span metrics, shipped from `observability/dashboards/`.
 - `target/README.md` with real service and flag names and the S01–S10 mapping; integration tests compare it with the cluster.
 - Evidence: service graph, RED dashboard, budget ≤ 6 GiB, clean rebuild.
+
+**Result:** the shop (17 pods) runs in `shop` with light traffic; core profile 4.26 GiB of 6 GiB. All 12 instrumented services send traces, logs and metrics, and the baseline has no errors. Flags toggle at runtime through the ConfigMap. Clean rebuild takes 13m25s. 86 unit and 15 integration tests. Phase 0 is complete.
+**Evidence:** docs/evidence/P0-06/
+**Notes / tech debt:** while the shop differs from git, `make up` waits on `otel-demo`; reset it first (target/README.md). Only `paymentFailure` has been tried; the other faults are verified in P1-08.

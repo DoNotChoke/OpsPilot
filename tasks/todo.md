@@ -194,7 +194,7 @@ Verify with `telemetrygen` running as a one-off Job that sends traces, logs, and
 **Deviation:** `telemetrygen` replaced by an integration test (`make test-int`) that sends a two-service trace and asserts on every backend. Components are declared in `infra/argocd/apps/values.yaml`; Collector config lives in `observability/values/otel-collector.yaml`.
 **Size:** M (close to L; if it grows, split Loki and Tempo into 2 tasks)
 
-## T11: OTel Demo minimal + flagd + `target/README.md`  *(P0-06)*
+## T11: OTel Demo minimal + flagd + `target/README.md`  *(P0-06)* ✅
 **Description:** Create the `otel-demo` Application in namespace `shop`, with values in `target/values/otel-demo.yaml`:
 - Disable Kafka and its consumers (accounting, fraud-detection); disable the collector, Jaeger, Prometheus, Grafana, and OpenSearch bundled with the demo.
 - Set `OTEL_EXPORTER_OTLP_ENDPOINT` to point to the collector in `observability`.
@@ -206,29 +206,30 @@ Once it is running:
 - Get the actual flag list from the flagd ConfigMap.
 - Record both in `target/README.md`, with a mapping table against PROJECT §8.1 (which services/flags S01–S10 use, and how they differ).
 **Acceptance criteria:**
-- [ ] All pods in `shop` are Running; the frontend returns 200 via port-forward.
-- [ ] `target/README.md` has the service list, the flag list (real names + descriptions), and the S01–S10 mapping table.
-- [ ] The demo images run natively on arm64 (no pod uses emulation, or if any does, it is recorded in limitations).
+- [x] All pods in `shop` are Running; the frontend returns 200 via port-forward.
+- [x] `target/README.md` has the service list, the flag list (real names + descriptions), and the S01–S10 mapping table.
+- [x] The demo images run natively on arm64 (no pod uses emulation, or if any does, it is recorded in limitations).
+**Deviation:** flagd mounts `flagd-config` directly (no flagd-ui), ArgoCD `selfHeal` is off for the shop, and the load generator's browser traffic and `ask_agent` task are removed. Dashboards live in `observability/dashboards/`.
 **Verification:** `kubectl get pods -n shop`; `curl` the frontend; `kubectl get cm -n shop <flagd-config> -o yaml`.
 **Depends on:** T10
 **File:** `infra/argocd/apps/otel-demo.yaml`, `target/values/otel-demo.yaml`, `target/README.md`, `infra/argocd/profiles/core/kustomization.yaml`
 **Size:** M
 
-## T12: Core profile acceptance → **closes P0-06** and Phase 0
+## T12: Core profile acceptance → **closes P0-06** and Phase 0 ✅
 **Description:** Verify that the shop's telemetry flows through all 3 pipelines. Create a Grafana "Shop RED" dashboard from Tempo span-metrics (provisioned via a ConfigMap in `observability/dashboards/`). Measure with `make status`; if > 6 GiB, lower requests or disable more services (recorded in `target/README.md`). Capture evidence. Update ROADMAP, progress, and the root README (Phase 0 quickstart).
 **Acceptance criteria:**
-- [ ] The Tempo service graph shows the shop topology (frontend → checkout → payment, …).
-- [ ] The RED dashboard has rate, errors, and p99 for each service.
-- [ ] `make status` with profile `core` ≤ 6 GiB.
-- [ ] Clean rebuild: `make cluster-down && make cluster-up && make up PROFILE=core` → meets all 3 criteria above (measure the rebuild time).
+- [x] The Tempo service graph shows the shop topology (frontend → checkout → payment, …).
+- [x] The RED dashboard has rate, errors, and p99 for each service.
+- [x] `make status` with profile `core` ≤ 6 GiB.
+- [x] Clean rebuild: `make cluster-down && make cluster-up && make up PROFILE=core` → meets all 3 criteria above (measure the rebuild time).
 **Verification:** screenshots of the service graph and RED dashboard, `make status` output, rebuild time → `docs/evidence/P0-06/`. Closes P0-06.
 **Depends on:** T11
 **File:** `observability/dashboards/shop-red.json`, `infra/argocd/apps/dashboards.yaml`, `docs/evidence/P0-06/README.md`, `README.md`, `ROADMAP.md`, `docs/progress.md`
 **Size:** S–M
 
 ### ✅ Checkpoint C — Phase 0 complete
-- [ ] ROADMAP P0-01 → P0-06 all `[x]`, each task has `docs/evidence/P0-0x/`
-- [ ] `make lint typecheck test` green; pre-commit green; no secrets
-- [ ] Profile `core` ≤ 6 GiB; clean rebuild from scratch
-- [ ] `target/README.md` ready for P1-08 (real service/flag names)
+- [x] ROADMAP P0-01 → P0-06 all `[x]`, each task has `docs/evidence/P0-0x/`
+- [x] `make lint typecheck test` green; pre-commit green; no secrets
+- [x] Profile `core` ≤ 6 GiB; clean rebuild from scratch
+- [x] `target/README.md` ready for P1-08 (real service/flag names)
 - [ ] **User review before moving to Phase 1** (P1-01 LLM requires renting a GPU → costs money, must be approved)

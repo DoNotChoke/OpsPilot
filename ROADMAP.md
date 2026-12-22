@@ -83,7 +83,7 @@ gantt
 - **Work:** slimmed-down kube-prometheus-stack (unneeded exporters disabled, 2-day retention); Loki single-binary; Tempo monolithic with **service graph** enabled (metrics-generator); OTel Collector (deployment) receives OTLP and forwards to Prom (remote write or exporter), Loki, Tempo. Grafana with datasources preconfigured.
 - **Acceptance:** `make up PROFILE=core` gives total requests ≤ 4 GiB (excluding the shop); Grafana shows cluster metrics.
 
-### [ ] P0-06 Target system: OTel Demo (minimal) + flagd
+### [x] P0-06 Target system: OTel Demo (minimal) + flagd
 - **Goal:** shop running with traffic, telemetry flowing into P0-05.
 - **Depends on:** P0-05
 - **Work:** OTel Demo chart in namespace `shop` with minimal mode enabled (no internal Kafka); disable the demo's bundled collector/Grafana and point it at our own collector; enable the load-generator at a light level; list the **real service names** and **real flagd flag names** in `target/README.md`.

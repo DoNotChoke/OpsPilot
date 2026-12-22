@@ -43,7 +43,7 @@
 
 Tempo 3.x replaced the ingester/compactor with `liveStore` / `backendScheduler` / `backendWorker`, so Tempo 2.x values examples no longer apply.
 
-**c. OTel Demo minimal mode (P0-06, T11)** with chart 0.43.1. Taken from `helm show values`; must be re-checked at install time:
+**c. OTel Demo minimal mode (P0-06, T11)** with chart 0.43.1. Installed and verified; the values in use are in `target/values/otel-demo.yaml`. Original notes:
 ```yaml
 components:
   kafka: {enabled: false}
@@ -52,7 +52,7 @@ components:
   checkout:
     initContainers: []                # by default there is a wait-for-kafka initContainer, which hangs if Kafka is disabled
     envOverrides:
-      - {name: KAFKA_ADDR, value: ""} # unverified: checkout skips the producer when KAFKA_ADDR is empty
+      - {name: KAFKA_ADDR, value: ""} # verified: checkout skips the producer when KAFKA_ADDR is empty
   agent: {enabled: false}             # 3 new AI (LLM) components in demo 3.x, not needed
   chatbot: {enabled: false}
   mcp: {enabled: false}
@@ -66,7 +66,7 @@ default:
     - {name: OTEL_COLLECTOR_NAME, value: <OpsPilot collector service>.<namespace>}
 ```
 - **Keep `astronomy-db`** (Postgres 19.0), because `product-catalog` needs it (initContainer `wait-for-astronomy-db`).
-- `telemetry-docs`, `opamp-server` and `flagd-ui` can also be disabled to save RAM. However, `cart`, `product-catalog` and `frontend-proxy` point to `opamp-server` (`frontend-proxy` also points to `telemetry-docs`), so disabling these two requires re-checking.
+- `telemetry-docs`, `opamp-server` and `flagd-ui` can also be disabled to save RAM. All three are off; `cart` and `product-catalog` get an empty `OPAMP_SERVER_ENDPOINT`, and `frontend-proxy` runs fine without them.
 
 **d. ArgoCD core (P0-04, T7).** `manifests/core-install.yaml` is available for v3.6.7 ([link](https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/core-install.yaml)). The manifest includes the application-controller StatefulSet and the applicationset-controller, repo-server and redis Deployments; no server/UI/dex/notifications. Image `quay.io/argoproj/argocd:v3.6.7`.
 

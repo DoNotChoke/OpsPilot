@@ -116,8 +116,8 @@ Details (acceptance criteria, verification steps, expected files) are in `tasks/
 ### Phase C: Observability and the target system (P0-05, P0-06)
 - [x] T9: trimmed-down kube-prometheus-stack + Grafana shows cluster metrics
 - [x] T10: Loki + Tempo (service graph) + OTel Collector, verified with `make test-int` → **closes P0-05**
-- [ ] T11: OTel Demo minimal + flagd pointed at the collector + `target/README.md`
-- [ ] T12: Core acceptance (service graph, RED dashboard, ≤ 6 GiB, evidence) → **closes P0-06**
+- [x] T11: OTel Demo minimal + flagd pointed at the collector + `target/README.md`
+- [x] T12: Core acceptance (service graph, RED dashboard, ≤ 6 GiB, evidence) → **closes P0-06**
 
 ### Checkpoint C — Phase 0 complete
 - [ ] Every P0-01 → P0-06 acceptance check has evidence in `docs/evidence/`
