@@ -23,10 +23,8 @@ STANDARD_TARGETS = [
 ]
 
 TODO_TARGETS = [
-    ("port-forward", "P0-05"),
     ("llm-smoke", "P1-01"),
     ("build", "P1-04"),
-    ("test-int", "P1-04"),
     ("chaos", "P1-08"),
     ("eval", "P1-10"),
 ]

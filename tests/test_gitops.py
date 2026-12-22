@@ -1,3 +1,4 @@
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -9,6 +10,7 @@ import yaml
 from scripts.gitops import (
     REPO_URL,
     branch_push_problem,
+    grafana_admin_secret,
     load_includes,
     pending_apps,
     profile_chain,
@@ -172,11 +174,55 @@ def test_chart_renders_well_formed_child_apps(profile: str) -> None:
         assert app["spec"]["syncPolicy"]["automated"]["prune"] is True
 
 
-def test_component_paths_exist_in_repo() -> None:
-    """Each component path in the chart values points at a real directory with manifests."""
+def all_components() -> list[dict[str, str]]:
+    """Every component from the chart values, across profiles."""
     values = yaml.safe_load((CHART / "values.yaml").read_text())
-    for components in values["components"].values():
-        for component in components or []:
-            path = ROOT / component["path"]
-            assert path.is_dir(), component["path"]
-            assert any(path.glob("*.yaml")), component["path"]
+    return [c for components in values["components"].values() for c in components or []]
+
+
+def test_component_files_exist_in_repo() -> None:
+    """Repo paths and chart values files named by components are real."""
+    for component in all_components():
+        if "chart" in component:
+            assert (ROOT / component["valuesFile"]).is_file(), component["name"]
+        else:
+            assert any((ROOT / component["path"]).glob("*.yaml")), component["name"]
+
+
+def test_chart_components_are_pinned_and_allowlisted() -> None:
+    """Upstream charts use an exact version recorded in versions.md and an allowed Helm repo."""
+    project = yaml.safe_load((ROOT / "infra/argocd/install/appproject.yaml").read_text())
+    versions = (ROOT / "versions.md").read_text()
+    for component in (c for c in all_components() if "chart" in c):
+        assert re.fullmatch(r"\d+\.\d+\.\d+", component["version"]), component["name"]
+        assert component["version"] in versions, component["name"]
+        assert component["chartRepo"] in project["spec"]["sourceRepos"], component["name"]
+
+
+@pytest.mark.skipif(shutil.which("helm") is None, reason="helm not installed; chart not rendered")
+def test_upstream_chart_component_uses_values_from_this_repo() -> None:
+    """A chart component becomes a multi-source app: Helm chart + values at our revision."""
+    apps = {a["metadata"]["name"]: a for a in render_chart("core")}
+    chart, values = apps["kube-prometheus-stack"]["spec"]["sources"]
+    assert chart["chart"] == "kube-prometheus-stack"
+    assert chart["helm"]["valueFiles"] == [
+        "$values/observability/values/kube-prometheus-stack.yaml"
+    ]
+    assert values["repoURL"] == REPO_URL
+    assert values["targetRevision"] == "main"
+    assert values["ref"] == "values"
+
+
+def test_pending_accepts_multi_source_app_with_our_revision() -> None:
+    """Multi-source apps report `revisions`; ours must be one of them."""
+    multi = app("kps", "Synced", "Healthy")
+    multi["status"]["sync"] = {"status": "Synced", "revisions": ["96.9.1", "abc"]}
+    assert pending_apps([multi], "abc") == []
+    assert pending_apps([multi], "new") == ["kps: Synced/Healthy (old revision)"]
+
+
+def test_grafana_secret_carries_the_given_password() -> None:
+    """The Secret has the keys the Grafana chart reads."""
+    secret = grafana_admin_secret("s3cret")
+    assert secret["metadata"] == {"name": "grafana-admin", "namespace": "observability"}
+    assert secret["stringData"] == {"admin-user": "admin", "admin-password": "s3cret"}

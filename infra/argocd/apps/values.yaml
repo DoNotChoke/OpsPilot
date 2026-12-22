@@ -3,12 +3,35 @@ profile: core
 revision: main
 repoURL: https://github.com/DoNotChoke/OpsPilot.git
 
-# Components per profile. `path` = directory in this repo synced as plain manifests.
+# Components per profile, one of two kinds:
+#   path                                   directory in this repo, synced as plain manifests
+#   chartRepo + chart + version + valuesFile   upstream Helm chart with values from this repo
 components:
   core:
-    - name: nginx-smoke
-      namespace: smoke
-      path: infra/k8s/nginx-smoke
+    - name: kube-prometheus-stack
+      namespace: observability
+      chartRepo: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      version: 96.9.1
+      valuesFile: observability/values/kube-prometheus-stack.yaml
+    - name: loki
+      namespace: observability
+      chartRepo: https://grafana-community.github.io/helm-charts
+      chart: loki
+      version: 22.6.0
+      valuesFile: observability/values/loki.yaml
+    - name: tempo
+      namespace: observability
+      chartRepo: https://grafana-community.github.io/helm-charts
+      chart: tempo
+      version: 3.2.2
+      valuesFile: observability/values/tempo.yaml
+    - name: otel-collector
+      namespace: observability
+      chartRepo: https://open-telemetry.github.io/opentelemetry-helm-charts
+      chart: opentelemetry-collector
+      version: 0.185.0
+      valuesFile: observability/values/otel-collector.yaml
   agent: []
   data: []
   ml: []

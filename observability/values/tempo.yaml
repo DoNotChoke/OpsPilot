@@ -1,0 +1,21 @@
+# Tempo monolithic with the metrics-generator (service graph + RED metrics). See docs/observability.md.
+fullnameOverride: tempo
+
+tempo:
+  reportingEnabled: false
+  retention: 48h
+  resources:
+    requests: {cpu: 50m, memory: 320Mi}
+    limits: {memory: 1Gi}
+  metricsGenerator:
+    enabled: true
+    remoteWriteUrl: http://kps-prometheus:9090/api/v1/write
+    storage: {path: /var/tempo/metrics}
+  overrides:
+    defaults:
+      metrics_generator:
+        processors: [service-graphs, span-metrics]
+
+persistence:
+  enabled: true
+  size: 5Gi

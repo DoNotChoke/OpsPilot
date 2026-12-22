@@ -1,0 +1,43 @@
+# Loki single binary with filesystem storage and 2-day retention. See docs/observability.md.
+fullnameOverride: loki
+deploymentMode: Monolithic
+
+loki:
+  auth_enabled: false
+  commonConfig: {replication_factor: 1}
+  storage: {type: filesystem}
+  schemaConfig:
+    configs:
+      - from: "2026-01-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index: {prefix: loki_index_, period: 24h}
+  limits_config:
+    retention_period: 48h
+    allow_structured_metadata: true   # OTLP trace_id/span_id land here
+    volume_enabled: true
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
+  analytics: {reporting_enabled: false}
+
+singleBinary:
+  replicas: 1
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {memory: 768Mi}
+  persistence: {size: 5Gi}
+
+# Not needed for one small instance.
+gateway: {enabled: false}
+chunksCache: {enabled: false}
+resultsCache: {enabled: false}
+lokiCanary: {enabled: false}
+test: {enabled: false}
+sidecar:
+  rules: {enabled: false}
+
+backend: {replicas: 0}
+read: {replicas: 0}
+write: {replicas: 0}

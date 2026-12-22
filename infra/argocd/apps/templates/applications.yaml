@@ -12,10 +12,24 @@ metadata:
     - resources-finalizer.argocd.argoproj.io
 spec:
   project: opspilot
+  {{- if .chart }}
+  sources:
+    - repoURL: {{ .chartRepo }}
+      chart: {{ .chart }}
+      targetRevision: {{ .version }}
+      helm:
+        releaseName: {{ .name }}
+        valueFiles:
+          - $values/{{ .valuesFile }}
+    - repoURL: {{ $.Values.repoURL }}
+      targetRevision: {{ $.Values.revision }}
+      ref: values
+  {{- else }}
   source:
     repoURL: {{ $.Values.repoURL }}
     targetRevision: {{ $.Values.revision }}
     path: {{ .path }}
+  {{- end }}
   destination:
     server: https://kubernetes.default.svc
     namespace: {{ .namespace }}
@@ -25,4 +39,5 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - ServerSideApply=true
 {{- end }}

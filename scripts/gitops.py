@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import secrets
 import subprocess
 import sys
 import time
@@ -97,11 +98,23 @@ def pending_apps(apps: Sequence[App], revision_sha: str | None) -> list[str]:
         status = app.get("status", {})
         sync = status.get("sync", {}).get("status", "Unknown")
         health = status.get("health", {}).get("status", "Unknown")
-        stale = revision_sha is not None and status.get("sync", {}).get("revision") != revision_sha
+        deployed = status.get("sync", {})
+        revisions = deployed.get("revisions") or [deployed.get("revision")]
+        stale = revision_sha is not None and revision_sha not in revisions
         if sync != "Synced" or health != "Healthy" or stale:
             note = " (old revision)" if stale and sync == "Synced" else ""
             pending.append(f"{app['metadata']['name']}: {sync}/{health}{note}")
     return pending
+
+
+def grafana_admin_secret(password: str) -> dict[str, Any]:
+    """Build the Grafana admin Secret referenced by the kube-prometheus-stack values."""
+    return {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": "grafana-admin", "namespace": "observability"},
+        "stringData": {"admin-user": "admin", "admin-password": password},
+    }
 
 
 def _run(cmd: Sequence[str], stdin: str | None = None, quiet: bool = False) -> str:
@@ -142,6 +155,17 @@ def _install_argocd(kubectl: list[str]) -> None:
     _run([*ns, "rollout", "status", "statefulset/argocd-application-controller", "--timeout=180s"])
 
 
+def _ensure_grafana_secret(kubectl: list[str]) -> None:
+    """Create the Grafana admin Secret with a random password unless it already exists."""
+    ns = "observability"
+    get = [*kubectl, "-n", ns, "get", "secret", "grafana-admin", "--ignore-not-found", "-o", "name"]
+    if _run(get, quiet=True).strip():
+        return
+    namespace = {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": ns}}
+    for manifest in (namespace, grafana_admin_secret(secrets.token_urlsafe(18))):
+        _run([*kubectl, "apply", "-f", "-"], stdin=json.dumps(manifest))
+
+
 def _wait_healthy(kubectl: list[str], chain: Sequence[str], sha: str | None, timeout: int) -> bool:
     """Poll the chain's Applications until all are Synced + Healthy or the timeout passes."""
     selector = f"opspilot.io/profile in ({','.join(chain)})"
@@ -171,6 +195,8 @@ def up(
 ) -> int:
     """Install ArgoCD, apply the chain's root apps, refresh them and wait until healthy."""
     _install_argocd(kubectl)
+    if "core" in chain:
+        _ensure_grafana_secret(kubectl)
     for profile in chain:
         manifest = json.dumps(root_application(profile, revision))
         _run([*kubectl, "apply", "-f", "-"], stdin=manifest)

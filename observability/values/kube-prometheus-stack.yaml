@@ -1,0 +1,119 @@
+# Trimmed for a single-node kind cluster (profile core). See docs/observability.md.
+fullnameOverride: kps
+cleanPrometheusOperatorObjectNames: true
+
+# Control-plane components that kind binds to localhost, so they cannot be scraped.
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}
+
+defaultRules:
+  rules:
+    etcd: false
+    kubeProxy: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    windows: false
+
+prometheusOperator:
+  # The webhook needs Helm hook jobs; without it the operator serves plain HTTP.
+  admissionWebhooks: {enabled: false}
+  tls: {enabled: false}
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+  prometheusConfigReloader:
+    resources:
+      requests: {cpu: 5m, memory: 24Mi}
+      limits: {memory: 64Mi}
+
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    retentionSize: 4GB
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    enableOTLPReceiver: true          # OTel Collector pushes metrics here
+    enableRemoteWriteReceiver: true   # Tempo metrics-generator pushes the service graph here
+    otlp:
+      promoteResourceAttributes:
+        - service.name
+        - service.namespace
+        - service.instance.id
+        - service.version
+        - deployment.environment.name
+        - k8s.namespace.name
+        - k8s.deployment.name
+        - k8s.pod.name
+    tsdb: {outOfOrderTimeWindow: 10m}
+    # Pick up ServiceMonitors/rules from every component, not only this Helm release.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 100m, memory: 640Mi}
+      limits: {memory: 1536Mi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: {requests: {storage: 5Gi}}
+
+alertmanager:
+  alertmanagerSpec:
+    replicas: 1
+    resources:
+      requests: {cpu: 10m, memory: 48Mi}
+      limits: {memory: 128Mi}
+
+kube-state-metrics:
+  resources:
+    requests: {cpu: 10m, memory: 48Mi}
+    limits: {memory: 192Mi}
+
+prometheus-node-exporter:
+  resources:
+    requests: {cpu: 10m, memory: 24Mi}
+    limits: {memory: 96Mi}
+
+grafana:
+  fullnameOverride: grafana
+  admin:
+    existingSecret: grafana-admin     # created by `make up` with a random password
+  testFramework: {enabled: false}
+  resources:
+    requests: {cpu: 50m, memory: 192Mi}
+    limits: {memory: 512Mi}
+  sidecar:
+    resources:
+      requests: {cpu: 5m, memory: 80Mi}
+      limits: {memory: 192Mi}
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki:3100
+      jsonData:
+        derivedFields:                # log line -> trace
+          - name: trace_id
+            matcherType: label
+            matcherRegex: trace_id
+            datasourceUid: tempo
+            url: $${__value.raw}
+    - name: Tempo
+      uid: tempo
+      type: tempo
+      access: proxy
+      url: http://tempo:3200
+      jsonData:
+        serviceMap: {datasourceUid: prometheus}
+        nodeGraph: {enabled: true}
+        tracesToLogsV2:               # span -> logs of the same service and trace
+          datasourceUid: loki
+          spanStartTimeShift: -5m
+          spanEndTimeShift: 5m
+          filterByTraceID: true
+          tags: [{key: service.name, value: service_name}]

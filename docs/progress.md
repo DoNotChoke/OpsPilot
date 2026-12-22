@@ -92,3 +92,12 @@
 **Result:** `make up/down PROFILE=...` drives per-profile ArgoCD root apps from the pushed branch on GitHub. `up` waits until every app is Synced/Healthy at the origin commit; `down` cascades cleanly, and the `smoke` namespace is gone afterwards. `make status` picks the enabled profile's budget. Core profile: 0.81 GiB of 6 GiB (ArgoCD 528 Mi). Checkpoint B rebuilds from scratch in 1m41s with no manual steps. 83 tests; CI installs helm so the chart test runs there too.
 **Evidence:** docs/evidence/P0-04/
 **Notes / tech debt:** the chart only supports repo-path components (P0-05 adds upstream Helm charts). `make up` needs GitHub access and a pushed branch (L3). Bring profiles down top-down. OrbStack's kubectl v1.33 shadows Homebrew's v1.37 on PATH (docs/local-setup.md).
+
+## P0-05 Observability core — 2026-12-22
+**Plan:**
+- Extend `infra/argocd/apps` with upstream-chart components (`chartRepo`, `chart`, `version`, `valuesFile`), rendered as multi-source Applications: chart from the Helm repo, values from this repo at the deployed revision.
+- Readiness in `scripts/gitops.py` understands multi-source revisions; `make up` creates the Grafana admin Secret with a random password (never in git, never regenerated).
+- T9: trimmed kube-prometheus-stack (2-day retention, OTLP + remote-write receivers) in namespace `observability`; remove `nginx-smoke`; `make port-forward`.
+- T10: Loki single-binary, Tempo monolithic with metrics-generator (service graph), OTel Collector fan-out; Grafana datasources linked trace ↔ log ↔ service map.
+- Verify end to end with an integration test that sends OTLP for two services through the Collector and queries all three backends (`make test-int`).
+- Measure requests against the 4 GiB target; write `docs/observability.md` and evidence.

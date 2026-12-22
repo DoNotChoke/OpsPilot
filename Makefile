@@ -14,7 +14,7 @@ KUBE_CONTEXT := kind-$(CLUSTER)
 todo = @echo "TODO: $(1) not implemented yet (task $(2))"
 
 .PHONY: help hooks check-arm64 fmt lint typecheck test test-int \
-	cluster-up cluster-down up down status build llm-smoke chaos eval port-forward
+	cluster-up cluster-down up down status build llm-smoke chaos eval port-forward grafana-password
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | sort | \
@@ -41,7 +41,7 @@ test: ## Unit tests (skips integration)
 	uv run pytest
 
 test-int: ## Integration tests against real backends on kind
-	$(call todo,test-int,P1-04)
+	uv run pytest -m integration
 
 cluster-up: ## Create the opspilot kind cluster (idempotent)
 	uv run python scripts/preflight.py
@@ -65,8 +65,19 @@ up: ## Enable a profile via ArgoCD from the pushed branch (PROFILE=core|agent|da
 down: ## Disable a profile; included profiles stay up (PROFILE=...)
 	uv run python scripts/gitops.py down $(or $(PROFILE),core) --context $(KUBE_CONTEXT)
 
-port-forward: ## Grafana, kagent UI, Langfuse, ArgoCD
-	$(call todo,port-forward,P0-05)
+port-forward: ## Grafana :3000, Prometheus :9090, Alertmanager :9093 (Ctrl-C to stop)
+	@echo "Grafana       http://localhost:3000  (user admin, password: make grafana-password)"
+	@echo "Prometheus    http://localhost:9090"
+	@echo "Alertmanager  http://localhost:9093"
+	@trap 'kill 0' INT TERM EXIT; \
+	kubectl --context $(KUBE_CONTEXT) -n observability port-forward svc/grafana 3000:80 & \
+	kubectl --context $(KUBE_CONTEXT) -n observability port-forward svc/kps-prometheus 9090:9090 & \
+	kubectl --context $(KUBE_CONTEXT) -n observability port-forward svc/kps-alertmanager 9093:9093 & \
+	wait
+
+grafana-password: ## Print the generated Grafana admin password
+	@kubectl --context $(KUBE_CONTEXT) -n observability get secret grafana-admin \
+		-o go-template='{{index .data "admin-password" | base64decode}}{{"\n"}}'
 
 llm-smoke: ## Check the vLLM endpoint: chat + tool call
 	$(call todo,llm-smoke,P1-01)

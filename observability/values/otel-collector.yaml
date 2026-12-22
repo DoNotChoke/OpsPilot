@@ -1,0 +1,46 @@
+# Single OTLP entry point: metrics -> Prometheus, logs -> Loki, traces -> Tempo.
+fullnameOverride: otel-collector
+mode: deployment
+image:
+  repository: otel/opentelemetry-collector-contrib
+
+config:
+  receivers:
+    jaeger: null
+    zipkin: null
+    prometheus: null
+  exporters:
+    debug: null
+    otlp_http/prometheus:
+      endpoint: http://kps-prometheus:9090/api/v1/otlp
+      tls: {insecure: true}
+    otlp_http/loki:
+      endpoint: http://loki:3100/otlp
+      tls: {insecure: true}
+    otlp_grpc/tempo:
+      endpoint: tempo:4317
+      tls: {insecure: true}
+  service:
+    pipelines:
+      metrics:
+        receivers: [otlp]
+        exporters: [otlp_http/prometheus]
+      logs:
+        receivers: [otlp]
+        exporters: [otlp_http/loki]
+      traces:
+        receivers: [otlp]
+        exporters: [otlp_grpc/tempo]
+
+ports:
+  jaeger-compact: {enabled: false}
+  jaeger-thrift: {enabled: false}
+  jaeger-grpc: {enabled: false}
+  zipkin: {enabled: false}
+  metrics: {enabled: true}
+
+serviceMonitor: {enabled: true}
+
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 384Mi}
