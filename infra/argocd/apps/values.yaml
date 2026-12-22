@@ -6,6 +6,7 @@ repoURL: https://github.com/DoNotChoke/OpsPilot.git
 # Components per profile, one of two kinds:
 #   path                                   directory in this repo, synced as plain manifests
 #   chartRepo + chart + version + valuesFile   upstream Helm chart with values from this repo
+# Optional `selfHeal: false` keeps manual changes on the cluster until the next git change.
 components:
   core:
     - name: kube-prometheus-stack
@@ -32,6 +33,16 @@ components:
       chart: opentelemetry-collector
       version: 0.185.0
       valuesFile: observability/values/otel-collector.yaml
+    - name: dashboards
+      namespace: observability
+      path: observability/dashboards
+    - name: otel-demo
+      namespace: shop
+      chartRepo: https://open-telemetry.github.io/opentelemetry-helm-charts
+      chart: opentelemetry-demo
+      version: 0.43.1
+      valuesFile: target/values/otel-demo.yaml
+      selfHeal: false   # injected faults and remediations must not be reverted by ArgoCD
   agent: []
   data: []
   ml: []

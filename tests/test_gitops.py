@@ -226,3 +226,15 @@ def test_grafana_secret_carries_the_given_password() -> None:
     secret = grafana_admin_secret("s3cret")
     assert secret["metadata"] == {"name": "grafana-admin", "namespace": "observability"}
     assert secret["stringData"] == {"admin-user": "admin", "admin-password": "s3cret"}
+
+
+@pytest.mark.skipif(shutil.which("helm") is None, reason="helm not installed; chart not rendered")
+def test_only_the_shop_opts_out_of_self_heal() -> None:
+    """ArgoCD must not revert faults injected into the shop, but keeps healing everything else."""
+    heal = {
+        a["metadata"]["name"]: a["spec"]["syncPolicy"]["automated"]["selfHeal"]
+        for a in render_chart("core")
+    }
+    assert heal.pop("otel-demo") is False
+    assert heal
+    assert all(heal.values())

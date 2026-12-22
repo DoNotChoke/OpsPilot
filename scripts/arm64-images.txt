@@ -45,7 +45,7 @@ otel-demo ghcr.io/open-telemetry/demo:3.2.0-kafka
 otel-demo ghcr.io/open-feature/flagd:v0.19.0
 otel-demo ghcr.io/valkey-io/valkey:9.2.1-alpine3.24  # gitleaks:allow (image name contains "key", not a secret)
 otel-demo postgres:19.0
-otel-demo busybox:latest
+otel-demo busybox:1.37
 
 kagent ghcr.io/kagent-dev/kagent/controller:1.1.0
 kagent ghcr.io/kagent-dev/kagent/ui:1.1.0

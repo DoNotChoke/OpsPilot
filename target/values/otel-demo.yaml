@@ -1,0 +1,86 @@
+# OTel Demo in minimal mode: the target system that OpsPilot diagnoses. See target/README.md.
+
+default:
+  envOverrides:
+    - {name: OTEL_COLLECTOR_NAME, value: otel-collector.observability}
+
+# OpsPilot brings its own backends (profile core).
+opentelemetry-collector: {enabled: false}
+jaeger: {enabled: false}
+prometheus: {enabled: false}
+grafana: {enabled: false}
+opensearch: {enabled: false}
+
+components:
+  # Kafka and its consumers: OpsPilot runs its own Kafka in profile data.
+  kafka: {enabled: false}
+  accounting: {enabled: false}
+  fraud-detection: {enabled: false}
+  # LLM features of demo 3.x, and tooling the scenarios do not use.
+  agent: {enabled: false}
+  chatbot: {enabled: false}
+  mcp: {enabled: false}
+  telemetry-docs: {enabled: false}
+  opamp-server: {enabled: false}
+
+  checkout:
+    initContainers: []                # default waits for Kafka
+    envOverrides:
+      - {name: KAFKA_ADDR, value: ""} # empty = no order events
+    resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 64Mi}}
+
+  load-generator:
+    envOverrides:
+      - {name: LOCUST_USERS, value: "5"}
+      - {name: LOCUST_BROWSER_TRAFFIC_ENABLED, value: "false"}  # headless Chromium needs >1 GiB
+    resources: {requests: {cpu: 50m, memory: 192Mi}, limits: {memory: 512Mi}}
+
+  flagd:
+    # Read the ConfigMap directly, so patching `flagd-config` toggles a flag without a restart.
+    # The chart default copies it once at startup and edits the copy through flagd-ui.
+    command: [/flagd-build, start, --port, "8013", --ofrep-port, "8016", --uri, "file:/etc/flagd/demo.flagd.json"]
+    initContainers: []
+    sidecarContainers: []
+    mountedEmptyDirs: []
+    additionalVolumeMounts:
+      - {name: config-ro, mountPath: /etc/flagd}
+    resources: {requests: {cpu: 10m, memory: 40Mi}, limits: {memory: 75Mi}}
+
+  cart:
+    envOverrides:
+      - {name: OPAMP_SERVER_ENDPOINT, value: ""}
+    initContainers:                   # same check as the chart, with a pinned image and limits
+      - name: wait-for-valkey-cart
+        image: busybox:1.37
+        command: [sh, -c, "until nc -z -w30 valkey-cart 6379; do echo waiting for valkey-cart; sleep 2; done"]
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+    resources: {requests: {cpu: 10m, memory: 96Mi}, limits: {memory: 160Mi}}
+  product-catalog:
+    envOverrides:
+      - {name: OPAMP_SERVER_ENDPOINT, value: ""}
+    initContainers:                   # same check as the chart, with a pinned image and limits
+      - name: wait-for-astronomy-db
+        image: busybox:1.37
+        command: [sh, -c, "until nc -z -w30 astronomy-db 5432; do echo waiting for astronomy-db; sleep 2; done"]
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+    resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 64Mi}}
+
+  ad: {resources: {requests: {cpu: 20m, memory: 224Mi}, limits: {memory: 300Mi}}}
+  currency: {resources: {requests: {cpu: 5m, memory: 12Mi}, limits: {memory: 32Mi}}}
+  email: {resources: {requests: {cpu: 5m, memory: 72Mi}, limits: {memory: 128Mi}}}
+  frontend: {resources: {requests: {cpu: 30m, memory: 160Mi}, limits: {memory: 300Mi}}}
+  frontend-proxy: {resources: {requests: {cpu: 10m, memory: 48Mi}, limits: {memory: 90Mi}}}
+  image-provider: {resources: {requests: {cpu: 5m, memory: 24Mi}, limits: {memory: 50Mi}}}
+  payment: {resources: {requests: {cpu: 10m, memory: 96Mi}, limits: {memory: 160Mi}}}
+  quote: {resources: {requests: {cpu: 5m, memory: 32Mi}, limits: {memory: 64Mi}}}
+  # High limit on purpose: recommendationCacheFailure leaks memory.
+  recommendation: {resources: {requests: {cpu: 20m, memory: 96Mi}, limits: {memory: 500Mi}}}
+  shipping:
+    initContainers:                   # same check as the chart, with a pinned image and limits
+      - name: wait-for-flagd
+        image: busybox:1.37
+        command: [sh, -c, "until nc -z -w30 flagd 8013; do echo waiting for flagd; sleep 2; done"]
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+    resources: {requests: {cpu: 5m, memory: 12Mi}, limits: {memory: 32Mi}}
+  astronomy-db: {resources: {requests: {cpu: 10m, memory: 80Mi}, limits: {memory: 160Mi}}}
+  valkey-cart: {resources: {requests: {cpu: 5m, memory: 12Mi}, limits: {memory: 32Mi}}}

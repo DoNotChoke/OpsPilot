@@ -105,3 +105,12 @@
 **Result:** Prometheus, Alertmanager, Grafana, Loki, Tempo and the OTel Collector run in `observability`; core profile requests 2.93 GiB (target ≤ 4). `make test-int` proves metrics, logs, traces and the service graph end to end (9 integration tests). `make port-forward` and `make grafana-password` open Grafana. `nginx-smoke` is gone.
 **Evidence:** docs/evidence/P0-05/
 **Notes / tech debt:** container stdout is not collected into Loki, only OTLP logs. `make test-int` is implemented earlier than planned (was P1-04).
+
+## P0-06 Target system: OTel Demo (minimal) + flagd — 2026-12-22
+**Plan:**
+- Component `otel-demo` (chart 0.43.1) in namespace `shop`; disable Kafka and its consumers, the AI services, and the bundled telemetry backends; send OTLP to our Collector; light load without the headless browser.
+- New component option `selfHeal: false`, used by the shop: ArgoCD must not undo injected faults or remediations.
+- Mount the ConfigMap `flagd-config` directly into flagd so that patching it toggles a flag at runtime (the contract `action-mcp` needs, PROJECT §6).
+- "Shop RED" Grafana dashboard from Tempo span metrics, shipped from `observability/dashboards/`.
+- `target/README.md` with real service and flag names and the S01–S10 mapping; integration tests compare it with the cluster.
+- Evidence: service graph, RED dashboard, budget ≤ 6 GiB, clean rebuild.
