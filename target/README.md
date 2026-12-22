@@ -75,11 +75,7 @@ kubectl -n shop annotate pods -l app.kubernetes.io/name=flagd --overwrite config
 ```
 
 ## Resetting the shop
-ArgoCD does not self-heal the shop, so injected faults and remediations stay until the next git change or an explicit sync:
-```bash
-kubectl -n argocd patch application otel-demo --type merge -p '{"operation":{"sync":{}}}'
-```
-While the shop differs from git, `otel-demo` shows `OutOfSync` and `make up` waits for it. Reset it first.
+ArgoCD never syncs the shop by itself, so injected faults and remediations stay. While the shop differs from git, `otel-demo` shows `OutOfSync`. `make up PROFILE=agent` syncs it back to git, so do not run it during a fault.
 
 ## Injecting a fault
 Needs profile `agent`, which installs Chaos Mesh in namespace `chaos-mesh`.
@@ -92,18 +88,21 @@ make chaos-stop                       # remove the active fault after a crash
 | Key | What it does | Active when | Cleanup |
 |---|---|---|---|
 | `chaos` | Creates a Chaos Mesh object. Every selector must be limited to `shop` | Chaos Mesh reports all pods injected | Deletes the object |
+| `chaos` with `repeat: 15s` | The same, again every 15 s, through a Chaos Mesh `Schedule` | The first run hit its pods (one interval later) | Deletes the schedule, then replaces the pods of `target_service`, which skips the restart back-off |
 | `flag` | Sets the `defaultVariant` of a flag that is `off` | flagd serves the new variant | Sets it back to `off`; `restart: <service>` also replaces the pods |
 | `image` | Deploys another image | A pod reports the image error | Deploys the original image and waits for the rollout |
 
 If the shop already has the fault, the injection is refused, because there is no healthy state to restore. Cleanup is safe after an agent has already fixed the problem.
 
-**Truth.** Each finished injection adds one line to `data/truth/fault_injections.jsonl` (format in PROJECT §7.2). `active.json` in the same directory describes the running fault. If the fault never took effect, nothing is recorded. If the injector is killed, run `make chaos-stop` to close the record. Chaos Mesh faults end by themselves after their duration; flags and images stay broken until then.
+**Truth.** Each finished injection adds one line to `data/truth/fault_injections.jsonl` (format in PROJECT §7.2). `active.json` in the same directory describes the running fault. If the fault never took effect, nothing is recorded. If the injector is killed, run `make chaos-stop` to close the record. Chaos Mesh faults without `repeat` end by themselves after their duration; repeated faults, flags and images stay until then.
 
 **Agents must not see the answer:**
 - Truth stays on the host, is git-ignored, and is never mounted into the cluster.
 - Chaos objects live in `chaos-mesh` and carry only an injection ID, not the scenario. Flag and image changes carry no ID at all.
 - Chaos Mesh also writes an event into the namespace of the affected pod. The admission policy `hide-chaos-events` (`target/policies/`) rejects these in `shop`.
 - Network faults leave a `PodNetworkChaos` object in `shop`, also after the fault ends. Agents must therefore have no permission on the API group `chaos-mesh.org` (limitation L4).
+
+**Reading a lost connection.** During S09 calls hang instead of failing. A hanging call has no finished span, so orders disappear from the metrics before any error shows. Alerts need a rule for missing traffic, not only for errors.
 
 **Reading a network delay.** `payment`'s own spans do not get slower, because the delay is outside the process. Use what the caller sees: `traces_service_graph_request_client_seconds_*{server="payment"}`.
 
@@ -115,14 +114,14 @@ All ten scenarios have a real target in this version.
 | ID | Target | Injection here | Difference from PROJECT §8.1 |
 |---|---|---|---|
 | S01 | `payment` | NetworkChaos delay 800 ms | - |
-| S02 | `product-catalog` | PodChaos kill | - |
-| S03 | `checkout` | StressChaos memory | Limit is 64 Mi, so a small stress is enough |
-| S04 | `recommendation` | StressChaos CPU | - |
+| S02 | `product-catalog` | PodChaos `container-kill`, every 15 s | A single kill is over in a second; repeated kills lead to `CrashLoopBackOff` |
+| S03 | `checkout` | StressChaos memory, every 20 s | Limit is 64 Mi, so 64 MB is enough. The stress ends with the killed container, so it has to repeat |
+| S04 | `recommendation` | StressChaos CPU, 4 workers | Our values add a limit of 1 CPU, otherwise there is nothing to saturate |
 | S05 | `currency` | Bad image tag | Works only because ArgoCD does not sync the shop by itself. The old pod keeps serving, so no request fails: only pod state shows the problem |
 | S06 | `payment` | Flag `paymentFailure` | Takes a percentage (`10%` to `100%`), not on/off. `paymentUnreachable` is a separate flag |
 | S07 | `recommendation` | Flag `recommendationCacheFailure` | A slow memory leak that ends in a restart, not a sudden failure. Use the full 10 minutes |
 | S08 | `ad` | Flag `adHighCpu` | 4 busy threads against a limit of 1 CPU |
 | S09 | `checkout` ↔ `payment` | NetworkChaos partition | - |
-| S10 | `shipping` | DNSChaos | Breaks the lookup of `quote` |
+| S10 | `shipping` | DNSChaos | Breaks the lookup of `quote`. Our values make the root filesystem of `shipping` writable, because Chaos Mesh edits `/etc/resolv.conf` in the container |
 
-S01 and S05 to S08 run through `make chaos`. The others follow in P1-08.
+All ten run through `make chaos`. Measured impact and screenshots: `docs/evidence/P1-08/`.

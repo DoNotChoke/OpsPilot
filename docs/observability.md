@@ -30,6 +30,7 @@ make test-int            # sends OTLP through the Collector and checks every bac
 ```
 - **Cluster metrics:** dashboard "Kubernetes / Compute Resources / Cluster".
 - **Shop health:** dashboard "Shop RED" (rate, errors, p50/p99 per service), built on Tempo's `traces_spanmetrics_*` metrics.
+- **What a fault does:** dashboard "Shop impact" (orders per minute, call time seen by the caller, restarts, containers not ready, CPU, memory).
 - **Service graph:** Explore → Tempo → Service Graph. The raw metric is `traces_service_graph_request_total{client,server}`.
 - **Logs of a service:** `{service_name="<name>"}` in Loki. `trace_id` is structured metadata and links to the trace; a span links back to its logs.
 - **Metric labels:** `service.name` becomes both `job` and `service_name`.

@@ -72,6 +72,26 @@ def totals(urls: dict[str, str]) -> tuple[float, float]:
     return seconds, count
 
 
+def chaos_events(since: datetime) -> list[str]:
+    """Events in the shop that would tell an agent about the injection."""
+    return [
+        event["message"]
+        for event in kubectl_json("shop", "get", "events")["items"]
+        if "chaos" in json.dumps(event).lower()
+        and event["lastTimestamp"]
+        and datetime.fromisoformat(event["lastTimestamp"]) >= since.replace(microsecond=0)
+    ]
+
+
+def order_works(urls: dict[str, str]) -> bool:
+    """Whether one order succeeds; a hanging order counts as a failure."""
+    try:
+        order_seconds(urls)
+    except (urllib.error.HTTPError, TimeoutError):
+        return False
+    return True
+
+
 def test_s01_delays_payment_and_leaves_no_trace_in_the_shop(
     urls: dict[str, str], tmp_path: Path
 ) -> None:
@@ -97,13 +117,7 @@ def test_s01_delays_payment_and_leaves_no_trace_in_the_shop(
     assert kubectl_json(CHAOS_NAMESPACE, "get", "networkchaos")["items"] == []
     assert min(order_seconds(urls) for _ in range(3)) < 0.4
 
-    leaked = [
-        event["message"]
-        for event in kubectl_json("shop", "get", "events")["items"]
-        if "chaos" in json.dumps(event["involvedObject"])
-        and datetime.fromisoformat(event["lastTimestamp"]) >= began.replace(microsecond=0)
-    ]
-    assert leaked == []
+    assert chaos_events(began) == []
 
 
 def test_ordinary_events_are_still_accepted_in_the_shop() -> None:
@@ -140,10 +154,14 @@ def shop_config() -> tuple[str, dict[str, str]]:
 
 def during(scenario: str, tmp_path: Path, observe: Callable[[], None]) -> None:
     """Run checks while a fault is active, then check that the shop's config is back."""
-    before = shop_config()
+    before, began = shop_config(), datetime.now(UTC)
     fault = load_scenario(scenario)
     inject(fault, 600, KindCluster(), TruthStore(tmp_path), sleep=lambda _: observe())
     assert shop_config() == before
+    assert chaos_events(began) == []
+    if fault.chaos is not None:
+        kinds = "networkchaos,dnschaos,stresschaos,podchaos,schedule"
+        assert kubectl_json(CHAOS_NAMESPACE, "get", kinds)["items"] == []
     assert (tmp_path / "fault_injections.jsonl").exists()
 
 
@@ -171,22 +189,14 @@ def test_s06_makes_payments_fail(urls: dict[str, str], tmp_path: Path) -> None:
         rows = prom(urls, failed)
         return float(rows[0]["value"][1]) if rows else 0
 
-    def outcome() -> bool:
-        """Whether one order succeeds."""
-        try:
-            order_seconds(urls)
-        except urllib.error.HTTPError:
-            return False
-        return True
-
     def observe() -> None:
         """Some orders fail, some succeed, and Prometheus sees it."""
         before = errors()
-        assert {outcome() for _ in range(20)} == {True, False}
+        assert {order_works(urls) for _ in range(20)} == {True, False}
         assert eventually(lambda: errors() > before)
 
     during("S06", tmp_path, observe)
-    assert all(outcome() for _ in range(5))
+    assert all(order_works(urls) for _ in range(5))
 
 
 def test_s07_leaks_memory_until_recommendation_restarts(
@@ -221,3 +231,67 @@ def test_s08_saturates_the_cpu_limit_of_ad(urls: dict[str, str], tmp_path: Path)
     assert not busy()
     during("S08", tmp_path, lambda: eventually(busy, timeout=150))
     assert eventually(lambda: not busy(), timeout=150)
+
+
+def container(service: str) -> dict[str, Any]:
+    """Status of the main container of a service with one pod."""
+    [pod] = shop_pods(service)
+    [status] = [c for c in pod["status"]["containerStatuses"] if c["name"] == service]
+    return dict(status)
+
+
+@pytest.mark.parametrize(
+    ("scenario", "service", "reason"),
+    [("S02", "product-catalog", ""), ("S03", "checkout", "OOMKilled")],
+)
+def test_repeated_crashes_stop_orders(
+    scenario: str, service: str, reason: str, urls: dict[str, str], tmp_path: Path
+) -> None:
+    """The container keeps crashing and orders fail; cleanup starts from a fresh pod."""
+    crashes = container(service)["restartCount"]
+
+    def crashing() -> bool:
+        """Whether it crashed twice, at least once for the expected reason."""
+        status = container(service)
+        reasons.add(json.dumps([status["state"], status["lastState"]]))
+        return bool(status["restartCount"] >= crashes + 2) and any(reason in r for r in reasons)
+
+    reasons: set[str] = set()
+
+    def observe() -> None:
+        """Kubernetes shows the crashes, and customers notice."""
+        assert eventually(crashing, timeout=120)
+        assert eventually(lambda: not order_works(urls))
+
+    during(scenario, tmp_path, observe)
+    assert container(service)["restartCount"] == 0
+    assert eventually(lambda: order_works(urls))
+
+
+def test_s04_saturates_the_cpu_limit_of_recommendation(
+    urls: dict[str, str], tmp_path: Path
+) -> None:
+    """recommendation uses its whole CPU limit of one core."""
+    name = 'namespace="shop",container="recommendation"'
+    cpu = f"sum(rate(container_cpu_usage_seconds_total{{{name}}}[1m]))"
+
+    def busy() -> bool:
+        """Whether it is near its limit."""
+        return float(prom(urls, cpu)[0]["value"][1]) > 0.8
+
+    assert not busy()
+    during("S04", tmp_path, lambda: eventually(busy, timeout=150))
+    assert eventually(lambda: not busy(), timeout=150)
+
+
+@pytest.mark.parametrize("scenario", ["S09", "S10"])
+def test_lost_dependency_stops_orders(scenario: str, urls: dict[str, str], tmp_path: Path) -> None:
+    """checkout cannot reach payment (S09), or shipping cannot resolve quote (S10)."""
+    assert order_works(urls)
+
+    def observe() -> None:
+        """No order gets through."""
+        assert not any(order_works(urls) for _ in range(3))
+
+    during(scenario, tmp_path, observe)
+    assert eventually(lambda: order_works(urls))

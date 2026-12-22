@@ -5,6 +5,8 @@ namespace: observability
 configMapGenerator:
   - name: dashboard-shop-red
     files: [shop-red.json]
+  - name: dashboard-shop-impact
+    files: [shop-impact.json]
 generatorOptions:
   disableNameSuffixHash: true
   labels: {grafana_dashboard: "1"}
