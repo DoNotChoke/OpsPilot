@@ -63,11 +63,15 @@ From the ConfigMap `flagd-config`, key `demo.flagd.json`. A flag is on when its 
 | `valkeyMemoryPressure` | off, on | Valkey maxmemory just below usage, so cart writes fail | yes |
 | `webInteractionSlowdown` | off, 1200k, 300k, 600k | Slow third-party tag on every interaction | no: needs a real browser |
 
-"Usable" means the target service is deployed. Only `paymentFailure` has been tried so far.
+"Usable" means the target service is deployed. Tried so far: `paymentFailure`, `recommendationCacheFailure`, `adHighCpu` and `adManualGc`.
 
 To toggle one, change its `defaultVariant` and save. flagd picks it up without a restart, usually within a minute:
 ```bash
 kubectl -n shop edit configmap flagd-config
+```
+The wait comes from the kubelet, which refreshes mounted ConfigMaps about once a minute. Changing any annotation on the flagd pod makes it refresh in about a second:
+```bash
+kubectl -n shop annotate pods -l app.kubernetes.io/name=flagd --overwrite config-checked-at=$(date +%s)
 ```
 
 ## Resetting the shop
@@ -83,17 +87,27 @@ Needs profile `agent`, which installs Chaos Mesh in namespace `chaos-mesh`.
 make chaos SCENARIO=S01 DURATION=2m   # inject, wait, remove (default 10m; units s, m, h)
 make chaos-stop                       # remove the active fault after a crash
 ```
-`target/injector.py` reads `target/scenarios/<id>.yaml`, applies the fault, waits until it is active, and removes it at the end or on Ctrl-C. Only one fault can be active. Every selector must be limited to `shop`, or the scenario is refused.
+`target/injector.py` reads `target/scenarios/<id>.yaml`, applies the fault, waits until it is active, and removes it at the end or on Ctrl-C. Only one fault can be active. A scenario has exactly one kind of fault:
 
-**Truth.** Each finished injection adds one line to `data/truth/fault_injections.jsonl` (format in PROJECT §7.2). `active.json` in the same directory describes the running fault. If the fault never took effect, nothing is recorded. If the injector is killed, Chaos Mesh ends the fault by itself after its duration, and `make chaos-stop` closes the record.
+| Key | What it does | Active when | Cleanup |
+|---|---|---|---|
+| `chaos` | Creates a Chaos Mesh object. Every selector must be limited to `shop` | Chaos Mesh reports all pods injected | Deletes the object |
+| `flag` | Sets the `defaultVariant` of a flag that is `off` | flagd serves the new variant | Sets it back to `off`; `restart: <service>` also replaces the pods |
+| `image` | Deploys another image | A pod reports the image error | Deploys the original image and waits for the rollout |
+
+If the shop already has the fault, the injection is refused, because there is no healthy state to restore. Cleanup is safe after an agent has already fixed the problem.
+
+**Truth.** Each finished injection adds one line to `data/truth/fault_injections.jsonl` (format in PROJECT §7.2). `active.json` in the same directory describes the running fault. If the fault never took effect, nothing is recorded. If the injector is killed, run `make chaos-stop` to close the record. Chaos Mesh faults end by themselves after their duration; flags and images stay broken until then.
 
 **Agents must not see the answer:**
 - Truth stays on the host, is git-ignored, and is never mounted into the cluster.
-- Chaos objects live in `chaos-mesh` and carry only an injection ID, not the scenario.
+- Chaos objects live in `chaos-mesh` and carry only an injection ID, not the scenario. Flag and image changes carry no ID at all.
 - Chaos Mesh also writes an event into the namespace of the affected pod. The admission policy `hide-chaos-events` (`target/policies/`) rejects these in `shop`.
 - Network faults leave a `PodNetworkChaos` object in `shop`, also after the fault ends. Agents must therefore have no permission on the API group `chaos-mesh.org` (limitation L4).
 
 **Reading a network delay.** `payment`'s own spans do not get slower, because the delay is outside the process. Use what the caller sees: `traces_service_graph_request_client_seconds_*{server="payment"}`.
+
+**Normal noise.** Clients reconnect their `EventStream` to flagd about every 10 minutes, and each reconnect counts as an error in `flagd`, `payment` or `ad`. Order errors in a healthy shop are zero.
 
 ## Scenario mapping (PROJECT §8.1)
 All ten scenarios have a real target in this version.
@@ -104,11 +118,11 @@ All ten scenarios have a real target in this version.
 | S02 | `product-catalog` | PodChaos kill | - |
 | S03 | `checkout` | StressChaos memory | Limit is 64 Mi, so a small stress is enough |
 | S04 | `recommendation` | StressChaos CPU | - |
-| S05 | `currency` | Bad image tag | Works only because `selfHeal` is off |
+| S05 | `currency` | Bad image tag | Works only because `selfHeal` is off. The old pod keeps serving, so no request fails: only pod state shows the problem |
 | S06 | `payment` | Flag `paymentFailure` | Takes a percentage (`10%` to `100%`), not on/off. `paymentUnreachable` is a separate flag |
-| S07 | `recommendation` | Flag `recommendationCacheFailure` | - |
-| S08 | `ad` | Flag `adHighCpu` | - |
+| S07 | `recommendation` | Flag `recommendationCacheFailure` | A slow memory leak that ends in a restart, not a sudden failure. Use the full 10 minutes |
+| S08 | `ad` | Flag `adHighCpu` | 4 busy threads against a limit of 1 CPU |
 | S09 | `checkout` ↔ `payment` | NetworkChaos partition | - |
 | S10 | `shipping` | DNSChaos | Breaks the lookup of `quote` |
 
-S01 runs through `make chaos`. S06 has been tried by hand. The others follow in P1-08.
+S01 and S05 to S08 run through `make chaos`. The others follow in P1-08.

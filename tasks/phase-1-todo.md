@@ -52,13 +52,13 @@
 **Description:** Add flagd operations (S06, S07, S08) and the bad image deploy (S05). S06 sets a percentage variant.
 
 **Acceptance criteria:**
-- [ ] Each scenario changes its target's metrics or pod state, and `stop` restores the original value
-- [ ] A second injection while one is active is refused
-- [ ] Nothing written into `shop` contains a scenario or injection ID
+- [x] Each scenario changes its target's metrics or pod state, and `stop` restores the original value
+- [x] A second injection while one is active is refused
+- [x] Nothing written into `shop` contains a scenario or injection ID
 
 **Verification:**
-- [ ] Unit tests for flag patching and restore
-- [ ] Run S05–S08 on kind; shop is healthy afterwards
+- [x] Unit tests for flag patching and restore
+- [x] Run S05–S08 on kind; shop is healthy afterwards
 
 **Depends on:** T14
 **Files:** `target/injector.py`, `target/scenarios/S05..S08.yaml`, `tests/test_injector.py`, `tests/integration/test_chaos.py`
@@ -211,6 +211,8 @@
 **Description:** `apply_remediation` accepts only a valid, unexpired, unused proposal. Add `verify_slo`, `get_incident_timeline`, `write_postmortem` (volume for now, SeaweedFS in Phase 2), audit log and the gateway rule for who may apply.
 
 **Acceptance criteria:**
+- [ ] `toggle_flag` takes effect within seconds, or `verify_slo` waits for it: the kubelet can take a minute to pass a ConfigMap change to flagd
+- [ ] `verify_slo` also checks the rollout, because S05 fails no requests
 - [ ] After S05, propose and apply roll `currency` back, and `verify_slo` reports recovery
 - [ ] Expired, reused and unknown proposals are refused; every call leaves an audit line
 - [ ] Any client key other than `remediation-agent`'s is refused `apply_remediation` at the gateway
@@ -297,6 +299,8 @@
 **Description:** PrometheusRules for error ratio, p99 against baseline, restarts and CPU/memory saturation.
 
 **Acceptance criteria:**
+- [ ] flagd `EventStream` reconnect errors are ignored
+- [ ] A pod that cannot start fires an alert, because S05 has no other symptom
 - [ ] Latency alerts use the caller's view, or S01 never fires
 - [ ] No alert except `Watchdog` during 30 minutes of normal load
 - [ ] Each scenario fires at least one alert within 3 minutes, or the miss is recorded

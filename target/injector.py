@@ -375,10 +375,14 @@ class KindCluster:
         return str(flags[name]["defaultVariant"])
 
     def set_flag(self, name: str, variant: str) -> None:
-        """Change a flag, then ask flagd until it serves the variant (up to a minute or so)."""
+        """Change a flag, then ask flagd until it serves the variant."""
         patch = json.dumps({"data": {FLAGS_KEY: with_variant(self._flags(), name, variant)}})
         target = ("patch", "configmap", "flagd-config", "--type=merge")
         _kubectl(*self._shop, *target, "--patch-file=/dev/stdin", stdin=patch)
+        # A changed pod annotation makes the kubelet refresh the mounted ConfigMap in about a
+        # second; otherwise it takes up to a minute.
+        flagd = ("annotate", "pods", "-l", "app.kubernetes.io/name=flagd", "--overwrite")
+        _kubectl(*self._shop, *flagd, f"config-checked-at={time.time_ns()}")
         url = f"/api/v1/namespaces/{SHOP}/services/flagd:8016/proxy/ofrep/v1/evaluate/flags/{name}"
 
         def served() -> bool:

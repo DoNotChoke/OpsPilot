@@ -16,6 +16,8 @@ Phase 1 turns the observed shop into a working AIOps loop: inject a labelled fau
 
 7. **Network faults are invisible in the target's own spans** (found in T14). S01 adds 800 ms for `checkout`, while `payment`'s spans stay at a few milliseconds. Health data and alerts need the caller's latency.
 
+8. **Not every fault hurts users** (found in T15). S05 leaves a stuck pod while the old one keeps serving. Alerts and `verify_slo` must also look at pod state.
+
 ## Architecture decisions
 The user accepted the three items marked **[accepted]** on 2026-12-22.
 
@@ -62,7 +64,7 @@ After T19, the three MCP servers are independent and can be built in parallel.
 ### Phase A — Decision and fault injection (no GPU)
 - [x] T13: ADR 0004 for kagent, and pin the missing versions (S)
 - [x] T14: `make chaos SCENARIO=S01` works end to end with truth (M)
-- [ ] T15: flag and deploy scenarios S05–S08 (M)
+- [x] T15: flag and deploy scenarios S05–S08 (M)
 - [ ] T16: remaining Chaos Mesh scenarios → closes **P1-08** (M)
 
 ### Checkpoint A
