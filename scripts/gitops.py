@@ -237,7 +237,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--context", default="kind-opspilot")
     parser.add_argument("--profiles", type=Path, default=ROOT / "infra" / "profiles.toml")
     parser.add_argument("--revision", help="git revision to deploy (default: current branch)")
-    parser.add_argument("--timeout", type=int, default=600, help="seconds to wait for health")
+    parser.add_argument("--timeout", type=int, default=1200, help="seconds to wait for health")
     args = parser.parse_args(argv)
 
     try:

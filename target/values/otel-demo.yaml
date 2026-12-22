@@ -30,6 +30,12 @@ components:
     resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 64Mi}}
 
   load-generator:
+    # Drop the ask_agent task: the `agent` service is off, so it would fail DNS lookups all day
+    # and look like a real incident.
+    command:
+      - sh
+      - -c
+      - sed -i '/@task(3)/{N;/ask_agent/s/^[^\n]*\n//;}' locustfile.py && exec sh ./entrypoint.sh
     envOverrides:
       - {name: LOCUST_USERS, value: "5"}
       - {name: LOCUST_BROWSER_TRAFFIC_ENABLED, value: "false"}  # headless Chromium needs >1 GiB
@@ -74,7 +80,7 @@ components:
   payment: {resources: {requests: {cpu: 10m, memory: 96Mi}, limits: {memory: 160Mi}}}
   quote: {resources: {requests: {cpu: 5m, memory: 32Mi}, limits: {memory: 64Mi}}}
   # High limit on purpose: recommendationCacheFailure leaks memory.
-  recommendation: {resources: {requests: {cpu: 20m, memory: 96Mi}, limits: {memory: 500Mi}}}
+  recommendation: {resources: {requests: {cpu: 20m, memory: 208Mi}, limits: {memory: 500Mi}}}
   shipping:
     initContainers:                   # same check as the chart, with a pinned image and limits
       - name: wait-for-flagd

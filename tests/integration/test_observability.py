@@ -2,22 +2,19 @@
 
 import base64
 import json
-import re
 import secrets
-import subprocess
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
 import pytest
 
+from tests.integration.support import eventually, http, kubectl_json, port_forward, prom
+
 pytestmark = pytest.mark.integration
 
-KUBECTL = ["kubectl", "--context", "kind-opspilot", "-n", "observability"]
 SERVICES = {
     "otel-collector": 4318,
     "kps-prometheus": 9090,
@@ -35,55 +32,11 @@ class Smoke:
     trace_id: str
 
 
-def http(url: str, body: Any = None, headers: dict[str, str] | None = None) -> Any:
-    """GET, or POST JSON when a body is given, and decode the JSON response."""
-    data = None if body is None else json.dumps(body).encode()
-    request = urllib.request.Request(
-        url, data=data, headers={"Content-Type": "application/json", **(headers or {})}
-    )
-    with urllib.request.urlopen(request, timeout=10) as response:
-        return json.loads(response.read() or b"{}")
-
-
-def eventually(check: Callable[[], Any], timeout: float = 90) -> Any:
-    """Poll until `check` returns something truthy; fail with the last error otherwise."""
-    deadline = time.monotonic() + timeout
-    last: object = None
-    while time.monotonic() < deadline:
-        try:
-            if last := check():
-                return last
-        except urllib.error.HTTPError as err:
-            last = err
-        time.sleep(2)
-    pytest.fail(f"no data within {timeout}s; last result: {last!r}")
-
-
 @pytest.fixture(scope="module")
 def urls() -> Iterator[dict[str, str]]:
-    """Port-forward every service to a free local port."""
-    ready = subprocess.run([*KUBECTL, "get", "svc"], capture_output=True, text=True, check=False)
-    if ready.returncode != 0:
-        pytest.skip(f"kind-opspilot is not reachable: {ready.stderr.strip()[-200:]}")
-    processes, result = [], {}
-    try:
-        for service, port in SERVICES.items():
-            process = subprocess.Popen(
-                [*KUBECTL, "port-forward", f"svc/{service}", f":{port}"],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-            )
-            processes.append(process)
-            assert process.stdout is not None
-            line = process.stdout.readline()
-            match = re.search(r"127\.0\.0\.1:(\d+)", line)
-            assert match, f"{service}: {line}"
-            result[service] = f"http://127.0.0.1:{match.group(1)}"
+    """Port-forward the observability services."""
+    with port_forward("observability", SERVICES) as result:
         yield result
-    finally:
-        for process in processes:
-            process.terminate()
 
 
 @pytest.fixture(scope="module")
@@ -144,12 +97,6 @@ def smoke(urls: dict[str, str]) -> Smoke:
     return ids
 
 
-def prom(urls: dict[str, str], query: str) -> Any:
-    """Run an instant PromQL query and return its result list."""
-    params = urllib.parse.urlencode({"query": query})
-    return http(f"{urls['kps-prometheus']}/api/v1/query?{params}")["data"]["result"]
-
-
 def test_metric_reaches_prometheus(urls: dict[str, str], smoke: Smoke) -> None:
     """The OTLP metric is queryable with its service as the job label."""
     result = eventually(lambda: prom(urls, f'opspilot_smoke{{run_id="{smoke.run_id}"}}'))
@@ -196,13 +143,8 @@ def test_cluster_dashboard_metrics_exist(urls: dict[str, str]) -> None:
 )
 def test_grafana_reaches_datasource(urls: dict[str, str], path: str) -> None:
     """Grafana can reach each provisioned datasource with the generated admin password."""
-    raw = subprocess.run(
-        [*KUBECTL, "get", "secret", "grafana-admin", "-o", "json"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    password = base64.b64decode(json.loads(raw)["data"]["admin-password"]).decode()
+    secret = kubectl_json("observability", "get", "secret", "grafana-admin")
+    password = base64.b64decode(secret["data"]["admin-password"]).decode()
     token = base64.b64encode(f"admin:{password}".encode()).decode()
     reply = http(f"{urls['grafana']}/api/{path}", headers={"Authorization": f"Basic {token}"})
     assert reply.get("status") == "OK" or "cluster" in reply
