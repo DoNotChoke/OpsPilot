@@ -38,7 +38,8 @@ make status                           # pods per namespace + total requests.memo
 make lint / make test / make typecheck
 make build SVC=<name>                 # buildx multi-arch, load into kind
 make llm-smoke                        # check the vLLM endpoint: chat + tool call
-make chaos SCENARIO=S01               # inject 1 scenario (records truth)
+make chaos SCENARIO=S01 [DURATION=10m] # inject 1 scenario, wait, clean up (records truth)
+make chaos-stop                       # remove a fault left behind by a crash
 make eval SCENARIOS=S01,S02 [RUNS=3]  # run the harness, output to evals/reports/<ts>/
 make port-forward                     # Grafana, kagent UI, Langfuse (if self-hosted), ArgoCD
 ```

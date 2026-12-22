@@ -36,7 +36,7 @@ Exit code is `0` on success and `1` on any error: an unknown profile, the wrong 
 | Setting | Where | Notes |
 |---|---|---|
 | Profile includes | `infra/profiles.toml` (`includes = [...]`) | `agent` and `data` include `core`; `ml` stands alone. Cycles and unknown names are rejected. |
-| Components per profile | `infra/argocd/apps/values.yaml` (`components.<profile>`) | Either a repo `path`, or `chartRepo` + `chart` + `version` + `valuesFile`. Tests check that files exist and charts are pinned and allowlisted. |
+| Components per profile | `infra/argocd/apps/values.yaml` (`components.<profile>`) | Either a repo `path`, or `chartRepo` + `chart` + `version` + `valuesFile`. Tests check that files exist and charts are pinned and allowlisted. Optional: `selfHeal: false` keeps manual changes; `ignoreDifferences` lists fields ArgoCD neither compares nor overwrites (Chaos Mesh certificates). |
 | ArgoCD install and requests/limits | `infra/argocd/install/kustomization.yaml` | Remote base pinned to the v3.6.7 tag. About 656 Mi of requests in total. |
 | AppProject | `infra/argocd/install/appproject.yaml` | `opspilot`. The core install has no `default` project. |
 | Unpushed override | `ALLOW_UNPUSHED=1` env | Deploys whatever origin has for the branch and prints a warning. |

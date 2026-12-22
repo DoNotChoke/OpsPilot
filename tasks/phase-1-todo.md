@@ -34,13 +34,13 @@
 **Description:** Install Chaos Mesh in profile `agent` (containerd socket, 1 controller, DNS server on, dashboard off, explicit resources). Write the injector with `inject` and `stop`, and the truth record. Starts with NetworkChaos because it is the likeliest to fail on kind.
 
 **Acceptance criteria:**
-- [ ] p99 of `payment` rises by about 800 ms during S01 and returns to baseline after it
-- [ ] The truth line matches the PROJECT §7.2 schema; the record is closed even if the injector is interrupted
-- [ ] Chaos objects are in `chaos-mesh`; none of them, nor their events, appear in `shop`
+- [x] The time `checkout` waits for `payment` rises by about 800 ms during S01 and returns to baseline after it (`payment`'s own spans cannot show it)
+- [x] The truth line matches the PROJECT §7.2 schema; the record is closed even if the injector is interrupted
+- [x] Chaos objects are in `chaos-mesh`; no chaos event appears in `shop`. A leftover `PodNetworkChaos` in `shop` cannot be avoided and is handled by RBAC in T18
 
 **Verification:**
-- [ ] Unit tests for scenario loading and truth writing
-- [ ] `make chaos SCENARIO=S01`, then a PromQL query on `traces_spanmetrics_latency_bucket`
+- [x] Unit tests for scenario loading and truth writing
+- [x] `make chaos SCENARIO=S01`, then a PromQL query on `traces_service_graph_request_client_seconds_*`
 
 **Depends on:** T13
 **Files:** `infra/argocd/apps/values.yaml`, `target/values/chaos-mesh.yaml`, `target/injector.py`, `target/scenarios/S01.yaml`, `tests/test_injector.py`
@@ -112,7 +112,7 @@
 **Description:** Install kagent with bundled agents off, using the shared Postgres. Record the real CRD fields. Create `k8s-smoke` with read-only tools, plus a temporary parent and child agent with one approval-gated harmless tool, driven by scripted stub responses.
 
 **Acceptance criteria:**
-- [ ] `k8s-smoke` calls a read-only tool through the gateway; its ServiceAccount cannot write or read Secrets
+- [ ] `k8s-smoke` calls a read-only tool through the gateway; its ServiceAccount cannot write, read Secrets, or access `chaos-mesh.org`
 - [ ] A script approves and rejects a paused call, directly and through the parent; rejection means the tool never ran
 - [ ] `agents/README.md` lists fields from `kubectl explain`; the A2A message format is documented
 
@@ -138,6 +138,7 @@
 **Description:** Define the JSON schemas, including the `none`/`escalate` outcomes. Implement `make build SVC=` (arm64 + amd64, load into kind). Build the thin `opsdata-mcp` service with one tool, Helm chart, `/healthz`, `/metrics`, JSON logs and traces, reached through `/mcp`.
 
 **Acceptance criteria:**
+- [ ] Latency includes the caller's view, so a network delay such as S01 is visible
 - [ ] `get_service_health("payment")` returns live data through the gateway and matches its schema
 - [ ] The image builds for both platforms; the pod has requests and limits
 - [ ] The approach is reusable: the next two servers copy the layout
@@ -296,6 +297,7 @@
 **Description:** PrometheusRules for error ratio, p99 against baseline, restarts and CPU/memory saturation.
 
 **Acceptance criteria:**
+- [ ] Latency alerts use the caller's view, or S01 never fires
 - [ ] No alert except `Watchdog` during 30 minutes of normal load
 - [ ] Each scenario fires at least one alert within 3 minutes, or the miss is recorded
 - [ ] Alert labels carry the service name and no scenario information

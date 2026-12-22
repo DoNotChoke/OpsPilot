@@ -273,11 +273,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("stop", help="remove the active fault, for example after a crash")
     args = parser.parse_args(argv)
     signal.signal(signal.SIGTERM, _terminate)
+    store = TruthStore()
     try:
         context = _kubectl("config", "current-context").strip()
         if context != CONTEXT:
             raise InjectorError(f"current kube context is {context}, expected {CONTEXT}; stopping")
-        store = TruthStore()
         if args.command == "stop":
             record = stop(KindCluster(), store)
             print(f"closed: {json.dumps(record)}" if record else "no fault to record")
@@ -290,7 +290,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(err, file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        print("interrupted; the fault was removed", file=sys.stderr)
+        active = store.active.exists()
+        note = "run `make chaos-stop` to remove the fault" if active else "the fault was removed"
+        print(f"interrupted; {note}", file=sys.stderr)
         return 130
 
 

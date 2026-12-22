@@ -131,3 +131,14 @@
 
 **Result so far:** kagent moves from 1.1.0 to 0.10.7, because 1.x runs agents on Agent Substrate instead of ordinary pods. All pins have arm64 images.
 **Evidence:** docs/evidence/P1-03/
+
+## P1-08 Chaos Mesh + injector + truth — 2026-12-22 (T14 of T14–T16)
+**Plan:**
+- Install Chaos Mesh in profile `agent` for containerd: 1 controller, no dashboard, DNS server for S10.
+- `target/injector.py` with `inject` and `stop`; scenarios as data in `target/scenarios/`; truth in `data/truth/`.
+- Prove S01 end to end first, since network faults are the likeliest to fail on kind.
+- Check from the cluster what an agent could learn about the fault.
+
+**Result so far:** `make chaos SCENARIO=S01` raises the time `checkout` waits for `payment` from 4 ms to about 805 ms, and it recovers afterwards. The fault is removed and recorded also after Ctrl-C or a crash. 130 unit and 17 integration tests.
+**Evidence:** docs/evidence/P1-08/
+**Notes / tech debt:** a network fault does not show in the target's own spans, so P1-04 and P1-09 must use the caller's latency. `PodNetworkChaos` objects stay in `shop`; P1-03 must keep them out of agent permissions (L4).

@@ -234,3 +234,26 @@ def test_wrong_kube_context_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """Faults are only ever injected into kind-opspilot."""
     monkeypatch.setattr(injector, "_kubectl", lambda *args, **kwargs: "prod-cluster\n")
     assert injector.main(["inject", "S01", "--duration", "1m"]) == 1
+
+
+@pytest.mark.parametrize(("cleaned", "message"), [(True, "was removed"), (False, "chaos-stop")])
+def test_ctrl_c_message_tells_whether_the_fault_is_gone(
+    store: TruthStore,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    cleaned: bool,
+    message: str,
+) -> None:
+    """A second Ctrl-C during cleanup must not claim that the shop is healthy."""
+
+    def interrupted(scenario: Scenario, *args: Any) -> None:
+        """Ctrl-C, with or without a finished cleanup."""
+        if not cleaned:
+            store.begin(scenario, 60)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(injector, "_kubectl", lambda *args, **kwargs: injector.CONTEXT)
+    monkeypatch.setattr(injector, "TruthStore", lambda: store)
+    monkeypatch.setattr(injector, "inject", interrupted)
+    assert injector.main(["inject", "S01"]) == 130
+    assert message in capsys.readouterr().err

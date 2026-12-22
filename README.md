@@ -14,6 +14,7 @@ make status                # memory requests vs. budget
 make port-forward          # Grafana at http://localhost:3000, user admin
 make grafana-password
 ```
+To break something on purpose: `make up PROFILE=agent`, then `make chaos SCENARIO=S01 DURATION=2m`.
 In Grafana, open the dashboard **Shop RED**, or Explore → Tempo → Service Graph.
 
 `make up` deploys what is on GitHub for the current branch, so push first. Stop with `make down PROFILE=core`, or remove everything with `make cluster-down`.
@@ -33,5 +34,5 @@ In Grafana, open the dashboard **Shop RED**, or Explore → Tempo → Service Gr
 ```bash
 make hooks                 # pre-commit hooks, once
 make lint typecheck test
-make test-int              # needs the cluster with profile core
+make test-int              # needs the cluster; the chaos tests also need profile agent
 ```

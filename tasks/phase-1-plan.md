@@ -14,6 +14,8 @@ Phase 1 turns the observed shop into a working AIOps loop: inject a labelled fau
 5. **The answer can leak.** Chaos Mesh objects and events in `shop` would show an agent the fault. They must live outside `shop` and carry no scenario ID where an agent can read it.
 6. **Contract gap.** §8.1 expects `none`/`escalate` for S01, S02, S09 and S10, but `Action.kind` in §6.2 has no such value.
 
+7. **Network faults are invisible in the target's own spans** (found in T14). S01 adds 800 ms for `checkout`, while `payment`'s spans stay at a few milliseconds. Health data and alerts need the caller's latency.
+
 ## Architecture decisions
 The user accepted the three items marked **[accepted]** on 2026-12-22.
 
@@ -59,7 +61,7 @@ After T19, the three MCP servers are independent and can be built in parallel.
 
 ### Phase A — Decision and fault injection (no GPU)
 - [x] T13: ADR 0004 for kagent, and pin the missing versions (S)
-- [ ] T14: `make chaos SCENARIO=S01` works end to end with truth (M)
+- [x] T14: `make chaos SCENARIO=S01` works end to end with truth (M)
 - [ ] T15: flag and deploy scenarios S05–S08 (M)
 - [ ] T16: remaining Chaos Mesh scenarios → closes **P1-08** (M)
 
@@ -133,7 +135,7 @@ The OrbStack VM has about 15.7 GiB, so real usage matters as well as requests.
 | Chaos Mesh network or DNS faults fail on kind | High | T14 starts with NetworkChaos; T16 records replacements in `docs/limitations.md` |
 | Qwen3-8B returns invalid tool calls or JSON | High | 10/10 gate in T27; T28 validates against the schema; the scorer counts invalid reports as failures |
 | GPU cost overruns | Med | Rent only from T27; stop the machine between sessions; the setup script rebuilds in ≤ 15 minutes |
-| Agents see the injected fault | High | Separate namespace, RBAC test, and a test that no agent tool or mount reaches truth |
+| Agents see the injected fault | High | Separate namespace, policy against chaos events, RBAC test, and a test that no agent tool or mount reaches truth |
 | `apply_remediation` called around the approval gate | High | Per-client gateway key, valid stored proposal, `shop`-only Role |
 | Eval hangs on `ask_user` | Med | The runner has a timeout and answers "no human available"; the run is recorded |
 | A failed eval leaves the shop broken | Med | Every scenario restores in `finally`, then checks for a healthy baseline |

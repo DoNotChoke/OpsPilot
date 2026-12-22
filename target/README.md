@@ -77,6 +77,24 @@ kubectl -n argocd patch application otel-demo --type merge -p '{"operation":{"sy
 ```
 While the shop differs from git, `otel-demo` shows `OutOfSync` and `make up` waits for it. Reset it first.
 
+## Injecting a fault
+Needs profile `agent`, which installs Chaos Mesh in namespace `chaos-mesh`.
+```bash
+make chaos SCENARIO=S01 DURATION=2m   # inject, wait, remove (default 10m; units s, m, h)
+make chaos-stop                       # remove the active fault after a crash
+```
+`target/injector.py` reads `target/scenarios/<id>.yaml`, applies the fault, waits until it is active, and removes it at the end or on Ctrl-C. Only one fault can be active. Every selector must be limited to `shop`, or the scenario is refused.
+
+**Truth.** Each finished injection adds one line to `data/truth/fault_injections.jsonl` (format in PROJECT §7.2). `active.json` in the same directory describes the running fault. If the fault never took effect, nothing is recorded. If the injector is killed, Chaos Mesh ends the fault by itself after its duration, and `make chaos-stop` closes the record.
+
+**Agents must not see the answer:**
+- Truth stays on the host, is git-ignored, and is never mounted into the cluster.
+- Chaos objects live in `chaos-mesh` and carry only an injection ID, not the scenario.
+- Chaos Mesh also writes an event into the namespace of the affected pod. The admission policy `hide-chaos-events` (`target/policies/`) rejects these in `shop`.
+- Network faults leave a `PodNetworkChaos` object in `shop`, also after the fault ends. Agents must therefore have no permission on the API group `chaos-mesh.org` (limitation L4).
+
+**Reading a network delay.** `payment`'s own spans do not get slower, because the delay is outside the process. Use what the caller sees: `traces_service_graph_request_client_seconds_*{server="payment"}`.
+
 ## Scenario mapping (PROJECT §8.1)
 All ten scenarios have a real target in this version.
 
@@ -93,4 +111,4 @@ All ten scenarios have a real target in this version.
 | S09 | `checkout` ↔ `payment` | NetworkChaos partition | - |
 | S10 | `shipping` | DNSChaos | Breaks the lookup of `quote` |
 
-S06 has been tried end to end. The Chaos Mesh scenarios are verified in P1-08.
+S01 runs through `make chaos`. S06 has been tried by hand. The others follow in P1-08.
