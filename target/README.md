@@ -118,7 +118,7 @@ All ten scenarios have a real target in this version.
 | S02 | `product-catalog` | PodChaos kill | - |
 | S03 | `checkout` | StressChaos memory | Limit is 64 Mi, so a small stress is enough |
 | S04 | `recommendation` | StressChaos CPU | - |
-| S05 | `currency` | Bad image tag | Works only because `selfHeal` is off. The old pod keeps serving, so no request fails: only pod state shows the problem |
+| S05 | `currency` | Bad image tag | Works only because ArgoCD does not sync the shop by itself. The old pod keeps serving, so no request fails: only pod state shows the problem |
 | S06 | `payment` | Flag `paymentFailure` | Takes a percentage (`10%` to `100%`), not on/off. `paymentUnreachable` is a separate flag |
 | S07 | `recommendation` | Flag `recommendationCacheFailure` | A slow memory leak that ends in a restart, not a sudden failure. Use the full 10 minutes |
 | S08 | `ad` | Flag `adHighCpu` | 4 busy threads against a limit of 1 CPU |

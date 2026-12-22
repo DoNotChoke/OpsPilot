@@ -6,7 +6,7 @@ repoURL: https://github.com/DoNotChoke/OpsPilot.git
 # Components per profile, one of two kinds:
 #   path                                   directory in this repo, synced as plain manifests
 #   chartRepo + chart + version + valuesFile   upstream Helm chart with values from this repo
-# Optional `selfHeal: false` keeps manual changes on the cluster until the next git change.
+# Optional `autoSync: false` keeps manual changes on the cluster until the next `make up`.
 # Optional `ignoreDifferences` lists fields that ArgoCD neither compares nor overwrites.
 components:
   core:
@@ -43,7 +43,7 @@ components:
       chart: opentelemetry-demo
       version: 0.43.1
       valuesFile: target/values/otel-demo.yaml
-      selfHeal: false   # injected faults and remediations must not be reverted by ArgoCD
+      autoSync: false   # injected faults and remediations must not be reverted by ArgoCD
   agent:
     - name: target-policies
       namespace: shop

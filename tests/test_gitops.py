@@ -15,6 +15,8 @@ from scripts.gitops import (
     pending_apps,
     profile_chain,
     root_application,
+    sync_operation,
+    unsynced_manual_apps,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -171,7 +173,8 @@ def test_chart_renders_well_formed_child_apps(profile: str) -> None:
         assert app["metadata"]["labels"]["opspilot.io/profile"] == profile
         assert "resources-finalizer.argocd.argoproj.io" in app["metadata"]["finalizers"]
         assert app["spec"]["project"] == "opspilot"
-        assert app["spec"]["syncPolicy"]["automated"]["prune"] is True
+        if app["metadata"]["name"] != "otel-demo":
+            assert app["spec"]["syncPolicy"]["automated"] == {"prune": True, "selfHeal": True}
 
 
 def all_components() -> list[dict[str, str]]:
@@ -229,15 +232,11 @@ def test_grafana_secret_carries_the_given_password() -> None:
 
 
 @pytest.mark.skipif(shutil.which("helm") is None, reason="helm not installed; chart not rendered")
-def test_only_the_shop_opts_out_of_self_heal() -> None:
-    """ArgoCD must not revert faults injected into the shop, but keeps healing everything else."""
-    heal = {
-        a["metadata"]["name"]: a["spec"]["syncPolicy"]["automated"]["selfHeal"]
-        for a in render_chart("core")
-    }
-    assert heal.pop("otel-demo") is False
-    assert heal
-    assert all(heal.values())
+def test_only_the_shop_opts_out_of_auto_sync() -> None:
+    """ArgoCD must never revert a fault by itself; `selfHeal: false` alone still syncs once."""
+    policies = {a["metadata"]["name"]: a["spec"]["syncPolicy"] for a in render_chart("core")}
+    assert [name for name, policy in policies.items() if "automated" not in policy] == ["otel-demo"]
+    assert "ServerSideApply=true" in policies["otel-demo"]["syncOptions"]
 
 
 @pytest.mark.skipif(shutil.which("helm") is None, reason="helm not installed; chart not rendered")
@@ -258,9 +257,37 @@ def test_chaos_mesh_ignores_certificates_generated_on_every_render() -> None:
         assert "RespectIgnoreDifferences=true" not in app["spec"]["syncPolicy"]["syncOptions"]
 
 
-@pytest.mark.skipif(shutil.which("helm") is None, reason="helm not installed; chart not rendered")
-def test_unrelated_commits_do_not_make_argocd_revert_a_fault() -> None:
-    """Without the annotation, the first fault after any commit is synced away."""
-    [shop] = [a for a in render_chart("core") if a["metadata"]["name"] == "otel-demo"]
-    paths = shop["metadata"]["annotations"]["argocd.argoproj.io/manifest-generate-paths"]
-    assert paths == "/target/values/otel-demo.yaml"
+def manual_app(sync: str, revision: str = "abc", **extra: Any) -> dict[str, Any]:
+    """An app without automated sync, like the shop."""
+    options = {"syncPolicy": {"syncOptions": ["ServerSideApply=true"]}}
+    return {**app("otel-demo", sync, "Healthy", revision), "spec": options, **extra}
+
+
+def test_make_up_syncs_a_manual_app_that_differs_from_git() -> None:
+    """ArgoCD does not sync the shop by itself, so `make up` has to."""
+    automated = {**app("loki", "OutOfSync", "Healthy"), "spec": {"syncPolicy": {"automated": {}}}}
+    root = app("root-core", "OutOfSync", "Healthy")
+    root["spec"] = {"syncPolicy": {"automated": {"prune": True}}}
+    shop = manual_app("OutOfSync")
+    assert unsynced_manual_apps([automated, root, shop], "abc") == [shop]
+
+
+@pytest.mark.parametrize(
+    "shop",
+    [
+        manual_app("Synced"),
+        manual_app("Unknown"),
+        manual_app("OutOfSync", revision="old"),
+        manual_app("OutOfSync", operation={"sync": {}}),
+    ],
+    ids=["synced", "not compared yet", "old revision", "already syncing"],
+)
+def test_make_up_leaves_a_manual_app_alone(shop: dict[str, Any]) -> None:
+    """Sync only once ArgoCD has compared the app with the commit being deployed."""
+    assert unsynced_manual_apps([shop], "abc") == []
+
+
+def test_manual_sync_uses_the_options_of_the_app() -> None:
+    """An operation does not inherit syncOptions from the app's policy."""
+    sync = sync_operation(manual_app("OutOfSync"))["operation"]["sync"]
+    assert sync == {"prune": True, "syncOptions": ["ServerSideApply=true"]}

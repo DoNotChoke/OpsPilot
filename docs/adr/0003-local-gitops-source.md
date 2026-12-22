@@ -12,6 +12,7 @@ P0-04 needs ArgoCD on the local kind cluster to turn component groups (profiles)
 - **ArgoCD flavour:** `core-install.yaml` v3.6.7 (application-controller, repo-server, redis, applicationset-controller; no API server/UI/Dex), installed with kustomize and patched with requests/limits.
 - **Profiles:** one root `Application` per profile, `root-<profile>`, pointing at the Helm chart `infra/argocd/apps` with `profile` and `revision` parameters. The chart renders the profile's child `Application`s from `values.yaml`. Profile inheritance (`agent` ⊃ `core`) lives in `infra/profiles.toml` (`includes`), so `make up PROFILE=agent` applies `root-core` and `root-agent`; `make down PROFILE=agent` deletes only `root-agent`.
 - **Cleanup:** root and child Applications carry the `resources-finalizer.argocd.argoproj.io` finalizer, so deleting a root cascades to its children and their resources. Child apps sync automatically with `prune` and `selfHeal`.
+- **Amended 2026-12-22 (P1-08):** the shop (`otel-demo`) has no automated sync; `make up` syncs it. With `selfHeal: false` ArgoCD still synced once per new commit and reverted the first injected fault.
 
 ## Consequences
 - Every change must be committed **and pushed** before `make up` can deploy it; the feedback loop is commit → push → `make up` (ArgoCD is refreshed explicitly, so no wait for the 3-minute poll).

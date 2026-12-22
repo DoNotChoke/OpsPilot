@@ -107,6 +107,25 @@ def pending_apps(apps: Sequence[App], revision_sha: str | None) -> list[str]:
     return pending
 
 
+def unsynced_manual_apps(apps: Sequence[App], revision_sha: str | None) -> list[App]:
+    """Apps without automated sync that differ from git and are not being synced already."""
+    found = []
+    for app in apps:
+        sync = app.get("status", {}).get("sync", {})
+        revisions = sync.get("revisions") or [sync.get("revision")]
+        current = revision_sha is None or revision_sha in revisions
+        manual = "automated" not in app["spec"].get("syncPolicy", {})
+        if manual and current and sync.get("status") == "OutOfSync" and "operation" not in app:
+            found.append(app)
+    return found
+
+
+def sync_operation(app: App) -> dict[str, Any]:
+    """Patch that makes ArgoCD sync an app once."""
+    options = app["spec"]["syncPolicy"]["syncOptions"]
+    return {"operation": {"sync": {"prune": True, "syncOptions": options}}}
+
+
 def grafana_admin_secret(password: str) -> dict[str, Any]:
     """Build the Grafana admin Secret referenced by the kube-prometheus-stack values."""
     return {
@@ -167,13 +186,20 @@ def _ensure_grafana_secret(kubectl: list[str]) -> None:
 
 
 def _wait_healthy(kubectl: list[str], chain: Sequence[str], sha: str | None, timeout: int) -> bool:
-    """Poll the chain's Applications until all are Synced + Healthy or the timeout passes."""
+    """Sync manual apps and poll until all are Synced + Healthy or the timeout passes."""
     selector = f"opspilot.io/profile in ({','.join(chain)})"
     get = [*kubectl, "-n", NAMESPACE, "get", "applications", "-l", selector, "-o", "json"]
     deadline = time.monotonic() + timeout
     last: list[str] | None = None
+    synced: set[str] = set()
     while True:
         apps = json.loads(_run(get, quiet=True))["items"]
+        for app in unsynced_manual_apps(apps, sha):
+            name = app["metadata"]["name"]
+            if name not in synced:  # once is enough; a failed sync ends in the timeout
+                patch = ["patch", "application", name, "--type=merge", "-p"]
+                _run([*kubectl, "-n", NAMESPACE, *patch, json.dumps(sync_operation(app))])
+                synced.add(name)
         roots = {a["metadata"]["name"] for a in apps if a["metadata"]["name"].startswith("root-")}
         missing = [f"root-{p}: not created" for p in chain if f"root-{p}" not in roots]
         pending = missing + pending_apps(apps, sha)

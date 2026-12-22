@@ -8,10 +8,6 @@ metadata:
   namespace: argocd
   labels:
     opspilot.io/profile: {{ $.Values.profile }}
-  {{- if .valuesFile }}
-  annotations:   # commits that do not touch this file must not trigger a sync
-    argocd.argoproj.io/manifest-generate-paths: /{{ .valuesFile }}
-  {{- end }}
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
@@ -38,9 +34,11 @@ spec:
     server: https://kubernetes.default.svc
     namespace: {{ .namespace }}
   syncPolicy:
+    {{- if ne (toString .autoSync) "false" }}
     automated:
       prune: true
-      selfHeal: {{ if hasKey . "selfHeal" }}{{ .selfHeal }}{{ else }}true{{ end }}
+      selfHeal: true
+    {{- end }}
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
