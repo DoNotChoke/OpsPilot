@@ -33,10 +33,10 @@ tests/integration/test_observability.py::test_log_reaches_loki_with_trace_id PAS
 tests/integration/test_observability.py::test_trace_reaches_tempo PASSED
 tests/integration/test_observability.py::test_service_graph_has_the_edge PASSED
 tests/integration/test_observability.py::test_cluster_dashboard_metrics_exist PASSED
-tests/integration/test_observability.py::test_grafana_reaches_datasource
-tests/integration/test_observability.py::test_grafana_reaches_datasource
-tests/integration/test_observability.py::test_grafana_reaches_datasource
-tests/integration/test_observability.py::test_grafana_reaches_datasource
+tests/integration/test_observability.py::test_grafana_reaches_datasource[datasources/uid/prometheus/health] PASSED
+tests/integration/test_observability.py::test_grafana_reaches_datasource[datasources/uid/loki/health] PASSED
+tests/integration/test_observability.py::test_grafana_reaches_datasource[datasources/uid/tempo/health] PASSED
+tests/integration/test_observability.py::test_grafana_reaches_datasource[alertmanager/alertmanager/api/v2/status] PASSED
 ======================= 9 passed, 85 deselected in 2.60s =======================
 ```
 
@@ -50,4 +50,4 @@ Tempo service graph with the smoke edge:
 ![Service graph](service-graph.png)
 
 ## 5. Scrape targets and alerts
-All 16 active targets were `up`. After startup only `Watchdog` fires, which is intended.
+All 15 active targets were `up`. After startup only `Watchdog` fires, which is intended.
