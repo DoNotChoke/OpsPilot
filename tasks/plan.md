@@ -146,6 +146,7 @@ Details (acceptance criteria, verification steps, expected files) are in `tasks/
 - **Q3 — GitHub:** the user will create the repo later. For now there is only local git; CI is checked only with `actionlint`. ArgoCD uses the in-cluster git server.
   - **Update:** the repo `github.com/DoNotChoke/OpsPilot` now exists, CI runs on it, and ArgoCD reads it directly (ADR 0003).
 - **Q4 — Merge:** the user reviews each `feat/*` branch first; the agent **does not merge** into `main` on its own.
+  - **Update (2026-12-22):** the agent merges finished `feat/*` branches into `main` directly once checks and acceptance pass.
 - **Q5 — Tools:** installed helm 4.3.3, gitleaks 8.30.1, actionlint 1.7.12, argocd 3.6.7, pre-commit 4.3.0, and Python 3.12.16 (via uv).
 
 **Additional conventions:**
