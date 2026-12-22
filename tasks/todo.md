@@ -157,7 +157,7 @@ Target `cluster-up`: runs preflight, then `kind create cluster --name opspilot`,
 
 ---
 
-## T9: End-to-end metrics: trimmed-down kube-prometheus-stack + Grafana  *(P0-05)*
+## T9: End-to-end metrics: trimmed-down kube-prometheus-stack + Grafana  *(P0-05)* ✅
 **Description:** Create the `kube-prometheus-stack` Application (core profile, namespace `observability`) with trimmed-down values:
 - Disable scraping of kubeControllerManager, kubeScheduler, kubeEtcd, kubeProxy (not suited to kind).
 - Retention 2d; 1 replica Alertmanager.
@@ -167,15 +167,15 @@ Target `cluster-up`: runs preflight, then `kind create cluster --name opspilot`,
 
 Remove `nginx-smoke`. Add `make port-forward` for Grafana (admin password read from a Secret, not hard-coded).
 **Acceptance criteria:**
-- [ ] The Grafana dashboard "Kubernetes / Compute Resources / Cluster" has data.
-- [ ] `make status` shows namespace `observability` under ~1.5 GiB of requests.
-- [ ] A test call to Prometheus's `/api/v1/otlp/v1/metrics` endpoint (or remote-write) receives data.
+- [x] The Grafana dashboard "Kubernetes / Compute Resources / Cluster" has data.
+- [x] `make status` shows namespace `observability` under ~1.5 GiB of requests. (metrics part; 2.0 GiB in total with Loki, Tempo and the Collector)
+- [x] A test call to Prometheus's `/api/v1/otlp/v1/metrics` endpoint (or remote-write) receives data.
 **Verification:** Grafana screenshot, `make status` output.
 **Depends on:** T8
 **File:** `infra/argocd/apps/kube-prometheus-stack.yaml`, `observability/values/kube-prometheus-stack.yaml`, `infra/argocd/profiles/core/kustomization.yaml`, `Makefile`
 **Size:** M
 
-## T10: Traces and logs: Loki + Tempo (service graph) + OTel Collector → **closes P0-05**
+## T10: Traces and logs: Loki + Tempo (service graph) + OTel Collector → **closes P0-05** ✅
 **Description:**
 - Loki single-binary, filesystem storage.
 - Tempo monolithic, with metrics-generator enabled (`service-graphs` + `span-metrics`) and remote-writing to Prometheus.
@@ -185,12 +185,13 @@ Remove `nginx-smoke`. Add `make port-forward` for Grafana (admin password read f
 
 Verify with `telemetrygen` running as a one-off Job that sends traces, logs, and metrics with `service.name=smoke`.
 **Acceptance criteria:**
-- [ ] `smoke` data shows up in all of Prometheus, Loki, and Tempo. The Tempo service graph has at least 1 edge: telemetrygen must emit parent/child spans between 2 services; if that does not work, use the shop's traces in T12.
-- [ ] `make up PROFILE=core` (without the shop yet) gives total requests **≤ 4 GiB** per `make status`.
-- [ ] `docs/observability.md` describes the data flow, ports, and limitations.
+- [x] `smoke` data shows up in all of Prometheus, Loki, and Tempo. The Tempo service graph has at least 1 edge: telemetrygen must emit parent/child spans between 2 services; if that does not work, use the shop's traces in T12.
+- [x] `make up PROFILE=core` (without the shop yet) gives total requests **≤ 4 GiB** per `make status`.
+- [x] `docs/observability.md` describes the data flow, ports, and limitations.
 **Verification:** Grafana Explore queries for all 3 sources; `make status` output; evidence in `docs/evidence/P0-05/`. Closes P0-05.
 **Depends on:** T9
 **File:** `infra/argocd/apps/{loki,tempo,otel-collector}.yaml`, `observability/values/{loki,tempo,otel-collector}.yaml`, `observability/smoke/telemetrygen-job.yaml`, `docs/observability.md`
+**Deviation:** `telemetrygen` replaced by an integration test (`make test-int`) that sends a two-service trace and asserts on every backend. Components are declared in `infra/argocd/apps/values.yaml`; Collector config lives in `observability/values/otel-collector.yaml`.
 **Size:** M (close to L; if it grows, split Loki and Tempo into 2 tasks)
 
 ## T11: OTel Demo minimal + flagd + `target/README.md`  *(P0-06)*

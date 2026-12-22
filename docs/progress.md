@@ -101,3 +101,7 @@
 - T10: Loki single-binary, Tempo monolithic with metrics-generator (service graph), OTel Collector fan-out; Grafana datasources linked trace ↔ log ↔ service map.
 - Verify end to end with an integration test that sends OTLP for two services through the Collector and queries all three backends (`make test-int`).
 - Measure requests against the 4 GiB target; write `docs/observability.md` and evidence.
+
+**Result:** Prometheus, Alertmanager, Grafana, Loki, Tempo and the OTel Collector run in `observability`; core profile requests 2.93 GiB (target ≤ 4). `make test-int` proves metrics, logs, traces and the service graph end to end (9 integration tests). `make port-forward` and `make grafana-password` open Grafana. `nginx-smoke` is gone.
+**Evidence:** docs/evidence/P0-05/
+**Notes / tech debt:** container stdout is not collected into Loki, only OTLP logs. `make test-int` is implemented earlier than planned (was P1-04).

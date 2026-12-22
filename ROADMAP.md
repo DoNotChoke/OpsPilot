@@ -77,7 +77,7 @@ gantt
 - **Acceptance:** enable a test nginx app via the `core` profile, then disable it.
 - **As built:** ArgoCD reads the GitHub repo at the pushed branch; one `root-<profile>` app per profile renders child apps from the Helm chart `infra/argocd/apps` (ADR 0003, `docs/gitops.md`).
 
-### [ ] P0-05 Observability core
+### [x] P0-05 Observability core
 - **Goal:** Prometheus, Alertmanager, Loki, Tempo, Grafana, OTel Collector running within budget.
 - **Depends on:** P0-04
 - **Work:** slimmed-down kube-prometheus-stack (unneeded exporters disabled, 2-day retention); Loki single-binary; Tempo monolithic with **service graph** enabled (metrics-generator); OTel Collector (deployment) receives OTLP and forwards to Prom (remote write or exporter), Loki, Tempo. Grafana with datasources preconfigured.

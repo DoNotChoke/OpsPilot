@@ -69,7 +69,7 @@ port-forward: ## Grafana :3000, Prometheus :9090, Alertmanager :9093 (Ctrl-C to 
 	@echo "Grafana       http://localhost:3000  (user admin, password: make grafana-password)"
 	@echo "Prometheus    http://localhost:9090"
 	@echo "Alertmanager  http://localhost:9093"
-	@trap 'kill 0' INT TERM EXIT; \
+	@trap 'kill $$(jobs -p) 2>/dev/null' EXIT; trap 'exit 0' INT TERM; \
 	kubectl --context $(KUBE_CONTEXT) -n observability port-forward svc/grafana 3000:80 & \
 	kubectl --context $(KUBE_CONTEXT) -n observability port-forward svc/kps-prometheus 9090:9090 & \
 	kubectl --context $(KUBE_CONTEXT) -n observability port-forward svc/kps-alertmanager 9093:9093 & \
