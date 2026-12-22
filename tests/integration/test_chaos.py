@@ -279,7 +279,8 @@ def test_s04_saturates_the_cpu_limit_of_recommendation(
         """Whether it is near its limit."""
         return float(prom(urls, cpu)[0]["value"][1]) > 0.8
 
-    assert not busy()
+    # After S02, its gRPC client keeps a thread busy for a minute or two.
+    assert eventually(lambda: not busy(), timeout=240)
     during("S04", tmp_path, lambda: eventually(busy, timeout=150))
     assert eventually(lambda: not busy(), timeout=150)
 

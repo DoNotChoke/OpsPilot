@@ -17,7 +17,7 @@
       "id": 1,
       "type": "timeseries",
       "title": "Orders per minute",
-      "description": "Checkout requests at the frontend. When calls hang, both lines drop.",
+      "description": "Orders as the frontend sees them. Its own request span is no use: a declined payment does not count as an error there. When calls hang, both lines drop.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -35,7 +35,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "60 * sum(rate(traces_spanmetrics_calls_total{service=\"frontend\",span_name=\"POST /api/checkout\",status_code!=\"STATUS_CODE_ERROR\"}[$__rate_interval])) or vector(0)",
+          "expr": "60 * sum(rate(traces_spanmetrics_calls_total{service=\"frontend\",span_kind=\"SPAN_KIND_CLIENT\",span_name=~\".*PlaceOrder\",status_code!=\"STATUS_CODE_ERROR\"}[$__rate_interval])) or vector(0)",
           "legendFormat": "ok"
         },
         {
@@ -44,7 +44,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "60 * sum(rate(traces_spanmetrics_calls_total{service=\"frontend\",span_name=\"POST /api/checkout\",status_code=\"STATUS_CODE_ERROR\"}[$__rate_interval])) or vector(0)",
+          "expr": "60 * sum(rate(traces_spanmetrics_calls_total{service=\"frontend\",span_kind=\"SPAN_KIND_CLIENT\",span_name=~\".*PlaceOrder\",status_code=\"STATUS_CODE_ERROR\"}[$__rate_interval])) or vector(0)",
           "legendFormat": "failed"
         }
       ],
