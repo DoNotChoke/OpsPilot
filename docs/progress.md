@@ -132,14 +132,15 @@
 **Result so far:** kagent moves from 1.1.0 to 0.10.7, because 1.x runs agents on Agent Substrate instead of ordinary pods. All pins have arm64 images.
 **Evidence:** docs/evidence/P1-03/
 
-## P1-08 Chaos Mesh + injector + truth — 2026-12-22 (T14 and T15 of T14–T16)
+## P1-08 Chaos Mesh + injector + truth — 2026-12-22
 **Plan:**
 - Install Chaos Mesh in profile `agent` for containerd: 1 controller, no dashboard, DNS server for S10.
 - `target/injector.py` with `inject` and `stop`; scenarios as data in `target/scenarios/`; truth in `data/truth/`.
 - Prove S01 end to end first, since network faults are the likeliest to fail on kind.
 - Check from the cluster what an agent could learn about the fault.
 - T15: add `flag` and `image` faults next to `chaos`. Save how to undo before changing anything, and restore exactly.
+- T16: crashes that repeat through a Chaos Mesh `Schedule` (S02, S03), then CPU, partition and DNS (S04, S09, S10). Measure all ten under normal traffic.
 
-**Result so far:** `make chaos SCENARIO=S01` raises the time `checkout` waits for `payment` from 4 ms to about 805 ms, and it recovers afterwards. The fault is removed and recorded also after Ctrl-C or a crash. S05 to S08 work the same way through flags and a bad image. 154 unit and 21 integration tests.
+**Result:** all ten scenarios run through `make chaos`, each with a measured impact and a screenshot; none needed a replacement. Every fault is removed and recorded, also after Ctrl-C or a crash, and orders return to zero errors (S09 after 97 s, the others within a minute). ArgoCD used to revert the first fault after a push; the shop now syncs only on `make up`. New dashboard "Shop impact". 179 unit and 26 integration tests.
 **Evidence:** docs/evidence/P1-08/
-**Notes / tech debt:** a network fault does not show in the target's own spans, so P1-04 and P1-09 must use the caller's latency. `PodNetworkChaos` objects stay in `shop`; P1-03 must keep them out of agent permissions (L4). The shop now has 20 users instead of 5, and `ad` has a CPU limit of 1, so that S06, S07 and S08 show up. S05 fails no requests, so P1-05 and P1-09 must look at pod state.
+**Notes / tech debt:** for P1-04 and P1-09: a network fault shows only in the caller's latency, S05 only in pod state, and S09 as missing traffic. S02 also loads the CPU of `recommendation`. For P1-10: cool down at least 2 minutes after S09. `PodNetworkChaos` objects stay in `shop`; P1-03 must keep them out of agent permissions (L4). A repeated fault (S02, S03) does not end by itself if the injector is killed; `make chaos-stop` removes it.

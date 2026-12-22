@@ -65,7 +65,7 @@ After T19, the three MCP servers are independent and can be built in parallel.
 - [x] T13: ADR 0004 for kagent, and pin the missing versions (S)
 - [x] T14: `make chaos SCENARIO=S01` works end to end with truth (M)
 - [x] T15: flag and deploy scenarios S05–S08 (M)
-- [ ] T16: remaining Chaos Mesh scenarios → closes **P1-08** (M)
+- [x] T16: remaining Chaos Mesh scenarios → closes **P1-08** (M)
 
 ### Checkpoint A
 - [ ] All 10 scenarios have a visible impact, or a documented replacement

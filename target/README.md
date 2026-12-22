@@ -102,7 +102,9 @@ If the shop already has the fault, the injection is refused, because there is no
 - Chaos Mesh also writes an event into the namespace of the affected pod. The admission policy `hide-chaos-events` (`target/policies/`) rejects these in `shop`.
 - Network faults leave a `PodNetworkChaos` object in `shop`, also after the fault ends. Agents must therefore have no permission on the API group `chaos-mesh.org` (limitation L4).
 
-**Reading a lost connection.** During S09 calls hang instead of failing. A hanging call has no finished span, so orders disappear from the metrics before any error shows. Alerts need a rule for missing traffic, not only for errors.
+**Reading a lost connection.** During S09 calls hang instead of failing. A hanging call has no finished span, so orders disappear from the metrics before any error shows. Alerts need a rule for missing traffic, not only for errors. After the fault, orders need up to 2 minutes to flow again, until TCP retries on the old connections.
+
+**Side effect of S02.** While `product-catalog` is down, `recommendation` uses about half a CPU core in its gRPC client. It stops by itself.
 
 **Reading a network delay.** `payment`'s own spans do not get slower, because the delay is outside the process. Use what the caller sees: `traces_service_graph_request_client_seconds_*{server="payment"}`.
 

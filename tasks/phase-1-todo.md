@@ -70,13 +70,13 @@
 **Description:** Add S02 (pod kill), S03 (memory), S04 (CPU), S09 (partition) and S10 (DNS). Collect the impact of all ten.
 
 **Acceptance criteria:**
-- [ ] All 10 scenarios run through `make chaos`; impact is recorded with a Grafana screenshot each
-- [ ] A scenario that cannot run on kind has a replacement in `docs/limitations.md`
-- [ ] The shop returns to a zero-error baseline after each one
+- [x] All 10 scenarios run through `make chaos`; impact is recorded with a Grafana screenshot each
+- [x] A scenario that cannot run on kind has a replacement in `docs/limitations.md`
+- [x] The shop returns to a zero-error baseline after each one
 
 **Verification:**
-- [ ] `make chaos SCENARIO=Sxx` for each
-- [ ] `docs/evidence/P1-08/README.md` has the 10-row table
+- [x] `make chaos SCENARIO=Sxx` for each
+- [x] `docs/evidence/P1-08/README.md` has the 10-row table
 
 **Depends on:** T15
 **Files:** `target/scenarios/*.yaml`, `target/README.md`, `docs/limitations.md`, `docs/evidence/P1-08/`
@@ -304,6 +304,7 @@
 - [ ] Latency alerts use the caller's view, or S01 never fires
 - [ ] No alert except `Watchdog` during 30 minutes of normal load
 - [ ] Each scenario fires at least one alert within 3 minutes, or the miss is recorded
+- [ ] A rule covers missing orders, because S09 raises no errors
 - [ ] Alert labels carry the service name and no scenario information
 
 **Verification:**
@@ -406,6 +407,7 @@
 
 **Acceptance criteria:**
 - [ ] `make eval SCENARIOS=S01..S10 RUNS=2` finishes with no manual step
+- [ ] Cool-down waits until orders flow again (S09 needs about 2 minutes)
 - [ ] A failed or hung run is recorded, the shop is restored, and the next run starts; an interrupted eval can resume
 - [ ] `report.json` and `report.md` have per-scenario and total results
 

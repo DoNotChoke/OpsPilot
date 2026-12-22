@@ -141,7 +141,7 @@ gantt
 - **Acceptance:** run an incident by hand (enable the payment failure flag) → ask commander → receive a schema-valid RCAReport → remediation stops at "Approval required" → Approve → flag is turned off → `verify_slo` reports recovery.
 - **Evidence:** sequence of kagent UI screenshots (approval required → approved), trace of the full A2A tree.
 
-### [ ] P1-08 Chaos Mesh + injector + truth
+### [x] P1-08 Chaos Mesh + injector + truth
 - **Goal:** inject the 10 scenarios from PROJECT §8.1, recording truth each time.
 - **Depends on:** P0-06
 - **Work:** install Chaos Mesh (runtime/socket config for kind); `target/scenarios/S01..S10.yaml` (Chaos Mesh manifests, flagd operations, or faulty-deploy scripts); CLI `target/injector.py inject S01 --duration 10m` writes truth JSONL (local: `./data/truth/`; once SeaweedFS exists, write to S3 bucket `truth`); `make chaos SCENARIO=S01`.
