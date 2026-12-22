@@ -1,0 +1,14 @@
+id: S10
+target_service: shipping
+fault_type: dns_failure
+expected_action_kinds: [none, escalate]
+params: {pattern: "quote*"}
+chaos:
+  kind: DNSChaos
+  spec:
+    action: error
+    mode: all
+    patterns: ["quote*"]
+    selector:
+      namespaces: [shop]
+      labelSelectors: {app.kubernetes.io/name: shipping}

@@ -1,0 +1,19 @@
+id: S09
+target_service: payment
+fault_type: dependency_down
+expected_action_kinds: [none, escalate]
+params: {blocked_client: checkout}
+chaos:
+  kind: NetworkChaos
+  spec:
+    action: partition
+    direction: both
+    mode: all
+    selector:
+      namespaces: [shop]
+      labelSelectors: {app.kubernetes.io/name: payment}
+    target:
+      mode: all
+      selector:
+        namespaces: [shop]
+        labelSelectors: {app.kubernetes.io/name: checkout}

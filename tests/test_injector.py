@@ -153,6 +153,8 @@ def broken(tmp_path: Path, change: Any) -> Path:
         lambda d: d["chaos"]["spec"].update(target={"mode": "all", "selector": {}}),
         lambda d: d["chaos"]["spec"].update(target={"mode": "all"}),
         lambda d: d["chaos"].update(metadata={"namespace": "shop"}),
+        lambda d: d["chaos"].update(kind="Schedule"),
+        lambda d: d["chaos"].update(repeat="often"),
         lambda d: d.update(fault_type="slow"),
         lambda d: d.update(expected_action_kinds=["delete"]),
         lambda d: d.update(expected_action_kinds=[]),
@@ -299,15 +301,21 @@ def test_ctrl_c_message_tells_whether_the_fault_is_gone(
 
 
 SCENARIO_TABLE = {
+    "S01": ("payment", "latency", ["none", "escalate"]),
+    "S02": ("product-catalog", "crashloop", ["restart", "none"]),
+    "S03": ("checkout", "oom", ["scale", "rollback"]),
+    "S04": ("recommendation", "cpu_saturation", ["scale"]),
     "S05": ("currency", "bad_deploy", ["rollback"]),
     "S06": ("payment", "error_rate", ["toggle_flag"]),
     "S07": ("recommendation", "cache_failure", ["toggle_flag"]),
     "S08": ("ad", "cpu_saturation", ["toggle_flag"]),
+    "S09": ("payment", "dependency_down", ["none", "escalate"]),
+    "S10": ("shipping", "dns_failure", ["none", "escalate"]),
 }
 
 
 @pytest.mark.parametrize("scenario_id", SCENARIO_TABLE)
-def test_flag_and_deploy_scenarios_match_the_project_table(scenario_id: str) -> None:
+def test_scenarios_match_the_project_table(scenario_id: str) -> None:
     """Labels used for scoring are the ones in PROJECT §8.1."""
     s = injector.load_scenario(scenario_id)
     labels = (s.target_service, s.fault_type, s.expected_action_kinds)
@@ -428,3 +436,54 @@ def test_unknown_flag_or_variant_is_rejected(name: str, variant: str) -> None:
     """flagd would ignore a wrong variant silently."""
     with pytest.raises(InjectorError):
         injector.with_variant(FLAGS, name, variant)
+
+
+def test_all_ten_scenarios_exist() -> None:
+    """The MVP set of PROJECT §8.1 is complete."""
+    assert sorted(SCENARIO_TABLE) == SCENARIO_IDS
+
+
+def test_repeated_fault_becomes_a_schedule() -> None:
+    """Chaos Mesh kills a container once; a schedule does it again and again."""
+    chaos = injector.load_scenario("S02").chaos
+    assert chaos is not None
+    manifest = injector.chaos_manifest(chaos, "inj-0007", 90)
+    assert manifest["kind"] == "Schedule"
+    assert manifest["metadata"] == {"name": "inj-0007", "namespace": "chaos-mesh"}
+    assert manifest["spec"] == {
+        "schedule": f"@every {chaos['repeat']}",
+        "type": "PodChaos",
+        "historyLimit": 1,
+        "concurrencyPolicy": "Forbid",
+        "podChaos": chaos["spec"],
+    }
+
+
+@pytest.mark.parametrize("scenario_id", ["S02", "S03"])
+def test_crash_scenarios_end_with_a_fresh_pod(scenario_id: str, store: TruthStore) -> None:
+    """Otherwise the pod would sit in CrashLoopBackOff for minutes after the fault."""
+    clock, cluster = Clock(), FakeCluster()
+    scenario = injector.load_scenario(scenario_id)
+    injector.inject(scenario, 60, cluster, store, now=clock, sleep=clock.sleep)
+    assert cluster.calls == ["apply", "wait", "delete", "restart", "wait rollout"]
+
+
+def test_repeated_fault_of_a_dead_injector_lasts_until_stop(store: TruthStore) -> None:
+    """A schedule has no end of its own, unlike a single Chaos Mesh fault."""
+    clock, cluster = Clock(), FakeCluster(fail=("delete",))
+    with pytest.raises(InjectorError):
+        injector.inject(injector.load_scenario("S02"), 60, cluster, store, clock, clock.sleep)
+    clock.now += timedelta(hours=1)
+    record = injector.stop(FakeCluster(), store, now=clock)
+    assert record is not None
+    assert record["t_end"] == "2026-12-22T09:01:00Z"
+
+
+def test_same_flag_scenario_twice_says_it_is_active(store: TruthStore) -> None:
+    """The reason is the running injection, not an unhealthy shop."""
+    clock, cluster = Clock(), FakeCluster(fail=("flag off",))
+    s06 = injector.load_scenario("S06")
+    with pytest.raises(InjectorError):
+        injector.inject(s06, 60, cluster, store, clock, clock.sleep)
+    with pytest.raises(InjectorError, match="still active"):
+        injector.inject(s06, 60, cluster, store, clock, clock.sleep)

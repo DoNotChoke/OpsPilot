@@ -1,0 +1,16 @@
+id: S03
+target_service: checkout
+fault_type: oom
+expected_action_kinds: [scale, rollback]
+params: {memory_mb: 64, limit_mib: 64}
+chaos:
+  repeat: 20s   # the stress ends when the container is killed, so it has to start again
+  kind: StressChaos
+  spec:
+    mode: all
+    duration: 15s
+    selector:
+      namespaces: [shop]
+      labelSelectors: {app.kubernetes.io/name: checkout}
+    stressors:
+      memory: {workers: 1, size: 64MB, oomScoreAdj: -1000}   # the kernel kills checkout, not the stress

@@ -1,0 +1,14 @@
+id: S04
+target_service: recommendation
+fault_type: cpu_saturation
+expected_action_kinds: [scale]
+params: {workers: 4, load_percent: 100}
+chaos:
+  kind: StressChaos
+  spec:
+    mode: all
+    selector:
+      namespaces: [shop]
+      labelSelectors: {app.kubernetes.io/name: recommendation}
+    stressors:
+      cpu: {workers: 4, load: 100}

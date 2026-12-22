@@ -80,9 +80,10 @@ components:
   image-provider: {resources: {requests: {cpu: 5m, memory: 24Mi}, limits: {memory: 50Mi}}}
   payment: {resources: {requests: {cpu: 10m, memory: 96Mi}, limits: {memory: 160Mi}}}
   quote: {resources: {requests: {cpu: 5m, memory: 32Mi}, limits: {memory: 64Mi}}}
-  # High limit on purpose: recommendationCacheFailure leaks memory.
-  recommendation: {resources: {requests: {cpu: 20m, memory: 208Mi}, limits: {memory: 500Mi}}}
+  # High memory limit on purpose: recommendationCacheFailure leaks memory. The CPU limit is for S04.
+  recommendation: {resources: {requests: {cpu: 20m, memory: 208Mi}, limits: {cpu: "1", memory: 500Mi}}}
   shipping:
+    securityContext: {readOnlyRootFilesystem: false}   # DNSChaos (S10) rewrites /etc/resolv.conf
     initContainers:                   # same check as the chart, with a pinned image and limits
       - name: wait-for-flagd
         image: busybox:1.37

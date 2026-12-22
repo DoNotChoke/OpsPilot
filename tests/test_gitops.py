@@ -256,3 +256,11 @@ def test_chaos_mesh_ignores_certificates_generated_on_every_render() -> None:
     for app in render_chart("core"):
         assert "ignoreDifferences" not in app["spec"]
         assert "RespectIgnoreDifferences=true" not in app["spec"]["syncPolicy"]["syncOptions"]
+
+
+@pytest.mark.skipif(shutil.which("helm") is None, reason="helm not installed; chart not rendered")
+def test_unrelated_commits_do_not_make_argocd_revert_a_fault() -> None:
+    """Without the annotation, the first fault after any commit is synced away."""
+    [shop] = [a for a in render_chart("core") if a["metadata"]["name"] == "otel-demo"]
+    paths = shop["metadata"]["annotations"]["argocd.argoproj.io/manifest-generate-paths"]
+    assert paths == "/target/values/otel-demo.yaml"

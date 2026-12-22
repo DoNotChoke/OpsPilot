@@ -8,6 +8,10 @@ metadata:
   namespace: argocd
   labels:
     opspilot.io/profile: {{ $.Values.profile }}
+  {{- if .valuesFile }}
+  annotations:   # commits that do not touch this file must not trigger a sync
+    argocd.argoproj.io/manifest-generate-paths: /{{ .valuesFile }}
+  {{- end }}
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:

@@ -1,0 +1,15 @@
+id: S02
+target_service: product-catalog
+fault_type: crashloop
+expected_action_kinds: [restart, none]
+params: {kill_every_s: 15}
+chaos:
+  repeat: 15s   # one kill is over in a second; repeated kills lead to CrashLoopBackOff
+  kind: PodChaos
+  spec:
+    action: container-kill
+    containerNames: [product-catalog]
+    mode: all
+    selector:
+      namespaces: [shop]
+      labelSelectors: {app.kubernetes.io/name: product-catalog}

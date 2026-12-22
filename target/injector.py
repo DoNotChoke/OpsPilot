@@ -39,6 +39,7 @@ FAULT_TYPES = {
     "dns_failure",
 }
 ACTION_KINDS = {"rollback", "scale", "restart", "toggle_flag", "none", "escalate"}
+CHAOS_KINDS = {"NetworkChaos", "DNSChaos", "StressChaos", "PodChaos"}
 UNITS = {"s": 1, "m": 60, "h": 3600}
 
 Now = Callable[[], datetime]
@@ -117,8 +118,12 @@ def _check(scenario: Scenario) -> None:
 
 def _check_chaos(scenario_id: str, chaos: dict[str, Any]) -> None:
     """Reject chaos objects that select anything outside the shop."""
-    if set(chaos) != {"kind", "spec"}:
-        raise InjectorError(f"{scenario_id}: chaos must have exactly kind and spec")
+    if set(chaos) - {"repeat"} != {"kind", "spec"}:
+        raise InjectorError(f"{scenario_id}: chaos needs kind and spec, and may have repeat")
+    if chaos["kind"] not in CHAOS_KINDS:
+        raise InjectorError(f"{scenario_id}: chaos kind must be one of {sorted(CHAOS_KINDS)}")
+    if "repeat" in chaos:
+        parse_duration(chaos["repeat"])
     spec = chaos["spec"]
     selectors = [spec.get("selector")]
     if "target" in spec:
@@ -152,12 +157,22 @@ def parse_duration(text: str) -> int:
 
 
 def chaos_manifest(chaos: dict[str, Any], injection_id: str, seconds: int) -> dict[str, Any]:
-    """Build the chaos object; Chaos Mesh ends it after `seconds` even if this process dies."""
+    """Build the chaos object: a schedule if the fault repeats, else one that ends by itself."""
+    kind, spec = chaos["kind"], {**chaos["spec"], "duration": f"{seconds}s"}
+    if "repeat" in chaos:
+        spec = {
+            "schedule": f"@every {chaos['repeat']}",
+            "type": kind,
+            "historyLimit": 1,
+            "concurrencyPolicy": "Forbid",
+            kind[0].lower() + kind[1:]: chaos["spec"],
+        }
+        kind = "Schedule"
     return {
         "apiVersion": "chaos-mesh.org/v1alpha1",
-        "kind": chaos["kind"],
+        "kind": kind,
         "metadata": {"name": injection_id, "namespace": CHAOS_NAMESPACE},
-        "spec": {**chaos["spec"], "duration": f"{seconds}s"},
+        "spec": spec,
     }
 
 
@@ -211,12 +226,18 @@ class TruthStore:
             with self.active.open("x") as file:
                 json.dump(state, file)
         except FileExistsError:
+            self.check_idle()
+            raise
+        return injection_id
+
+    def check_idle(self) -> None:
+        """Raise if an injection is still active."""
+        if self.active.exists():
             running = json.loads(self.active.read_text())["record"]
             raise InjectorError(
                 f"{running['injection_id']} ({running['scenario_id']}) is still active; "
                 "wait for it or run `make chaos-stop`"
-            ) from None
-        return injection_id
+            )
 
     def started(self, moment: datetime) -> None:
         """Note when the fault took effect."""
@@ -230,7 +251,7 @@ class TruthStore:
         record: dict[str, Any] = state["record"]
         started = record["t_start"]
         if started is not None:
-            if "chaos" in state["undo"]:  # Chaos Mesh ends its faults by itself
+            if state["undo"].get("chaos", "Schedule") != "Schedule":  # these end by themselves
                 limit = datetime.fromisoformat(started) + timedelta(seconds=state["seconds"])
                 moment = min(moment, limit)
             record["t_end"] = _utc(moment)
@@ -249,6 +270,8 @@ def _now() -> datetime:
 def _plan_undo(scenario: Scenario, cluster: Cluster) -> dict[str, Any]:
     """Describe how to undo the fault; refuses if the shop already has it."""
     if scenario.chaos is not None:
+        if "repeat" in scenario.chaos:  # crashes: a fresh pod skips the restart back-off
+            return {"chaos": "Schedule", "restart": scenario.target_service}
         return {"chaos": scenario.chaos["kind"]}
     if scenario.flag is not None:
         name = scenario.flag["name"]
@@ -281,6 +304,9 @@ def _undo(undo: dict[str, Any], injection_id: str, cluster: Cluster) -> None:
     """Put the shop back as it was; safe to repeat, and after an agent already fixed it."""
     if "chaos" in undo:
         cluster.delete(undo["chaos"], injection_id)
+        if "restart" in undo:
+            cluster.restart(undo["restart"])
+            cluster.wait_rollout(undo["restart"])
     elif "flag" in undo:
         flag = undo["flag"]
         cluster.set_flag(flag["name"], flag["variant"])
@@ -311,6 +337,7 @@ def inject(
     sleep: Sleep = time.sleep,
 ) -> None:
     """Keep a fault active for `seconds`, then remove it, also on errors and Ctrl-C."""
+    store.check_idle()
     injection_id = store.begin(scenario, seconds, _plan_undo(scenario, cluster))
     try:
         _start(scenario, injection_id, seconds, cluster)
@@ -352,10 +379,27 @@ class KindCluster:
 
     def wait_injected(self, kind: str, name: str) -> None:
         """Wait until pods were selected and all of them have the fault."""
+        if kind == "Schedule":
+            return self._wait_first_run(name)
         for condition in ("Selected", "AllInjected"):
             resource = f"{kind.lower()}.chaos-mesh.org/{name}"
             wait = ("wait", f"--for=condition={condition}", resource, "--timeout=60s")
             _kubectl(*self._args, *wait)
+
+    def _wait_first_run(self, name: str) -> None:
+        """Wait until a fault created by the schedule has hit its pods."""
+        schedule = _kubectl(*self._args, "get", f"schedule.chaos-mesh.org/{name}", "-o", "json")
+        kind = json.loads(schedule)["spec"]["type"].lower()
+
+        def ran() -> bool:
+            """Whether any run is, or was, injected."""
+            get = ("get", f"{kind}.chaos-mesh.org", "-l", f"managed-by={name}", "-o", "json")
+            runs = json.loads(_kubectl(*self._args, *get))["items"]
+            conditions = [c for r in runs for c in r.get("status", {}).get("conditions", [])]
+            done = {"AllInjected", "AllRecovered"}
+            return any(c["type"] in done and c["status"] == "True" for c in conditions)
+
+        _until(ran, 90, f"the first run of {name}")
 
     def delete(self, kind: str, name: str) -> None:
         """Delete a chaos object; its finalizer keeps it until the fault is gone."""
