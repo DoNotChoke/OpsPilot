@@ -123,12 +123,12 @@ flowchart LR
 |---|---|
 | vLLM (Qwen3-8B, tool-call parser) | Primary LLM, runs on a rented GPU machine, connected via tunnel |
 | agentgateway | Route `/v1` (LLM), `/mcp` (aggregates MCP servers), `/a2a` (agent). API key/JWT, rate limit, PII masking, A/B split |
-| kagent | CRD `Agent`, `ModelConfig`, `RemoteMCPServer`; UI; HITL (`requireApproval`) |
+| kagent 0.10.x (ADR 0004) | CRD `Agent`, `ModelConfig`, `RemoteMCPServer`; UI; HITL (`requireApproval`) |
 | `opsdata-mcp` | Tools for reading operational data (health, topology, logs, traces, changes, ranker) |
 | `rag-mcp` | Hybrid search over runbooks / postmortems on pgvector |
 | `action-mcp` | Actions with allowlist, dry-run, audit logging |
 | `alert-bridge` | Alertmanager webhook → group by fingerprint → open an A2A task to the commander |
-| Langfuse | LLM tracing, prompt management, eval datasets |
+| Langfuse | LLM tracing, prompt management, eval datasets. Not in Phase 1, where Tempo holds the traces |
 
 ## 5. Main flows
 
@@ -424,7 +424,7 @@ opspilot/
 | 24 GB RAM is not enough | Run by profile, every workload has requests/limits, DataHub only on EKS |
 | Image has no arm64 build | Prefer multi-arch images; record images running under Rosetta in `docs/limitations.md` |
 | KFP does not run on kind arm64 | Fallback: `kfp.local` to run components locally; real KFP only on EKS day |
-| kagent API changes | Check with `kubectl explain agents.spec` on the installed version; pin the Helm chart version |
+| kagent API changes | Check with `kubectl explain agents.spec` on the installed version; pin the Helm chart version. 1.x needs Agent Substrate, so the project stays on 0.10.x (ADR 0004) |
 | Small LLM calls tools incorrectly | Model ≥ 7B, use the correct tool parser, JSON output contract + retry; measure the valid tool-call rate |
 | Rented GPU machine gets interrupted | Automated vLLM rebuild script (`llm/setup.sh`); fall back to an OpenAI-compatible API |
 | Chaos Mesh on kind | Try early in P1; if network chaos fails, use flagd scenarios instead |

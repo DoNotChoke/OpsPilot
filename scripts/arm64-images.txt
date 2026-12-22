@@ -47,12 +47,14 @@ otel-demo ghcr.io/valkey-io/valkey:9.2.1-alpine3.24  # gitleaks:allow (image nam
 otel-demo postgres:19.0
 otel-demo busybox:1.37
 
-kagent ghcr.io/kagent-dev/kagent/controller:1.1.0
-kagent ghcr.io/kagent-dev/kagent/ui:1.1.0
+kagent ghcr.io/kagent-dev/kagent/controller:0.10.7
+kagent ghcr.io/kagent-dev/kagent/ui:0.10.7
 kagent ghcr.io/kagent-dev/kagent/tools:0.3.2
-kagent ghcr.io/kagent-dev/kagent/golang-adk:1.1.0
+kagent ghcr.io/kagent-dev/kagent/golang-adk:0.10.7
+kagent ghcr.io/kagent-dev/kagent/app:0.10.7
 agentgateway cr.agentgateway.dev/controller:v1.8.1
 agentgateway cr.agentgateway.dev/agentgateway:v1.8.1
+pgvector pgvector/pgvector:1.0.0-pg18
 
 chaos-mesh cr.chaos-mesh.dev/chaos-mesh/chaos-mesh:v2.8.10
 chaos-mesh cr.chaos-mesh.dev/chaos-mesh/chaos-daemon:v2.8.10

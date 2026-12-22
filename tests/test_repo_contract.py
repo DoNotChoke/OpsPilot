@@ -1,3 +1,4 @@
+import re
 import subprocess
 from pathlib import Path
 
@@ -75,3 +76,37 @@ def test_local_only_paths_are_git_ignored(path: str) -> None:
         ["git", "check-ignore", "-q", path], cwd=ROOT, capture_output=True, check=False
     )
     assert result.returncode == 0
+
+
+def version_row(component: str) -> str:
+    """The versions.md table row whose first cell starts with a component name."""
+    rows = (ROOT / "versions.md").read_text().splitlines()
+    return next(r for r in rows if r.lower().startswith(f"| {component} "))
+
+
+def image_tags(component: str) -> list[str]:
+    """Tags listed for a component in scripts/arm64-images.txt."""
+    lines = (ROOT / "scripts/arm64-images.txt").read_text().splitlines()
+    images = [line.split()[1] for line in lines if line.startswith(f"{component} ")]
+    return [image.rsplit(":", 1)[1] for image in images]
+
+
+@pytest.mark.parametrize("component", ["kagent", "agentgateway", "chaos mesh", "pgvector"])
+def test_checked_images_match_the_pinned_version(component: str) -> None:
+    """The arm64 check covers the same tags that versions.md pins."""
+    tags = image_tags(component.replace(" ", "-"))
+    assert tags
+    assert [tag for tag in tags if tag.removeprefix("v") not in version_row(component)] == []
+
+
+def test_kagent_line_has_ordinary_agent_pods() -> None:
+    """ADR 0004: stay on 0.10.x, whose Agent CRD is kagent.dev/v1alpha2 without Substrate."""
+    row = version_row("kagent")
+    assert "| 0.10." in row
+    assert "`kagent.dev/v1alpha2`" in row
+
+
+@pytest.mark.parametrize("component", ["gateway api crds", "mcp python sdk", "embedding model"])
+def test_phase_1_components_are_pinned(component: str) -> None:
+    """Every component Phase 1 adds has an exact version in versions.md."""
+    assert re.search(r"\d+\.\d+", version_row(component))

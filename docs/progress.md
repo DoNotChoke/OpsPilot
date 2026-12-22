@@ -118,3 +118,16 @@
 **Result:** the shop (17 pods) runs in `shop` with light traffic; core profile 4.26 GiB of 6 GiB. All 12 instrumented services send traces, logs and metrics, and the baseline has no errors. Flags toggle at runtime through the ConfigMap. Clean rebuild takes 13m25s. 86 unit and 15 integration tests. Phase 0 is complete.
 **Evidence:** docs/evidence/P0-06/
 **Notes / tech debt:** while the shop differs from git, `make up` waits on `otel-demo`; reset it first (target/README.md). Only `paymentFailure` has been tried; the other faults are verified in P1-08.
+
+# Phase 1 — MVP agent + chaos eval
+
+> Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.
+
+## P1-03 kagent + agent smoke — 2026-12-22 (T13 of T13, T18, T27)
+**Plan:**
+- Compare kagent 0.10.7 and 1.1.0 against PROJECT §6.1; record the decision in ADR 0004.
+- Pin what Phase 1 adds: Gateway API CRDs, pgvector, MCP Python SDK, embedding model.
+- Add contract tests so the arm64 image list and `versions.md` cannot disagree.
+
+**Result so far:** kagent moves from 1.1.0 to 0.10.7, because 1.x runs agents on Agent Substrate instead of ordinary pods. All pins have arm64 images.
+**Evidence:** docs/evidence/P1-03/
