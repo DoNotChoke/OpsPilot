@@ -7,6 +7,7 @@ repoURL: https://github.com/DoNotChoke/OpsPilot.git
 #   path                                   directory in this repo, synced as plain manifests
 #   chartRepo + chart + version + valuesFile   upstream Helm chart with values from this repo
 # Optional `selfHeal: false` keeps manual changes on the cluster until the next git change.
+# Optional `ignoreDifferences` lists fields that ArgoCD neither compares nor overwrites.
 components:
   core:
     - name: kube-prometheus-stack
@@ -43,6 +44,22 @@ components:
       version: 0.43.1
       valuesFile: target/values/otel-demo.yaml
       selfHeal: false   # injected faults and remediations must not be reverted by ArgoCD
-  agent: []
+  agent:
+    - name: chaos-mesh
+      namespace: chaos-mesh
+      chartRepo: https://charts.chaos-mesh.org
+      chart: chaos-mesh
+      version: 2.8.10
+      valuesFile: target/values/chaos-mesh.yaml
+      ignoreDifferences:   # the chart generates new certificates on every render
+        - {group: "", kind: Secret, jsonPointers: [/data]}
+        - group: admissionregistration.k8s.io
+          kind: MutatingWebhookConfiguration
+          jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+        - group: admissionregistration.k8s.io
+          kind: ValidatingWebhookConfiguration
+          jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+        - {group: apps, kind: Deployment, jsonPointers: [/spec/template/metadata/annotations/rollme]}
+        - {group: apps, kind: DaemonSet, jsonPointers: [/spec/template/metadata/annotations/rollme]}
   data: []
   ml: []

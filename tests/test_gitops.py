@@ -238,3 +238,21 @@ def test_only_the_shop_opts_out_of_self_heal() -> None:
     assert heal.pop("otel-demo") is False
     assert heal
     assert all(heal.values())
+
+
+@pytest.mark.skipif(shutil.which("helm") is None, reason="helm not installed; chart not rendered")
+def test_chaos_mesh_ignores_certificates_generated_on_every_render() -> None:
+    """The chart makes new certs per render; ArgoCD must neither report nor rotate them."""
+    [chaos] = [a for a in render_chart("agent") if a["metadata"]["name"] == "chaos-mesh"]
+    ignored = {d["kind"] for d in chaos["spec"]["ignoreDifferences"]}
+    assert ignored == {
+        "Secret",
+        "MutatingWebhookConfiguration",
+        "ValidatingWebhookConfiguration",
+        "Deployment",
+        "DaemonSet",
+    }
+    assert "RespectIgnoreDifferences=true" in chaos["spec"]["syncPolicy"]["syncOptions"]
+    for app in render_chart("core"):
+        assert "ignoreDifferences" not in app["spec"]
+        assert "RespectIgnoreDifferences=true" not in app["spec"]["syncPolicy"]["syncOptions"]

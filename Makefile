@@ -5,6 +5,7 @@ SHELL := /bin/bash
 PROFILE ?=
 SVC ?=
 SCENARIO ?=
+DURATION ?= 10m
 SCENARIOS ?=
 RUNS ?= 1
 
@@ -14,7 +15,7 @@ KUBE_CONTEXT := kind-$(CLUSTER)
 todo = @echo "TODO: $(1) not implemented yet (task $(2))"
 
 .PHONY: help hooks check-arm64 fmt lint typecheck test test-int \
-	cluster-up cluster-down up down status build llm-smoke chaos eval port-forward grafana-password
+	cluster-up cluster-down up down status build llm-smoke chaos chaos-stop eval port-forward grafana-password
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | sort | \
@@ -85,8 +86,12 @@ llm-smoke: ## Check the vLLM endpoint: chat + tool call
 build: ## buildx multi-arch, then load into kind (SVC=<name>)
 	$(call todo,build SVC=$(SVC),P1-04)
 
-chaos: ## Inject one scenario (SCENARIO=S01)
-	$(call todo,chaos SCENARIO=$(SCENARIO),P1-08)
+chaos: ## Inject one fault, wait, clean up, record truth (SCENARIO=S01 DURATION=10m)
+	@test -n "$(SCENARIO)" || { echo "usage: make chaos SCENARIO=S01 [DURATION=10m]"; exit 2; }
+	uv run python target/injector.py inject $(SCENARIO) --duration $(DURATION)
+
+chaos-stop: ## Remove the active fault, for example after a crash
+	uv run python target/injector.py stop
 
 eval: ## Run the eval harness (SCENARIOS=S01,S02 RUNS=3)
 	$(call todo,eval SCENARIOS=$(SCENARIOS) RUNS=$(RUNS),P1-10)

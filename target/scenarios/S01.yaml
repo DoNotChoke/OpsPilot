@@ -1,0 +1,14 @@
+id: S01
+target_service: payment
+fault_type: latency
+expected_action_kinds: [none, escalate]
+params: {delay_ms: 800}
+chaos:
+  kind: NetworkChaos
+  spec:
+    action: delay
+    mode: all
+    selector:
+      namespaces: [shop]
+      labelSelectors: {app.kubernetes.io/name: payment}
+    delay: {latency: 800ms}

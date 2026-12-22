@@ -1,0 +1,23 @@
+# Chaos Mesh 2.8.10 (profile agent). Injected objects come from target/injector.py.
+controllerManager:
+  replicaCount: 1
+  leaderElection: {enabled: false}
+  resources:
+    requests: {cpu: 25m, memory: 128Mi}
+    limits: {memory: 512Mi}
+
+chaosDaemon:
+  runtime: containerd
+  socketPath: /run/containerd/containerd.sock
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
+    limits: {memory: 512Mi}
+
+dashboard:
+  create: false
+
+dnsServer:
+  create: true   # needed by DNSChaos (S10)
+  resources:
+    requests: {cpu: 25m, memory: 32Mi}
+    limits: {memory: 128Mi}

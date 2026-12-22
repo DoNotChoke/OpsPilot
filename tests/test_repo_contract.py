@@ -19,6 +19,7 @@ STANDARD_TARGETS = [
     "build",
     "llm-smoke",
     "chaos",
+    "chaos-stop",
     "eval",
     "port-forward",
 ]
@@ -26,7 +27,6 @@ STANDARD_TARGETS = [
 TODO_TARGETS = [
     ("llm-smoke", "P1-01"),
     ("build", "P1-04"),
-    ("chaos", "P1-08"),
     ("eval", "P1-10"),
 ]
 
@@ -57,6 +57,13 @@ def test_unimplemented_target_prints_todo_with_task_id(target: str, task_id: str
     assert result.returncode == 0
     assert "TODO" in result.stdout
     assert task_id in result.stdout
+
+
+def test_chaos_without_a_scenario_explains_usage() -> None:
+    """`make chaos` alone must not inject anything."""
+    result = run_make("chaos")
+    assert result.returncode != 0
+    assert "SCENARIO=S01" in result.stdout + result.stderr
 
 
 def test_env_example_declares_llm_settings() -> None:
