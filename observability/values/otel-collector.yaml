@@ -6,30 +6,42 @@ image:
 
 config:
   receivers:
+    otlp:                             # all interfaces, so `kubectl port-forward` works too
+      protocols:
+        grpc: {endpoint: "0.0.0.0:4317"}
+        http: {endpoint: "0.0.0.0:4318"}
     jaeger: null
     zipkin: null
     prometheus: null
+  processors:
+    batch: null                       # deprecated; exporters batch in their sending queue
   exporters:
     debug: null
     otlp_http/prometheus:
       endpoint: http://kps-prometheus:9090/api/v1/otlp
       tls: {insecure: true}
+      sending_queue: {batch: {flush_timeout: 1s}}
     otlp_http/loki:
       endpoint: http://loki:3100/otlp
       tls: {insecure: true}
+      sending_queue: {batch: {flush_timeout: 1s}}
     otlp_grpc/tempo:
       endpoint: tempo:4317
       tls: {insecure: true}
+      sending_queue: {batch: {flush_timeout: 1s}}
   service:
     pipelines:
       metrics:
         receivers: [otlp]
+        processors: [memory_limiter]
         exporters: [otlp_http/prometheus]
       logs:
         receivers: [otlp]
+        processors: [memory_limiter]
         exporters: [otlp_http/loki]
       traces:
         receivers: [otlp]
+        processors: [memory_limiter]
         exporters: [otlp_grpc/tempo]
 
 ports:

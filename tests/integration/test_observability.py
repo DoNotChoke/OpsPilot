@@ -185,8 +185,16 @@ def test_cluster_dashboard_metrics_exist(urls: dict[str, str]) -> None:
     assert {"argocd", "observability"} <= {r["metric"]["namespace"] for r in result}
 
 
-@pytest.mark.parametrize("uid", ["prometheus", "loki", "tempo", "alertmanager"])
-def test_grafana_datasource_is_healthy(urls: dict[str, str], uid: str) -> None:
+@pytest.mark.parametrize(
+    "path",
+    [
+        "datasources/uid/prometheus/health",
+        "datasources/uid/loki/health",
+        "datasources/uid/tempo/health",
+        "alertmanager/alertmanager/api/v2/status",  # browser-side plugin: no health endpoint
+    ],
+)
+def test_grafana_reaches_datasource(urls: dict[str, str], path: str) -> None:
     """Grafana can reach each provisioned datasource with the generated admin password."""
     raw = subprocess.run(
         [*KUBECTL, "get", "secret", "grafana-admin", "-o", "json"],
@@ -196,5 +204,5 @@ def test_grafana_datasource_is_healthy(urls: dict[str, str], uid: str) -> None:
     ).stdout
     password = base64.b64decode(json.loads(raw)["data"]["admin-password"]).decode()
     token = base64.b64encode(f"admin:{password}".encode()).decode()
-    url = f"{urls['grafana']}/api/datasources/uid/{uid}/health"
-    assert http(url, headers={"Authorization": f"Basic {token}"})["status"] == "OK"
+    reply = http(f"{urls['grafana']}/api/{path}", headers={"Authorization": f"Basic {token}"})
+    assert reply.get("status") == "OK" or "cluster" in reply

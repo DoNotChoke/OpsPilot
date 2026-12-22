@@ -84,7 +84,7 @@ grafana:
     existingSecret: grafana-admin     # created by `make up` with a random password
   testFramework: {enabled: false}
   resources:
-    requests: {cpu: 50m, memory: 192Mi}
+    requests: {cpu: 50m, memory: 320Mi}
     limits: {memory: 512Mi}
   sidecar:
     resources:
