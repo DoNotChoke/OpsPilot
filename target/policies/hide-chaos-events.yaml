@@ -7,6 +7,7 @@ metadata:
 spec:
   failurePolicy: Ignore   # never block ordinary events if this policy cannot be evaluated
   matchConstraints:
+    matchPolicy: Exact   # Chaos Mesh uses core events; events.k8s.io has other field names
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]
