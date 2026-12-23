@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Topology",
+  "description": "Result of get_topology: who calls a service and whom it calls, seen in traces.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "service",
+    "window",
+    "upstream",
+    "downstream",
+    "edges"
+  ],
+  "properties": {
+    "service": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the service"
+    },
+    "window": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,2}[mh]$",
+      "description": "The time window up to now, for example 15m"
+    },
+    "upstream": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Services that reach this one, nearest first"
+    },
+    "downstream": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Services this one depends on, nearest first"
+    },
+    "edges": {
+      "type": "array",
+      "description": "The calls between them",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "calls",
+          "p99_ms",
+          "error_ratio"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Caller"
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Called service"
+          },
+          "calls": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Calls in the window. 0: there were calls in the last hour, but none now"
+          },
+          "p99_ms": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "What the caller waited; null without calls"
+          },
+          "error_ratio": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Share of failed calls; null without calls"
+          }
+        }
+      }
+    }
+  }
+}

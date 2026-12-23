@@ -65,3 +65,22 @@ def test_every_service_is_limited_unprivileged_and_scraped(service: str) -> None
     assert pod["securityContext"]["runAsNonRoot"]
     [endpoint] = objects["PodMonitor"]["spec"]["podMetricsEndpoints"]
     assert endpoint["path"] == "/metrics"
+
+
+def test_opsdata_can_read_only_what_it_compares() -> None:
+    """No writes, no Secrets, no events, and nothing outside the shop."""
+    role = rendered("opsdata_mcp")["Role"]
+    assert role["metadata"]["namespace"] == "shop"
+    assert role["rules"] == [
+        {
+            "apiGroups": ["apps"],
+            "resources": ["deployments", "replicasets"],
+            "verbs": ["get", "list"],
+        },
+        {
+            "apiGroups": [""],
+            "resources": ["configmaps"],
+            "resourceNames": ["flagd-config"],
+            "verbs": ["get"],
+        },
+    ]

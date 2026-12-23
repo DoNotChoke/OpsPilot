@@ -1,5 +1,6 @@
 """services/common: what every MCP server gets for free."""
 
+import asyncio
 import json
 import logging
 import sys
@@ -12,6 +13,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from opentelemetry.sdk.trace import TracerProvider
 
 from services.common.app import create_app
+from services.common.cache import TtlCache
 from services.common.logs import JsonFormatter, configure_logs
 
 
@@ -102,3 +104,46 @@ def test_backend_requests_are_not_logged(capsys: pytest.CaptureFixture[str]) -> 
     assert [json.loads(line)["message"] for line in capsys.readouterr().out.splitlines()] == [
         "tool call"
     ]
+
+
+async def test_background_loops_live_as_long_as_the_app() -> None:
+    """Started once, stopped at the end."""
+    events = []
+
+    async def loop() -> None:
+        """Runs until it is cancelled."""
+        events.append("start")
+        try:
+            await asyncio.sleep(60)
+        finally:
+            events.append("stop")
+
+    app = create_app(server(), [loop])
+    async with app.router.lifespan_context(app):
+        await asyncio.sleep(0)
+        assert events == ["start"]
+    assert events == ["start", "stop"]
+
+
+async def test_the_cache_forgets() -> None:
+    """After its time, and the oldest entry when it is full."""
+    loads = []
+
+    async def ask(cache: TtlCache, key: str) -> str:
+        """Load a key through the cache."""
+
+        async def load() -> str:
+            """Note the load."""
+            loads.append(key)
+            return key
+
+        return await cache.get(key, load)
+
+    kept = TtlCache(60, size=2)
+    for key in ("a", "a", "b", "c", "b", "a"):
+        assert await ask(kept, key) == key
+    assert loads == ["a", "b", "c", "a"]
+    expired = TtlCache(0)
+    await ask(expired, "z")
+    await ask(expired, "z")
+    assert loads[-2:] == ["z", "z"]

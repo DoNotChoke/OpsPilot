@@ -4,4 +4,7 @@ resources:
   limits: {memory: 256Mi}
 env:   # OPSDATA_* settings are in services/opsdata_mcp/__main__.py
   OPSDATA_PROMETHEUS_URL: http://kps-prometheus.observability:9090
+  OPSDATA_LOKI_URL: http://loki.observability:3100
+  OPSDATA_TEMPO_URL: http://tempo.observability:3200
+  OPSDATA_NAMESPACE: shop
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4318

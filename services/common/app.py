@@ -1,8 +1,11 @@
 """HTTP app around an MCP server: /mcp, /healthz, /metrics, traces and one log line per call."""
 
+import asyncio
 import logging
 import os
 import time
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import asynccontextmanager
 from typing import Any
 
 import prometheus_client
@@ -25,6 +28,7 @@ from starlette.responses import JSONResponse, Response
 from services.common.logs import configure_logs
 
 logger = logging.getLogger(__name__)
+Background = Sequence[Callable[[], Awaitable[None]]]
 
 metrics.set_meter_provider(MeterProvider(metric_readers=[PrometheusMetricReader()]))
 DURATION = metrics.get_meter(__name__).create_histogram(
@@ -57,8 +61,8 @@ async def observe_calls(ctx: ServerRequestContext[Any, Any], call_next: CallNext
         logger.info("tool call", extra=extra)
 
 
-def create_app(mcp: MCPServer) -> Starlette:
-    """The HTTP app of a server. Stateless, so any replica can answer any request."""
+def create_app(mcp: MCPServer, background: Background = ()) -> Starlette:
+    """The HTTP app of a server, with loops that run as long as it does."""
     mcp.middleware.append(observe_calls)
 
     async def healthz(_: Request) -> Response:
@@ -76,12 +80,29 @@ def create_app(mcp: MCPServer) -> Starlette:
         # Browsers are refused by Origin. The gateway is in front, so any Host is fine.
         transport_security=TransportSecuritySettings(validate_host=False),
     )
+    inner = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan(app: Starlette) -> AsyncIterator[Any]:
+        """Start the loops with the app and stop them with it."""
+        async with inner(app) as state:
+            tasks = [asyncio.ensure_future(loop()) for loop in background]
+            try:
+                yield state
+            finally:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+
+    app.router.lifespan_context = lifespan
     app.add_route("/healthz", healthz)
     app.add_route("/metrics", prometheus)
     return app
 
 
-def serve(mcp: MCPServer, port: int = 8000, log_level: str = "INFO") -> None:
+def serve(
+    mcp: MCPServer, port: int = 8000, log_level: str = "INFO", background: Background = ()
+) -> None:
     """Run a server. Traces are exported when OTEL_EXPORTER_OTLP_ENDPOINT is set."""
     configure_logs(log_level)
     if os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
@@ -89,6 +110,8 @@ def serve(mcp: MCPServer, port: int = 8000, log_level: str = "INFO") -> None:
         provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
         trace.set_tracer_provider(provider)
     app = OpenTelemetryMiddleware(
-        create_app(mcp), excluded_urls="healthz,metrics", exclude_spans=["receive", "send"]
+        create_app(mcp, background),
+        excluded_urls="healthz,metrics",
+        exclude_spans=["receive", "send"],
     )
     uvicorn.run(app, host="0.0.0.0", port=port, log_config=None, access_log=False)

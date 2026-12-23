@@ -43,6 +43,7 @@ convention = "google"
 [tool.mypy]
 python_version = "3.12"
 strict = true
+plugins = ["pydantic.mypy"]
 explicit_package_bases = true
 exclude = ['^\.venv/', '^data/']
 

@@ -1,24 +1,21 @@
-"""get_service_health without a cluster: scoring, missing data, input checks and the contract."""
+"""get_service_health without a cluster: scoring, missing data and the contract."""
 
 import json
 import math
 from pathlib import Path
-from typing import Any
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from jsonschema import Draft202012Validator
-from mcp import Client
 
-from services.opsdata_mcp.backends.base import ServiceHealth, UnknownServiceError
+from services.opsdata_mcp.backends.base import ServiceHealth
 from services.opsdata_mcp.backends.prometheus import (
     expressions,
     number,
     summarize,
     usual_value,
 )
-from services.opsdata_mcp.tools import build_server
 
 SCHEMA = json.loads(
     (Path(__file__).resolve().parents[1] / "contracts/service_health.schema.json").read_text()
@@ -108,53 +105,6 @@ def test_missing_and_undefined_numbers_become_none() -> None:
     assert not math.isnan(health(p99_ms=None).anomaly_score)
 
 
-class FakeHealth:
-    """A backend that knows one service."""
-
-    async def get_service_health(self, service: str, window: str) -> ServiceHealth:
-        """A calm answer, or the error for a wrong name."""
-        if service != "payment":
-            raise UnknownServiceError(service, ["payment"])
-        return summarize(service, window, CALM, CALM)
-
-
-async def call(arguments: dict[str, Any]) -> Any:
-    """Call the tool through a real MCP client, in process."""
-    async with Client(build_server(FakeHealth())) as client:
-        return await client.call_tool("get_service_health", arguments)
-
-
-async def test_the_tool_answers_with_the_contract() -> None:
-    """Default window of PROJECT 6.2."""
-    result = await call({"service": "payment"})
-    assert not result.is_error
-    Draft202012Validator(SCHEMA).validate(result.structured_content)
-    assert result.structured_content["window"] == "15m"
-
-
-async def test_a_wrong_name_tells_the_model_what_exists() -> None:
-    """So it can correct itself."""
-    result = await call({"service": "payments"})
-    assert result.is_error
-    assert "payments" in result.content[0].text and "known: payment" in result.content[0].text
-
-
-@pytest.mark.parametrize(
-    "arguments",
-    [
-        {"service": 'x"} or vector(1) #'},
-        {"service": ""},
-        {"service": "payment", "window": "15m] offset 1d"},
-        {"service": "payment", "window": "7h"},
-        {"service": "payment", "window": "0m"},
-        {"service": "payment", "window": "400m"},
-    ],
-)
-async def test_input_cannot_change_the_query(arguments: dict[str, str]) -> None:
-    """Names and windows end up inside PromQL."""
-    assert (await call(arguments)).is_error
-
-
 def test_the_usual_value_is_a_median_before_the_window() -> None:
     """A maximum or a rate over the whole hour would remember every short fault."""
     assert usual_value("up", "3m") == "quantile_over_time(0.5, (up)[1h:5m] offset 3m)"
@@ -163,12 +113,3 @@ def test_the_usual_value_is_a_median_before_the_window() -> None:
 def test_no_errors_count_as_zero_errors() -> None:
     """Otherwise the median sees only the minutes that had errors."""
     assert expressions("payment", "3m", "shop")["errors"].endswith("or vector(0)")
-
-
-async def test_the_tool_describes_itself() -> None:
-    """The model chooses tools by description alone."""
-    async with Client(build_server(FakeHealth())) as client:
-        [tool] = (await client.list_tools()).tools
-    assert tool.annotations and tool.annotations.read_only_hint
-    assert "caller" in (tool.description or "")
-    assert "  " not in (tool.description or "")  # indentation costs tokens

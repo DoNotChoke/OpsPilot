@@ -5,15 +5,7 @@ import math
 from collections.abc import Mapping
 from typing import Any
 
-import httpx2
-from opentelemetry import trace
-
-from services.opsdata_mcp.backends.base import (
-    BackendError,
-    ServiceHealth,
-    Signal,
-    UnknownServiceError,
-)
+from services.opsdata_mcp.backends.base import HttpSource, ServiceHealth, Signal
 
 Values = Mapping[str, float | None]
 GRAPH = "traces_service_graph_request"
@@ -28,7 +20,27 @@ NOISE: dict[Signal, float] = {
     "cpu_saturation": 0.1,
     "memory_saturation": 0.1,
 }
-tracer = trace.get_tracer(__name__)
+
+
+class Prometheus:
+    """The Prometheus HTTP API, and the services it knows."""
+
+    def __init__(self, url: str, namespace: str) -> None:
+        """Watch one namespace."""
+        self.namespace = namespace
+        self._http = HttpSource("Prometheus", url)
+
+    async def query(self, promql: str) -> list[Any]:
+        """Run an instant query."""
+        answer = await self._http.get("/api/v1/query", {"query": promql})
+        result: list[Any] = answer["data"]["result"]
+        return result
+
+    async def services(self) -> list[str]:
+        """Containers of the namespace; in the shop they are named like their service."""
+        selector = f'{{namespace="{self.namespace}"}}'
+        found = await self.query(f"count by (container) (kube_pod_container_info{selector})")
+        return sorted(series["metric"]["container"] for series in found)
 
 
 def expressions(service: str, window: str, namespace: str) -> dict[str, str]:
@@ -135,36 +147,18 @@ def summarize(service: str, window: str, now: Values, before: Values) -> Service
 
 
 class PrometheusHealth:
-    """HealthBackend on the Prometheus HTTP API."""
+    """HealthBackend on Prometheus."""
 
-    def __init__(self, url: str, namespace: str, timeout: float = 5) -> None:
-        """Connect to one Prometheus and watch one namespace."""
-        self._http = httpx2.AsyncClient(base_url=url, timeout=timeout)
-        self._namespace = namespace
-
-    async def query(self, promql: str) -> list[Any]:
-        """Run an instant query."""
-        with tracer.start_as_current_span("prometheus query", attributes={"db.query.text": promql}):
-            try:
-                response = await self._http.get("/api/v1/query", params={"query": promql})
-                response.raise_for_status()
-            except httpx2.HTTPError as err:
-                raise BackendError(f"Prometheus did not answer: {type(err).__name__}") from err
-            result: list[Any] = response.json()["data"]["result"]
-            return result
+    def __init__(self, prometheus: Prometheus) -> None:
+        """Use one Prometheus."""
+        self._prometheus = prometheus
 
     async def get_service_health(self, service: str, window: str) -> ServiceHealth:
         """Compare the window with the hour before it."""
-        containers = f'kube_pod_container_info{{namespace="{self._namespace}"}}'
-        now = expressions(service, window, self._namespace)
+        now = expressions(service, window, self._prometheus.namespace)
         before = {name: usual_value(promql, window) for name, promql in now.items()}
-        found, *results = await asyncio.gather(
-            self.query(f"count by (container) ({containers})"),
-            *(self.query(promql) for promql in [*now.values(), *before.values()]),
-        )
-        known = sorted(series["metric"]["container"] for series in found)
-        if service not in known:
-            raise UnknownServiceError(service, known)
+        queries = [*now.values(), *before.values()]
+        results = await asyncio.gather(*(self._prometheus.query(promql) for promql in queries))
         numbers = [number(result) for result in results]
         return summarize(
             service,

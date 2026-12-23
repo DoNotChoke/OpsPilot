@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LogSearch",
+  "description": "Result of search_logs: matching log lines, grouped by template, most severe first.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "service",
+    "window",
+    "scanned",
+    "logs"
+  ],
+  "properties": {
+    "service": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the service"
+    },
+    "window": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,2}[mh]$",
+      "description": "The time window up to now, for example 15m"
+    },
+    "scanned": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Lines read. The newest ones, when there are more than the server reads"
+    },
+    "logs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ts",
+          "level",
+          "template_id",
+          "count",
+          "message"
+        ],
+        "properties": {
+          "ts": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{3})?Z$",
+            "description": "Time of the newest line, UTC"
+          },
+          "level": {
+            "type": "string",
+            "minLength": 1,
+            "description": "error, warn, info, ... or unknown"
+          },
+          "template_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$",
+            "description": "Same for lines that differ only in ids and numbers"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Lines with this template among those read"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "The newest line"
+          }
+        }
+      }
+    }
+  }
+}
