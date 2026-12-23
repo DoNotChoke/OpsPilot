@@ -208,7 +208,7 @@ rag-mcp
   similar_incidents(description: str, k: int = 3) -> [{incident_id, summary, root_cause, action, score}]
 
 action-mcp
-  propose_remediation(incident_id: str, action: Action) -> {proposal_id, dry_run_diff, risk, allowed: bool, reason}
+  propose_remediation(incident_id: str, action: Action) -> {allowed: bool, reason, proposal_id, expires_at, risk, dry_run_diff}   # null after `reason` if refused
   apply_remediation(proposal_id: str) -> {status, applied_at, audit_id}      # requireApproval
   verify_slo(service: str, wait: str = "3m") -> {recovered: bool, metrics}
   get_incident_timeline(incident_id: str) -> [...]
@@ -220,10 +220,10 @@ Action = {kind: rollback|scale|restart|toggle_flag,
 ```
 
 Safety model of `action-mcp`:
-1. Only accepts a `kind` on the allowlist. No delete or exec, and never touches namespaces outside `shop`.
+1. Only accepts the kinds, targets and values on the allowlist (ADR 0005). No delete or exec, and never touches namespaces outside `shop`. Flags can only be turned off.
 2. Every action runs with `--dry-run=server` in `propose_remediation`.
 3. `apply_remediation` only runs with a valid, unexpired `proposal_id` (TTL 15 minutes).
-4. The server's ServiceAccount only has a Role with `patch` / `get` on Deployments, Rollouts and the flagd ConfigMap in the `shop` namespace.
+4. The server's ServiceAccount only has a Role in the `shop` namespace: `patch` / `get` on the Deployments of the allowlist and the flagd ConfigMap, and `list` on ReplicaSets, which hold the older revisions for a rollback. Argo Rollouts are added when the project uses them.
 5. Every call writes an audit log (JSON) and an OTel span.
 6. Kyverno blocks agent ServiceAccounts from touching `kube-system` and blocks all namespace deletions (second line of defense).
 

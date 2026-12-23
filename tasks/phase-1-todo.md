@@ -193,13 +193,13 @@
 **Description:** Validate the action, run a server-side dry-run, return the diff, and store the proposal for 15 minutes. The Role covers only `shop`.
 
 **Acceptance criteria:**
-- [ ] Hypothesis finds no input that yields a delete, an exec, another namespace or an unknown flag
-- [ ] The proposal has a real dry-run diff, and the cluster is unchanged
-- [ ] The ServiceAccount is denied `get` in `kube-system` and any delete in `shop`
+- [x] Hypothesis finds no input that yields a delete, an exec, another namespace or an unknown flag
+- [x] The proposal has a real dry-run diff, and the cluster is unchanged
+- [x] The ServiceAccount is denied `get` in `kube-system` and any delete in `shop`
 
 **Verification:**
-- [ ] `make test`
-- [ ] `kubectl auth can-i --as` checks in the integration test
+- [x] `make test`
+- [x] `kubectl auth can-i --as` checks in the integration test
 
 **Depends on:** T19
 **Files:** `services/action_mcp/{allowlist,proposals,server}.py`, chart, `PROJECT.md`, tests

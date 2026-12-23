@@ -123,6 +123,19 @@
 
 > Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.
 
+## P1-05 action-mcp — 2026-12-24 (T22 of T22, T23)
+**Plan:**
+- ADR 0005 first: which targets and values are allowed, and why.
+- The allowlist as strict types. Every input reaches it, so that a refusal has a reason and an audit line.
+- One JSON patch per action, tried with a server-side dry run. The proposal keeps that patch, so that T23 applies what was approved.
+- Proposals in the shared Postgres, 15 minutes by its clock.
+- The Role names the same objects as the code; a test compares them.
+- Move the HTTP and Kubernetes clients from `opsdata_mcp` to `services/common`.
+
+**Result so far:** `propose_remediation` returns a real dry-run diff for all four kinds, with a p95 of 15 ms, and the shop stays unchanged. 1500 generated inputs per run find no way to a delete, an exec, another namespace or an unknown flag. The ServiceAccount can patch 13 Deployments and the flag file, and nothing else. Profile `agent` requests 5.90 of 11 GiB. 373 unit and 117 integration tests.
+**Evidence:** docs/evidence/P1-05/
+**Notes / tech debt:** T23 must add the gateway route together with the rule for who may apply, and stop pods from calling the server directly. A rollback of a healthy `currency` goes to the broken image of S05, since that is the version before; the person sees it in the diff. `test_hook_blocks_staged_aws_key` failed once and passed 200 repeats; cause unknown.
+
 ## P1-04 opsdata-mcp — 2026-12-23 (T19, T20, T21)
 **Plan:**
 - Contracts first: `service_health`, `rca_report` and `remediation_proposal`, with `none` and `escalate` as outcomes without a target.
