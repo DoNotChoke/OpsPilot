@@ -123,7 +123,7 @@
 
 > Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.
 
-## P1-03 kagent + agent smoke — 2026-12-22 (T13 of T13, T18, T27)
+## P1-03 kagent + agent smoke — 2026-12-23 (T13 and T18 of T13, T18, T27)
 **Plan:**
 - Compare kagent 0.10.7 and 1.1.0 against PROJECT §6.1; record the decision in ADR 0004.
 - Pin what Phase 1 adds: Gateway API CRDs, pgvector, MCP Python SDK, embedding model.
@@ -133,8 +133,9 @@
 - T18: let the prompt script the stub model, so a test can choose the tool call, also inside a child agent.
 - T18: one harmless approval-gated tool that records its calls, as proof that a rejected call never ran.
 
-**Result so far:** kagent moves from 1.1.0 to 0.10.7, because 1.x runs agents on Agent Substrate instead of ordinary pods. All pins have arm64 images.
+**Result so far:** kagent moves from 1.1.0 to 0.10.7, because 1.x runs agents on Agent Substrate instead of ordinary pods. All pins have arm64 images. kagent runs on Kubernetes 1.37; `k8s-smoke` reads the shop through the gateway and can do nothing else. A script approves and rejects a paused call, directly and through a parent agent, and a rejected call never ran. Profile `agent` requests 5.65 of 11 GiB; a Go agent uses about 17 MB. 210 unit and 88 integration tests.
 **Evidence:** docs/evidence/P1-03/
+**Notes / tech debt:** a rejection does not reach the child agent, so the approver must reject there too (L5); P1-05 needs short-lived proposals and P1-10 the same approver logic. The controller has no authentication (L6). The approval agents and the `notes` server go away with P1-07. T27 asks a real question with the real model and closes the task. The S01 chaos test measured against stale numbers and failed on a fresh cluster; it now uses the last minute.
 
 ## P1-02 agentgateway — 2026-12-22 (T17 of T17, T27)
 **Plan:**

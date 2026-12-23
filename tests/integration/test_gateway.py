@@ -73,7 +73,7 @@ def test_every_client_can_call_the_model(urls: dict[str, str], keys: dict[str, s
 
 
 def test_reserved_routes_have_no_backend_yet(urls: dict[str, str], keys: dict[str, str]) -> None:
-    """The MCP and agent routes answer 503 until P1-03 and P1-04."""
+    """The MCP and agent routes answer 503 until P1-04 and P1-09."""
     assert [status(urls, keys["test"], path) for path in ("/mcp", "/a2a")] == [503, 503]
 
 

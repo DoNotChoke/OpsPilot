@@ -6,7 +6,7 @@ One entry point for model, tool and agent traffic. Part of profile `agent`, name
 |---|---|---|
 | `/v1` | The model, OpenAI chat completions | Stub model until the GPU machine is there (P1-01) |
 | `/mcp` | MCP servers | Reserved, answers 503 (P1-04) |
-| `/a2a` | Agents | Reserved, answers 503 (P1-03) |
+| `/a2a` | Agents | Reserved, answers 503 (P1-09) |
 
 ## How it works
 Everything is Kubernetes objects in git:
@@ -39,7 +39,7 @@ curl localhost:8080/v1/chat/completions -H "Authorization: Bearer $KEY" \
 ```
 
 ## Limitations
-- The stub gives one fixed answer. It proves the wiring, not agent quality; no eval result may use it.
+- The stub calls the tool named in the prompt (`CALL <tool> <json>`) or gives a fixed answer. It proves the wiring, not agent quality; no eval result may use it.
 - All IP addresses become the same `<masked>`, so the model cannot tell two of them apart.
 - Arguments of tool calls the model made itself are not masked: masking could break their JSON.
 - The rate limit is counted in each proxy pod. There is one pod.

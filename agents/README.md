@@ -76,11 +76,14 @@ If the call belongs to a **child agent**, `originalFunctionCall` is the call to 
 ```json
 {"kind": "data", "data": {"decision_type": "approve"}}
 ```
-`reject` works the same way and may add `"rejection_reason": "..."`. For several waiting calls use `"decision_type": "batch"` with `"decisions": {"<call id>": "approve", ...}`; for a child's calls, the ids are the ones in `hitl_parts`. The parent passes the decision on to the child.
+`reject` works the same way and may add `"rejection_reason": "..."`, which the model then sees. Only this structured part counts; the word "approve" in a text does not. For several waiting calls use `"decision_type": "batch"` with `"decisions": {"<call id>": "approve", ...}`; for a child's calls, the ids are the ones in `hitl_parts`.
+
+**4. Reject at the child too.** The parent passes an approval on to the child, but not a rejection: the parent's task ends, while the child's task stays `input-required` and could still be approved later. So send the rejection to the child first, with `task_id` and `context_id` from `toolConfirmation.payload`, then to the parent. `decide` in `tests/integration/a2a.py` does this. kagent's own documentation says otherwise; the Go runtime behaves as described here.
 
 Names of tools as the model sees them: an MCP tool keeps its name, a child agent becomes `<namespace>__NS__<agent>` with underscores, for example `kagent__NS__approval_child`.
 
 ## Limitations
 - The model is still the stub, so these agents prove wiring, not answers (P1-01).
+- **Rejecting in the kagent UI** leaves the child's task open, as described above (L5).
 - The controller does not check who sends a decision: anything in the cluster that reaches port 8083 can approve. P1-07 has to close this.
 - A new Postgres role is created only on an empty volume. On an existing one run `kubectl -n postgres exec postgres-0 -- bash /docker-entrypoint-initdb.d/roles.sh`.

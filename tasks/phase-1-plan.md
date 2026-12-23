@@ -73,7 +73,7 @@ After T19, the three MCP servers are independent and can be built in parallel.
 
 ### Phase B — Agent platform wiring (no GPU, stub model)
 - [x] T17: agentgateway with keys, rate limit, masking and metrics (M)
-- [ ] T18: kagent runs an agent; approvals work over A2A (M)
+- [x] T18: kagent runs an agent; approvals work over A2A (M)
 
 ### Checkpoint B — the riskiest assumptions are settled
 - [ ] Approve and reject work from a script, directly and through a parent agent
@@ -120,7 +120,7 @@ After T19, the three MCP servers are independent and can be built in parallel.
 | Core profile | 4358 | Measured in P0-06 |
 | kagent controller, UI, tools | 512 | Rendered chart |
 | Postgres + pgvector | 256 | Estimate |
-| 5 agents × 384 | 1920 | kagent 0.10.7 default |
+| 5 agents × 384 | 1920 | kagent 0.10.7 default. Measured in T18: about 17 MB each, so 64 requested |
 | agentgateway controller + proxy | 256 | 128 rendered, proxy estimated |
 | opsdata, action, rag MCP | 832 | Estimate; rag holds an embedding model |
 | alert-bridge | 128 | Estimate |

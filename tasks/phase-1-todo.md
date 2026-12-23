@@ -112,14 +112,14 @@
 **Description:** Install kagent with bundled agents off, using the shared Postgres. Record the real CRD fields. Create `k8s-smoke` with read-only tools, plus a temporary parent and child agent with one approval-gated harmless tool, driven by scripted stub responses.
 
 **Acceptance criteria:**
-- [ ] `k8s-smoke` calls a read-only tool through the gateway; its ServiceAccount cannot write, read Secrets, or access `chaos-mesh.org`
-- [ ] A script approves and rejects a paused call, directly and through the parent; rejection means the tool never ran
-- [ ] `agents/README.md` lists fields from `kubectl explain`; the A2A message format is documented
+- [x] `k8s-smoke` calls a read-only tool through the gateway; its ServiceAccount cannot write, read Secrets, or access `chaos-mesh.org`
+- [x] A script approves and rejects a paused call, directly and through the parent; rejection means the tool never ran
+- [x] `agents/README.md` lists fields from `kubectl explain`; the A2A message format is documented
 
 **Verification:**
-- [ ] `tests/integration/test_kagent.py`
-- [ ] `kubectl auth can-i` checks
-- [ ] `make status` ≤ 11 GiB
+- [x] `tests/integration/test_kagent.py`
+- [x] `kubectl auth can-i` checks
+- [x] `make status` ≤ 11 GiB
 
 **Depends on:** T17
 **Files:** `infra/argocd/apps/values.yaml`, `agents/values/kagent.yaml`, `agents/smoke/`, `agents/README.md`, `tests/integration/test_kagent.py`
@@ -128,8 +128,8 @@
 ---
 
 ## Checkpoint B
-- [ ] Approvals work from a script, direct and nested
-- [ ] RAM ≤ 11 GiB
+- [x] Approvals work from a script, direct and nested
+- [x] RAM ≤ 11 GiB
 - [ ] User review
 
 ---
