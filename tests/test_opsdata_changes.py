@@ -7,7 +7,8 @@ from typing import Any
 
 import pytest
 
-from services.opsdata_mcp.backends.base import BackendError, Change, ChangeKind
+from services.common.http import BackendError
+from services.opsdata_mcp.backends.base import Change, ChangeKind
 from services.opsdata_mcp.backends.changes import ChangeLog
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)

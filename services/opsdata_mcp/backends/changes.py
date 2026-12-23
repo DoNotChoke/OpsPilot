@@ -7,26 +7,23 @@ seconds and remembers the differences.
 import asyncio
 import json
 import logging
-import ssl
 from collections import deque
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
-from pathlib import Path
 from typing import Any
 
+from services.common.http import BackendError
+from services.common.kubernetes import kubernetes_api
 from services.opsdata_mcp.backends.base import (
-    BackendError,
     Change,
     ChangeKind,
-    HttpSource,
     RecentChanges,
     span_of,
 )
 
 logger = logging.getLogger(__name__)
 
-CREDENTIALS = Path("/var/run/secrets/kubernetes.io/serviceaccount")
 REVISION = "deployment.kubernetes.io/revision"
 RESTARTED = "kubectl.kubernetes.io/restartedAt"
 STALE = timedelta(minutes=1)
@@ -170,13 +167,7 @@ class KubernetesChanges:
 
     def __init__(self, url: str, namespace: str, interval: float = 5) -> None:
         """Watch one namespace with the pod's own ServiceAccount."""
-        in_cluster = CREDENTIALS.exists()
-        self._http = HttpSource(
-            "Kubernetes",
-            url,
-            verify=_tls(CREDENTIALS / "ca.crt") if in_cluster else True,
-            headers=_token if in_cluster else dict,
-        )
+        self._http = kubernetes_api(url)
         self._namespace, self._interval = namespace, interval
         self._log, self._first = ChangeLog(), True
 
@@ -205,13 +196,3 @@ class KubernetesChanges:
     async def get_recent_changes(self, service: str | None, since: str) -> RecentChanges:
         """What the snapshots showed."""
         return self._log.since(service, since, datetime.now(UTC))
-
-
-def _tls(ca: Path) -> ssl.SSLContext:
-    """Trust the cluster's own certificate authority."""
-    return ssl.create_default_context(cafile=str(ca))
-
-
-def _token() -> dict[str, str]:
-    """The pod's token. Kubernetes renews the file about every hour."""
-    return {"Authorization": f"Bearer {(CREDENTIALS / 'token').read_text()}"}

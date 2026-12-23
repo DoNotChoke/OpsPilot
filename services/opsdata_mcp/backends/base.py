@@ -1,13 +1,10 @@
 """What the tools need from a backend. Phase 2 can swap Prometheus for the lakehouse."""
 
-import asyncio
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal, Protocol
+from typing import Literal, Protocol
 
-import httpx2
-from opentelemetry import trace
 from pydantic import BaseModel, ConfigDict, Field
 
 Signal = Literal[
@@ -20,7 +17,6 @@ Signal = Literal[
     "memory_saturation",
 ]
 ChangeKind = Literal["deploy", "config", "flag", "scale"]
-tracer = trace.get_tracer(__name__)
 
 
 class ServiceHealth(BaseModel):
@@ -135,10 +131,6 @@ class UnknownServiceError(Exception):
         super().__init__(f"unknown service {service}; known: {', '.join(known)}")
 
 
-class BackendError(Exception):
-    """The backend did not answer."""
-
-
 class CatalogBackend(Protocol):
     """Knows which services exist."""
 
@@ -189,45 +181,6 @@ class TraceBackend(Protocol):
     ) -> TraceExemplars:
         """Example requests through a service."""
         ...
-
-
-class HttpSource:
-    """A JSON API, with a span per query and one kind of error."""
-
-    def __init__(
-        self,
-        name: str,
-        url: str,
-        verify: Any = True,
-        headers: Callable[[], Mapping[str, str]] = dict,
-        parallel: int = 100,
-    ) -> None:
-        """Connect to a backend; `headers` is asked again for every request."""
-        self._name, self._headers = name, headers
-        self._free = asyncio.Semaphore(parallel)
-        self._http = httpx2.AsyncClient(base_url=url, timeout=5, verify=verify)
-
-    async def get(self, path: str, params: Mapping[str, str | int] | None = None) -> Any:
-        """Decoded answer of a GET request."""
-        text = str((params or {}).get("query") or (params or {}).get("q") or path)
-        attributes = {"db.query.text": text}
-        async with self._free:
-            with tracer.start_as_current_span(f"{self._name} query", attributes=attributes):
-                return await self._get(path, params)
-
-    async def _get(self, path: str, params: Mapping[str, str | int] | None) -> Any:
-        """Send the request and name what went wrong."""
-        try:
-            response = await self._http.get(
-                path, params=dict(params or {}), headers=dict(self._headers())
-            )
-            response.raise_for_status()
-        except httpx2.HTTPStatusError as err:
-            status = err.response.status_code
-            raise BackendError(f"{self._name} answered with status {status}") from err
-        except httpx2.HTTPError as err:
-            raise BackendError(f"{self._name} did not answer: {type(err).__name__}") from err
-        return response.json()
 
 
 def span_of(window: str) -> timedelta:

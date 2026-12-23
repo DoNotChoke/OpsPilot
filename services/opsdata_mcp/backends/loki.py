@@ -8,7 +8,8 @@ import time
 from collections.abc import Iterable
 from typing import NamedTuple
 
-from services.opsdata_mcp.backends.base import HttpSource, LogGroup, LogSearch, iso, span_of
+from services.common.http import HttpSource
+from services.opsdata_mcp.backends.base import LogGroup, LogSearch, iso, span_of
 
 SERIOUS = "critical|error|fatal|warn"
 READ = 500  # lines per query

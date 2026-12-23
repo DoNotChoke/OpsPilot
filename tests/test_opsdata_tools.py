@@ -8,8 +8,8 @@ import pytest
 from jsonschema import Draft202012Validator
 from mcp import Client
 
+from services.common.http import BackendError
 from services.opsdata_mcp.backends.base import (
-    BackendError,
     Change,
     Edge,
     Exemplar,

@@ -5,7 +5,8 @@ import math
 from collections.abc import Mapping
 from typing import Any
 
-from services.opsdata_mcp.backends.base import HttpSource, ServiceHealth, Signal
+from services.common.http import HttpSource
+from services.opsdata_mcp.backends.base import ServiceHealth, Signal
 
 Values = Mapping[str, float | None]
 GRAPH = "traces_service_graph_request"

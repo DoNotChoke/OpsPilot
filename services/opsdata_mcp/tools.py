@@ -11,8 +11,8 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from services.common.cache import TtlCache
+from services.common.http import BackendError
 from services.opsdata_mcp.backends.base import (
-    BackendError,
     CatalogBackend,
     ChangeBackend,
     HealthBackend,

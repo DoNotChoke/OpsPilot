@@ -6,10 +6,10 @@ from dataclasses import dataclass
 from itertools import groupby
 from typing import Any
 
+from services.common.http import HttpSource
 from services.opsdata_mcp.backends.base import (
     Exemplar,
     Hop,
-    HttpSource,
     TraceExemplars,
     iso,
     span_of,
