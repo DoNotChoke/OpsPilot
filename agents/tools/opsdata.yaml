@@ -1,0 +1,11 @@
+# opsdata-mcp as the agents see it: through the gateway, with kagent's key.
+apiVersion: kagent.dev/v1alpha2
+kind: RemoteMCPServer
+metadata: {name: opsdata}
+spec:
+  description: Read-only operational data of the shop
+  protocol: STREAMABLE_HTTP
+  url: http://gateway.agentgateway:8080/mcp/opsdata
+  headersFrom:
+    - name: Authorization
+      valueFrom: {type: Secret, name: kagent-model, key: authorization}   # from make up

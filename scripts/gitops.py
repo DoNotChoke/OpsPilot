@@ -170,19 +170,20 @@ def postgres_roles_secret(existing: Mapping[str, str]) -> dict[str, Any]:
 def kagent_secrets(password: str, gateway_client: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """Build kagent's two Secrets: its database URL and its gateway key."""
 
-    def secret(name: str, key: str, value: str) -> dict[str, Any]:
-        """A Secret with one entry."""
+    def secret(name: str, entries: dict[str, str]) -> dict[str, Any]:
+        """A Secret in kagent's namespace."""
         metadata = {"name": name, "namespace": "kagent"}
         return {
             "apiVersion": "v1",
             "kind": "Secret",
             "metadata": metadata,
-            "stringData": {key: value},
+            "stringData": entries,
         }
 
     url = f"postgres://kagent:{password}@postgres.postgres:5432/kagent?sslmode=disable"
     key = json.loads(gateway_client)["key"]
-    return secret("kagent-database", "url", url), secret("kagent-model", "OPENAI_API_KEY", key)
+    model = {"OPENAI_API_KEY": key, "authorization": f"Bearer {key}"}  # for models and for tools
+    return secret("kagent-database", {"url": url}), secret("kagent-model", model)
 
 
 def _run(cmd: Sequence[str], stdin: str | None = None, quiet: bool = False) -> str:
@@ -305,6 +306,7 @@ def up(
         _ensure_grafana_secret(kubectl)
     if "agent" in chain:
         _ensure_agent_secrets(kubectl)
+        _run([sys.executable, str(ROOT / "scripts/build.py"), "--missing"])
     for profile in chain:
         manifest = json.dumps(root_application(profile, revision))
         _run([*kubectl, "apply", "-f", "-"], stdin=manifest)

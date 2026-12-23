@@ -83,8 +83,8 @@ grafana-password: ## Print the generated Grafana admin password
 llm-smoke: ## Check the vLLM endpoint: chat + tool call
 	$(call todo,llm-smoke,P1-01)
 
-build: ## buildx multi-arch, then load into kind (SVC=<name>)
-	$(call todo,build SVC=$(SVC),P1-04)
+build: ## Build a service for arm64 + amd64 and load it into kind (SVC=<name>)
+	uv run python scripts/build.py $(SVC) --cluster $(CLUSTER)
 
 chaos: ## Inject one fault, wait, clean up, record truth (SCENARIO=S01 DURATION=10m)
 	@test -n "$(SCENARIO)" || { echo "usage: make chaos SCENARIO=S01 [DURATION=10m]"; exit 2; }

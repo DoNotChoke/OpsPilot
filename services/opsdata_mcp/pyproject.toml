@@ -1,0 +1,12 @@
+[project]
+name = "opsdata-mcp"
+version = "0.1.0"   # the image tag; `make build` reads it
+description = "Read-only MCP tools over metrics, logs, traces and changes of the shop"
+requires-python = ">=3.12,<3.13"
+dependencies = ["opspilot-common"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+opspilot-common = { workspace = true }

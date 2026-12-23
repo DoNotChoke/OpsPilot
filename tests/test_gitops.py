@@ -336,4 +336,4 @@ def test_kagent_gets_its_database_url_and_its_own_gateway_key() -> None:
     assert {s["metadata"]["namespace"] for s in (database, model)} == {"kagent"}
     url = "postgres://kagent:pw@postgres.postgres:5432/kagent?sslmode=disable"
     assert database["stringData"] == {"url": url}
-    assert model["stringData"] == {"OPENAI_API_KEY": "k1"}
+    assert model["stringData"] == {"OPENAI_API_KEY": "k1", "authorization": "Bearer k1"}

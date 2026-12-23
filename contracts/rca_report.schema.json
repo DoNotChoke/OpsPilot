@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RCAReport",
+  "description": "Result of the rca-agent: the most likely cause of an incident, with evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "incident_id",
+    "root_cause",
+    "candidates",
+    "evidence",
+    "hypothesis"
+  ],
+  "properties": {
+    "incident_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Id of the incident, given by whoever opened it"
+    },
+    "root_cause": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "service",
+        "fault_type",
+        "confidence"
+      ],
+      "properties": {
+        "service": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The service where the fault is, not where it is noticed"
+        },
+        "fault_type": {
+          "$ref": "#/$defs/fault_type"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How sure the agent is"
+        }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "minItems": 1,
+      "description": "All suspects, best first; the first is root_cause.service",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "service",
+          "score"
+        ],
+        "properties": {
+          "service": {
+            "type": "string",
+            "minLength": 1
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Likelihood of being the cause"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "ref",
+          "summary"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "metric",
+              "log",
+              "trace",
+              "change",
+              "event",
+              "incident"
+            ]
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What exactly was seen: metric and value, trace id, log line"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "hypothesis": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The explanation in one or two sentences"
+    }
+  },
+  "$defs": {
+    "fault_type": {
+      "enum": [
+        "latency",
+        "error_rate",
+        "crashloop",
+        "oom",
+        "cpu_saturation",
+        "bad_deploy",
+        "dependency_down",
+        "cache_failure",
+        "kafka_lag",
+        "dns_failure"
+      ]
+    }
+  }
+}

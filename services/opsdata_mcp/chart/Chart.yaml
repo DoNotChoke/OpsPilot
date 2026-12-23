@@ -1,0 +1,6 @@
+apiVersion: v2
+name: opsdata-mcp
+description: Read-only MCP tools over the shop's operational data
+type: application
+version: 0.1.0
+appVersion: 0.1.0   # the image tag, same as in pyproject.toml

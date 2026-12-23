@@ -123,6 +123,15 @@
 
 > Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.
 
+## P1-04 opsdata-mcp — 2026-12-23 (T19 of T19, T20, T21)
+**Plan:**
+- Contracts first: `service_health`, `rca_report` and `remediation_proposal`, with `none` and `escalate` as outcomes without a target.
+- Latency from the caller's side of the service graph, next to the service's own, so a slow network shows as a difference between the two.
+- Finer histogram buckets in Tempo: the smallest is 100 ms now, so every healthy p99 reads 99 ms.
+- `services/common` holds logs, traces, metrics and health checks for all MCP servers. One Dockerfile for all services.
+- `make build` checks both platforms and loads the native image into kind; no registry.
+- Namespace `opspilot`; one gateway path per server (`/mcp/opsdata`).
+
 ## P1-03 kagent + agent smoke — 2026-12-23 (T13 and T18 of T13, T18, T27)
 **Plan:**
 - Compare kagent 0.10.7 and 1.1.0 against PROJECT §6.1; record the decision in ADR 0004.

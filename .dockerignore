@@ -1,0 +1,7 @@
+# Only what services/Dockerfile copies.
+*
+!pyproject.toml
+!uv.lock
+!services
+**/__pycache__
+**/chart

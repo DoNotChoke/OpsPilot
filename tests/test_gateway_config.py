@@ -46,7 +46,7 @@ def test_the_three_entry_points_exist() -> None:
         for rule in route["rules"]
         for match in rule["matches"]
     }
-    assert paths == {"/v1", "/mcp", "/a2a"}
+    assert paths == {"/v1", "/mcp", "/mcp/opsdata", "/a2a"}
 
 
 @pytest.mark.parametrize(

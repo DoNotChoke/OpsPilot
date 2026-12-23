@@ -18,7 +18,27 @@ spec:
         backendRef: {name: stub-llm, port: 8000}
         formats: [{type: Completions}]
 ---
-# Reserved for the MCP servers (P1-04) and agents (P1-03): 503 until then.
+# One path per MCP server, so tools keep their names and rules can differ.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: mcp-opsdata}
+spec:
+  parentRefs: [{name: gateway}]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /mcp/opsdata}}]
+      backendRefs: [{group: agentgateway.dev, kind: AgentgatewayBackend, name: mcp-opsdata}]
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata: {name: mcp-opsdata}
+spec:
+  mcp:
+    sessionRouting: Stateless
+    targets:
+      - name: opsdata
+        static: {host: opsdata-mcp.opspilot, port: 8000, protocol: StreamableHTTP}
+---
+# Everything else under /mcp, and the agents until P1-09: 503.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata: {name: reserved}

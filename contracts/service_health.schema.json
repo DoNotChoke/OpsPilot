@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ServiceHealth",
+  "description": "Result of get_service_health: how one shop service did over a time window. null means there is no data.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "service",
+    "window",
+    "rate",
+    "error_ratio",
+    "p50_ms",
+    "p99_ms",
+    "server_p99_ms",
+    "restarts",
+    "unready_pods",
+    "cpu_saturation",
+    "memory_saturation",
+    "anomaly_score",
+    "anomaly_signal"
+  ],
+  "properties": {
+    "service": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the service"
+    },
+    "window": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,2}[mh]$",
+      "description": "The time window up to now, for example 15m"
+    },
+    "rate": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Requests per second from all callers"
+    },
+    "error_ratio": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Share of those requests that failed; null without requests"
+    },
+    "p50_ms": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Median time the callers waited, network included"
+    },
+    "p99_ms": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "99th percentile of the time the callers waited, network included"
+    },
+    "server_p99_ms": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "99th percentile of the time the service itself worked. Far below p99_ms: the time is lost between caller and service"
+    },
+    "restarts": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Container restarts in the window"
+    },
+    "unready_pods": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Pods that are not ready now"
+    },
+    "cpu_saturation": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Highest CPU use divided by the limit; null if there is no limit"
+    },
+    "memory_saturation": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Highest memory use divided by the limit; null if there is no limit"
+    },
+    "anomaly_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "How unusual the worst signal is compared with the hour before; 0 is normal"
+    },
+    "anomaly_signal": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "rate",
+        "error_ratio",
+        "p99_ms",
+        "restarts",
+        "unready_pods",
+        "cpu_saturation",
+        "memory_saturation",
+        null
+      ],
+      "description": "The signal behind anomaly_score; null if nothing is unusual"
+    }
+  }
+}

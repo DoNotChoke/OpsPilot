@@ -11,6 +11,9 @@ tempo:
     enabled: true
     remoteWriteUrl: http://kps-prometheus:9090/api/v1/write
     storage: {path: /var/tempo/metrics}
+    processor:
+      service_graphs:   # seconds; the default starts at 0.1, where every healthy p99 looks the same
+        histogram_buckets: [0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.4, 12.8]
   overrides:
     defaults:
       metrics_generator:

@@ -1,0 +1,308 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RemediationProposal",
+  "description": "Result of the remediation-agent: one action that waits for approval, or `none` (nothing to do) or `escalate` (a human must act), which have no target.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "incident_id",
+    "action",
+    "reason",
+    "risk",
+    "requires_approval"
+  ],
+  "properties": {
+    "incident_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Id of the incident, given by whoever opened it"
+    },
+    "proposal_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Id from propose_remediation; only for actions that can be applied"
+    },
+    "action": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/kind"
+        }
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Why this action, or why none"
+    },
+    "dry_run_diff": {
+      "type": "string",
+      "description": "What the server-side dry run would change"
+    },
+    "risk": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "requires_approval": {
+      "type": "boolean"
+    }
+  },
+  "if": {
+    "properties": {
+      "action": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "none",
+              "escalate"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "action": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "none",
+              "escalate"
+            ]
+          }
+        }
+      },
+      "requires_approval": {
+        "const": false
+      }
+    }
+  },
+  "else": {
+    "required": [
+      "dry_run_diff"
+    ],
+    "properties": {
+      "action": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "target",
+              "params"
+            ],
+            "properties": {
+              "kind": {
+                "const": "rollback"
+              },
+              "target": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "namespace",
+                  "kind",
+                  "name"
+                ],
+                "properties": {
+                  "namespace": {
+                    "const": "shop"
+                  },
+                  "kind": {
+                    "const": "Deployment"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Default: the previous one"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "target",
+              "params"
+            ],
+            "properties": {
+              "kind": {
+                "const": "scale"
+              },
+              "target": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "namespace",
+                  "kind",
+                  "name"
+                ],
+                "properties": {
+                  "namespace": {
+                    "const": "shop"
+                  },
+                  "kind": {
+                    "const": "Deployment"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "replicas"
+                ],
+                "properties": {
+                  "replicas": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "target",
+              "params"
+            ],
+            "properties": {
+              "kind": {
+                "const": "restart"
+              },
+              "target": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "namespace",
+                  "kind",
+                  "name"
+                ],
+                "properties": {
+                  "namespace": {
+                    "const": "shop"
+                  },
+                  "kind": {
+                    "const": "Deployment"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {}
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "target",
+              "params"
+            ],
+            "properties": {
+              "kind": {
+                "const": "toggle_flag"
+              },
+              "target": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "namespace",
+                  "kind",
+                  "name"
+                ],
+                "properties": {
+                  "namespace": {
+                    "const": "shop"
+                  },
+                  "kind": {
+                    "const": "ConfigMap"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "flag",
+                  "value"
+                ],
+                "properties": {
+                  "flag": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "value": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "requires_approval": {
+        "const": true
+      }
+    }
+  },
+  "$defs": {
+    "kind": {
+      "enum": [
+        "rollback",
+        "scale",
+        "restart",
+        "toggle_flag",
+        "none",
+        "escalate"
+      ]
+    }
+  }
+}
