@@ -16,10 +16,9 @@ from jsonschema import Draft202012Validator
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
+from services.common.prometheus import Prometheus, expressions
 from services.opsdata_mcp.backends.prometheus import (
-    Prometheus,
     PrometheusHealth,
-    expressions,
     usual_value,
 )
 from target.injector import KindCluster, TruthStore, inject, load_scenario, with_variant

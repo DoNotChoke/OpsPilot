@@ -1,6 +1,6 @@
 [project]
 name = "action-mcp"
-version = "0.1.0"   # the image tag; `make build` reads it
+version = "0.2.0"   # the image tag; `make build` reads it
 description = "MCP tools that change the shop, within an allowlist and after approval"
 requires-python = ">=3.12,<3.13"
 dependencies = ["opspilot-common", "psycopg[binary]>=3.3.11"]

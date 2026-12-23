@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IncidentTimeline",
+  "description": "Answer of get_incident_timeline: the calls to action-mcp for an incident, oldest first, at most the newest 200.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "incident_id",
+    "events"
+  ],
+  "properties": {
+    "incident_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ts",
+          "tool",
+          "outcome",
+          "detail"
+        ],
+        "properties": {
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC"
+          },
+          "tool": {
+            "enum": [
+              "propose_remediation",
+              "apply_remediation",
+              "verify_slo",
+              "write_postmortem"
+            ]
+          },
+          "outcome": {
+            "enum": [
+              "proposed",
+              "applied",
+              "refused",
+              "recovered",
+              "not_recovered",
+              "written",
+              "error"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

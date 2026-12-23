@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ApplyResult",
+  "description": "Answer of apply_remediation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "reason",
+    "applied_at",
+    "audit_id"
+  ],
+  "properties": {
+    "status": {
+      "enum": [
+        "applied",
+        "refused"
+      ],
+      "description": "applied: Kubernetes accepted the change; refused: nothing has changed"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What to do next, or why it is refused"
+    },
+    "applied_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "UTC"
+    },
+    "audit_id": {
+      "type": "string",
+      "pattern": "^aud-[0-9a-f]{16}$",
+      "description": "Id of the audit line of this call"
+    }
+  },
+  "if": {
+    "properties": {
+      "status": {
+        "const": "applied"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "applied_at": {
+        "type": "string"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "applied_at": {
+        "type": "null"
+      }
+    }
+  }
+}

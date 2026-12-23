@@ -97,3 +97,16 @@ def test_action_mcp_can_only_patch_named_objects() -> None:
     assert (flags["resources"], flags["resourceNames"]) == (["configmaps"], ["flagd-config"])
     assert deployments["verbs"] == flags["verbs"] == ["get", "patch"]
     assert (history["resources"], history["verbs"]) == (["replicasets"], ["list"])
+
+
+def test_action_mcp_is_reached_only_through_the_gateway() -> None:
+    """ADR 0006: otherwise a pod could apply without a key."""
+    policy = rendered("action_mcp")["NetworkPolicy"]["spec"]
+    assert policy["policyTypes"] == ["Ingress"]
+    [rule] = policy["ingress"]
+    sources = [
+        source["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"]
+        for source in rule["from"]
+    ]
+    assert sources == ["agentgateway", "observability"]
+    assert all(source["podSelector"]["matchLabels"] for source in rule["from"])

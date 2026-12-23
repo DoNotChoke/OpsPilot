@@ -48,3 +48,19 @@ spec:
                 - '\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})'
                 - '\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+'
                 - '(?i)\b(?:password|passwd|secret|token|api[_-]?key)["'']?\s*[=:]\s*["'']?[^\s"'',}]{6,}'
+---
+# Only remediation-agent may apply (ADR 0006). Any matching line allows the call; a tool that is
+# not named here is only for remediation-agent too. Others do not even see the tool.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata: {name: apply-tool}
+spec:
+  targetRefs: [{group: agentgateway.dev, kind: AgentgatewayBackend, name: mcp-action}]
+  backend:
+    mcp:
+      authorization:
+        action: Allow
+        policy:
+          matchExpressions:
+            - 'mcp.tool.name in ["propose_remediation", "verify_slo", "get_incident_timeline", "write_postmortem"]'
+            - 'apiKey.client == "remediation-agent"'

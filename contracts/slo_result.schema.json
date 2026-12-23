@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SloResult",
+  "description": "Answer of verify_slo: whether a service has recovered.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "service",
+    "recovered",
+    "waited_s",
+    "problems",
+    "metrics"
+  ],
+  "properties": {
+    "service": {
+      "type": "string",
+      "minLength": 1
+    },
+    "recovered": {
+      "type": "boolean",
+      "description": "Rollout finished and all metrics within their limits for half a minute"
+    },
+    "waited_s": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "What was still wrong at the end"
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rate",
+        "usual_rate",
+        "error_ratio",
+        "p99_ms",
+        "restarts",
+        "unready_pods",
+        "cpu_saturation",
+        "memory_saturation"
+      ],
+      "properties": {
+        "rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Requests per second"
+        },
+        "usual_rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Median of the last 3 hours"
+        },
+        "error_ratio": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "p99_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "As the callers waited"
+        },
+        "restarts": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "unready_pods": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cpu_saturation": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Share of the limit; null without a limit"
+        },
+        "memory_saturation": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Share of the limit"
+        }
+      },
+      "description": "Of the last minute; null means there is no data"
+    }
+  },
+  "if": {
+    "properties": {
+      "recovered": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "problems": {
+        "maxItems": 0
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "problems": {
+        "minItems": 1
+      }
+    }
+  }
+}

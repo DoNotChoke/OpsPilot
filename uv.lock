@@ -12,7 +12,7 @@ members = [
 
 [[package]]
 name = "action-mcp"
-version = "0.1.0"
+version = "0.2.0"
 source = { virtual = "services/action_mcp" }
 dependencies = [
     { name = "opspilot-common" },

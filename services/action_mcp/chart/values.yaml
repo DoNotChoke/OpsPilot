@@ -17,4 +17,5 @@ deployments:   # must equal DEPLOYMENTS in allowlist.py (ADR 0005)
   - recommendation
   - shipping
 env:   # ACTION_* settings are in services/action_mcp/__main__.py
+  ACTION_PROMETHEUS_URL: http://kps-prometheus.observability:9090
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4318

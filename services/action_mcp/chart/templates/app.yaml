@@ -33,7 +33,7 @@ spec:
     metadata: {labels: {{ toJson $labels }}}
     spec:
       serviceAccountName: {{ .Chart.Name }}
-      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      securityContext: {runAsNonRoot: true, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: {{ .Chart.Name }}
           image: {{ .Chart.Name }}:{{ .Chart.AppVersion }}
@@ -53,6 +53,31 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
+          volumeMounts: [{name: data, mountPath: /data}]
+      volumes: [{name: data, persistentVolumeClaim: {claimName: {{ .Chart.Name }}}}]
+---
+# Postmortems, until Phase 2 brings object storage.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: {{ .Chart.Name }}}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 100Mi}}
+---
+# The gateway decides who may apply (ADR 0006), so nothing may go around it. Prometheus scrapes.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: {{ .Chart.Name }}}
+spec:
+  podSelector: {matchLabels: {{ toJson $labels }}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: agentgateway}}
+          podSelector: {matchLabels: {gateway.networking.k8s.io/gateway-name: gateway}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: observability}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+      ports: [{port: http}]
 ---
 apiVersion: v1
 kind: Service

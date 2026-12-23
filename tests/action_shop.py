@@ -1,10 +1,13 @@
-"""A small shop for the action tests, with a fake Kubernetes that notes every request."""
+"""A small shop for the action tests, with fake backends that note what is done to them."""
 
 import copy
 import json
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import Any
 
+from services.action_mcp.allowlist import NotAllowedError
+from services.action_mcp.store import Event, Proposal
 from services.common.http import BackendError
 
 APPS = "/apis/apps/v1/namespaces/shop"
@@ -36,7 +39,12 @@ def deployment(name: str, revision: int, pod: dict[str, Any], replicas: int = 2)
             "annotations": {REVISION: str(revision)},
         },
         "spec": {"replicas": replicas, "template": pod},
-        "status": {"readyReplicas": replicas},
+        "status": {
+            "observedGeneration": 7,
+            "replicas": replicas,
+            "updatedReplicas": replicas,
+            "availableReplicas": replicas,
+        },
     }
 
 
@@ -70,7 +78,7 @@ def flag_map() -> dict[str, Any]:
 
 
 class FakeCluster:
-    """Answers GET, and applies a patch to a copy only, like a server-side dry run."""
+    """Answers GET and PATCH. With dryRun=All, the patch changes a copy only."""
 
     def __init__(self) -> None:
         """`currency` had version 1, a bad version 2, and a restart of it; `payment` only one."""
@@ -116,12 +124,88 @@ class FakeCluster:
             for key in parents:
                 place = place[key]
             if step["op"] == "test":
-                assert place[last] == step["value"]
+                if place[last] != step["value"]:
+                    raise BackendError("Kubernetes answered with status 422", 422)
             else:
                 place[last] = step["value"]
         result["metadata"]["generation"] = 8
         self.patched = result
+        if params.get("dryRun") != "All":
+            result.get("status", {})["observedGeneration"] = 8  # the rollout is done at once
+            self.objects[path] = result
         return result
+
+
+class FakeStore:
+    """Keeps proposals and events in memory. Nothing expires."""
+
+    def __init__(self) -> None:
+        """Empty and working."""
+        self.saved: list[Proposal] = []
+        self.used: set[str] = set()
+        self.recorded: list[Event] = []
+        self.down = False
+
+    def check(self) -> None:
+        """Fail if the store is down."""
+        if self.down:
+            raise BackendError("Postgres failed: OperationalError")
+
+    async def save(self, proposal: Proposal) -> datetime:
+        """Keep a proposal."""
+        self.check()
+        self.saved.append(proposal)
+        return datetime(2026, 12, 24, 9, 15, tzinfo=UTC)
+
+    async def claim(self, proposal_id: str) -> Proposal:
+        """Give a proposal out once."""
+        self.check()
+        found = [p for p in self.saved if p.id == proposal_id and p.id not in self.used]
+        if not found:
+            raise NotAllowedError("There is no such proposal.")
+        self.used.add(proposal_id)
+        return found[0]
+
+    async def record(self, event: Event) -> None:
+        """Keep an event."""
+        self.check()
+        self.recorded.append(event)
+
+    async def events(self, incident_id: str) -> list[Event]:
+        """The events of an incident, all at the same time."""
+        self.check()
+        ts = "2026-12-24T09:00:00Z"
+        mine = [e for e in self.recorded if e.incident_id == incident_id]
+        return [Event(e.id, e.incident_id, e.tool, e.outcome, e.detail, ts) for e in mine]
+
+
+class FakeMetrics:
+    """Answers every query: a healthy service, unless a word of the query has another value."""
+
+    def __init__(self, **values: float | None) -> None:
+        """For example rate=0; None is a query without a result."""
+        self.values = {"quantile_over_time": 2.0, "rate": 2.0} | values
+
+    async def query(self, promql: str) -> list[Any]:
+        """The value of the first part of the query that is known."""
+        for part, name in PARTS.items():
+            if part in promql:
+                value = self.values.get(name)
+                return [] if value is None else [{"value": [0, str(value)]}]
+        raise AssertionError(promql)
+
+
+# In this order, since the usual rate contains the rate.
+PARTS = {
+    "quantile_over_time": "quantile_over_time",
+    "_failed_total": "errors",
+    "histogram_quantile": "p99_ms",
+    "restarts_total": "restarts",
+    "status_ready": "unready_pods",
+    "cpu_usage": "cpu_saturation",
+    "working_set": "memory_saturation",
+    "request_total": "rate",
+}
 
 
 def action(kind: str, name: str, **params: Any) -> dict[str, Any]:

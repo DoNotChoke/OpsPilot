@@ -9,10 +9,9 @@ from hypothesis import given
 from hypothesis import strategies as st
 from jsonschema import Draft202012Validator
 
+from services.common.prometheus import expressions, number
 from services.opsdata_mcp.backends.base import ServiceHealth
 from services.opsdata_mcp.backends.prometheus import (
-    expressions,
-    number,
     summarize,
     usual_value,
 )

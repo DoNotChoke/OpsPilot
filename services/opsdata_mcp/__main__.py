@@ -3,9 +3,10 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from services.common.app import serve
+from services.common.prometheus import Prometheus
 from services.opsdata_mcp.backends.changes import KubernetesChanges
 from services.opsdata_mcp.backends.loki import LokiLogs
-from services.opsdata_mcp.backends.prometheus import Prometheus, PrometheusHealth
+from services.opsdata_mcp.backends.prometheus import PrometheusHealth
 from services.opsdata_mcp.backends.tempo import TempoTraces
 from services.opsdata_mcp.backends.topology import PrometheusTopology
 from services.opsdata_mcp.tools import Backends, build_server

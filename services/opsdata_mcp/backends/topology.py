@@ -4,8 +4,8 @@ import asyncio
 from collections.abc import Collection, Iterable
 from typing import Any
 
+from services.common.prometheus import GRAPH, Prometheus, number
 from services.opsdata_mcp.backends.base import Edge, Topology
-from services.opsdata_mcp.backends.prometheus import GRAPH, Prometheus, number
 
 Pair = tuple[str, str]
 

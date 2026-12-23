@@ -26,6 +26,7 @@ HASH = "pod-template-hash"
 DEPLOYMENTS_PATH = f"/apis/apps/v1/namespaces/{NAMESPACE}/deployments"
 REPLICASETS_PATH = f"/apis/apps/v1/namespaces/{NAMESPACE}/replicasets"
 FLAGS_PATH = f"/api/v1/namespaces/{NAMESPACE}/configmaps/{FLAG_MAP}"
+JSON_PATCH = "application/json-patch+json"
 BOOKKEEPING = {"managedFields", "resourceVersion", "generation"}
 Json = Mapping[str, Any]
 
@@ -44,7 +45,7 @@ class Cluster(Protocol):
 
 @dataclass(frozen=True)
 class Plan:
-    """A patch that was tried, but not applied."""
+    """A patch that was tried with a dry run."""
 
     path: str
     patch: list[dict[str, Any]]
@@ -185,10 +186,7 @@ async def dry_run(cluster: Cluster, action: Allowed, now: datetime) -> Plan:
         )
         patch = patch_of(action, current, history, now)
         after = await cluster.patch(
-            path,
-            patch,
-            "application/json-patch+json",
-            {"dryRun": "All", "fieldManager": "action-mcp"},
+            path, patch, JSON_PATCH, {"dryRun": "All", "fieldManager": "action-mcp"}
         )
     except BackendError as err:
         if err.status == 404:
@@ -200,3 +198,19 @@ async def dry_run(cluster: Cluster, action: Allowed, now: datetime) -> Plan:
     if not diff:
         raise NotAllowedError("Nothing would change: it is already so.")
     return Plan(path=path, patch=patch, risk=risk_of(action, current), diff=diff)
+
+
+async def apply(cluster: Cluster, plan: Plan) -> None:
+    """Send the patch of a plan for real. Kubernetes refuses it if the object has changed."""
+    try:
+        await cluster.patch(plan.path, plan.patch, JSON_PATCH, {"fieldManager": "action-mcp"})
+    except BackendError as err:
+        if err.status in (404, 409, 422):
+            raise NotAllowedError(
+                "Not applied: the target has changed since the proposal. Propose again."
+            ) from err
+        if err.status is None:  # sent, but the answer is lost
+            raise BackendError(
+                f"{err}. The change may or may not be active: check before proposing again."
+            ) from err
+        raise

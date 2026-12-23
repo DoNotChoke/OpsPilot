@@ -1,5 +1,6 @@
 """Helpers for integration tests that talk to services on the kind cluster."""
 
+import base64
 import json
 import re
 import subprocess
@@ -82,3 +83,9 @@ def prom(urls: dict[str, str], query: str) -> Any:
     """Run an instant PromQL query and return its result list."""
     params = urllib.parse.urlencode({"query": query})
     return http(f"{urls['kps-prometheus']}/api/v1/query?{params}")["data"]["result"]
+
+
+def gateway_key(client: str) -> str:
+    """Key of a gateway client."""
+    data = kubectl_json("agentgateway", "get", "secret", "gateway-clients")["data"][client]
+    return str(json.loads(base64.b64decode(data))["key"])
