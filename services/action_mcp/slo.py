@@ -1,4 +1,4 @@
-"""Has a service recovered? Its rollout and its requests must be fine for half a minute."""
+"""Has a service recovered? Its rollout and its requests must be fine for a minute."""
 
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
@@ -11,7 +11,8 @@ from services.common.http import BackendError
 from services.common.prometheus import expressions, number
 
 WINDOW = "1m"  # short, or the fault stays in the numbers long after it is gone
-INTERVAL, HOLD = 10, 30
+INTERVAL = 10
+HOLD = 60  # metrics are 20 to 40 s late, so a shorter calm can lie before the last change
 MIN_TRAFFIC = 0.3  # of the usual rate; below that, callers do not get through
 # Most a healthy service may have. Fixed, because "usual" adapts to a fault that lasts.
 LIMITS = {

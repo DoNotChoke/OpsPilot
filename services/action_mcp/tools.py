@@ -291,8 +291,8 @@ def build_server(
         """Wait until a service has recovered, and say whether it did.
 
         Returns as soon as its pods run the current version and its requests have been fast and
-        without errors for half a minute. After a fix this takes one to four minutes, because
-        metrics cover the last minute and flags need up to a minute to arrive. If recovered is
+        without errors for a minute. After a fix this takes one to four minutes, because metrics
+        cover the last minute and flags need up to a minute to arrive. If recovered is
         false after the wait, problems says what is still wrong.
         """
         asked = {"service": service, "wait": wait}

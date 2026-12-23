@@ -229,7 +229,7 @@ async def test_verify_slo_answers_yes_or_says_what_is_wrong() -> None:
     """Both answers match the contract."""
     arguments = {"incident_id": "inc-1", "service": "currency", "wait": "1m"}
     good = valid(await call(shop(), "verify_slo", **arguments), "slo_result")
-    assert good["recovered"] and good["waited_s"] == 30
+    assert good["recovered"] and good["waited_s"] == 60
     slow = shop(metrics=FakeMetrics(p99_ms=800))
     bad = valid(await call(slow, "verify_slo", **arguments), "slo_result")
     assert not bad["recovered"] and bad["waited_s"] == 60

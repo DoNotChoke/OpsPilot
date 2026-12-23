@@ -16,8 +16,9 @@
 - A proposal works once. It is marked as used before the patch is sent. If the server stops in between, the change is lost and not repeated.
 
 **What recovered means**
-- All pods run the current version, and for 30 seconds the metrics of the last minute stay within fixed limits: errors 5 %, p99 500 ms, no restarts, no unready pods, CPU 90 % and memory 95 % of the limit, traffic at least 30 % of the usual.
+- All pods run the current version, and for 60 seconds the metrics of the last minute stay within fixed limits: errors 5 %, p99 500 ms, no restarts, no unready pods, CPU 90 % and memory 95 % of the limit, traffic at least 30 % of the usual.
 - The limits are fixed, not compared with the hour before, because a fault that lasts would become normal. Only traffic needs a comparison: the median of three hours.
+- 60 seconds, because metrics arrive 20 to 40 seconds late. With 30 seconds, S06 was called recovered right after it had started: the calm was from before.
 - The default wait is 5 minutes, not 3. A flag needs up to a minute to arrive, metrics cover the last minute, and callers of a replaced pod can hang for 135 seconds.
 
 **What is remembered**

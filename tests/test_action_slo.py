@@ -37,15 +37,15 @@ OK, BAD = FakeMetrics(), FakeMetrics(errors=1.0)
 @pytest.mark.parametrize(
     ("states", "wait", "recovered", "waited"),
     [
-        ([OK], 300, True, 30),
+        ([OK], 300, True, 60),
         ([BAD], 60, False, 60),
-        ([BAD, BAD, OK], 300, True, 50),
-        ([OK, OK, BAD, OK], 300, True, 60),  # a short calm does not count
-        ([BAD, None, OK], 300, True, 50),  # nor does one lost answer end it
+        ([BAD, BAD, OK], 300, True, 80),
+        ([OK, OK, BAD, OK], 300, True, 90),  # a short calm does not count
+        ([BAD, None, OK], 300, True, 80),  # nor does one lost answer end it
         ([BAD, BAD, BAD, BAD, BAD, OK], 60, False, 60),  # healthy too late
     ],
 )
-async def test_recovered_means_healthy_for_half_a_minute(
+async def test_recovered_means_healthy_for_a_minute(
     states: Sequence[FakeMetrics | None], wait: int, recovered: bool, waited: int
 ) -> None:
     """One look every ten seconds."""
