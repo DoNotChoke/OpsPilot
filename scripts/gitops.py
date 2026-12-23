@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 import tomllib
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +19,8 @@ NAMESPACE = "argocd"
 FINALIZER = "resources-finalizer.argocd.argoproj.io"
 # One gateway key per client; remediation-agent alone may later call the apply tool.
 GATEWAY_CLIENTS = ("kagent", "remediation-agent", "alert-bridge", "evals", "test")
+# One database and role each in the shared Postgres (infra/k8s/postgres).
+POSTGRES_ROLES = ("kagent", "rag_mcp", "action_mcp", "alert_bridge")
 ARGOCD_CRDS = ["crd/applications.argoproj.io", "crd/appprojects.argoproj.io"]
 
 App = Mapping[str, Any]
@@ -154,6 +156,35 @@ def gateway_clients_secret(existing: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+def postgres_roles_secret(existing: Mapping[str, str]) -> dict[str, Any]:
+    """Build the Secret with a password per Postgres role, keeping the ones that exist."""
+    roles = ("postgres", *POSTGRES_ROLES)
+    return {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": "postgres-roles", "namespace": "postgres"},
+        "stringData": {role: existing.get(role) or secrets.token_urlsafe(24) for role in roles},
+    }
+
+
+def kagent_secrets(password: str, gateway_client: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Build kagent's two Secrets: its database URL and its gateway key."""
+
+    def secret(name: str, key: str, value: str) -> dict[str, Any]:
+        """A Secret with one entry."""
+        metadata = {"name": name, "namespace": "kagent"}
+        return {
+            "apiVersion": "v1",
+            "kind": "Secret",
+            "metadata": metadata,
+            "stringData": {key: value},
+        }
+
+    url = f"postgres://kagent:{password}@postgres.postgres:5432/kagent?sslmode=disable"
+    key = json.loads(gateway_client)["key"]
+    return secret("kagent-database", "url", url), secret("kagent-model", "OPENAI_API_KEY", key)
+
+
 def _run(cmd: Sequence[str], stdin: str | None = None, quiet: bool = False) -> str:
     """Run a command, echoing it unless quiet, and return stdout; raises on failure."""
     if not quiet:
@@ -203,21 +234,35 @@ def _ensure_grafana_secret(kubectl: list[str]) -> None:
         _run([*kubectl, "apply", "-f", "-"], stdin=json.dumps(manifest))
 
 
-def _ensure_gateway_clients(kubectl: list[str]) -> None:
-    """Create or complete the Secret with the gateway's client keys."""
-    ns = "agentgateway"
-    get = [*kubectl, "-n", ns, "get", "secret", "gateway-clients", "--ignore-not-found"]
-    found = _run([*get, "-o", "json"], quiet=True).strip()
+def _replace_secret(
+    kubectl: list[str], build: Callable[[Mapping[str, str]], dict[str, Any]]
+) -> dict[str, str]:
+    """Create or update a Secret built from its current entries; return the new entries."""
+    meta = build({})["metadata"]
+    ns = meta["namespace"]
+    get = [*kubectl, "-n", ns, "get", "secret", meta["name"], "--ignore-not-found", "-o", "json"]
+    found = _run(get, quiet=True).strip()
     data = json.loads(found)["data"] if found else {}
     existing = {name: base64.b64decode(value).decode() for name, value in data.items()}
-    secret = gateway_clients_secret(existing)
-    if secret["stringData"] == existing:
-        return
+    secret = build(existing)
+    entries: dict[str, str] = secret["stringData"]
+    if entries == existing:
+        return entries
     namespace = {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": ns}}
     _run([*kubectl, "apply", "-f", "-"], stdin=json.dumps(namespace))
-    if found:  # replace, so that keys of removed clients disappear
-        _run([*kubectl, "-n", ns, "delete", "secret", "gateway-clients"])
+    if found:  # delete first, so that removed entries disappear
+        _run([*kubectl, "-n", ns, "delete", "secret", meta["name"]])
     _run([*kubectl, "create", "-f", "-"], stdin=json.dumps(secret))
+    return entries
+
+
+def _ensure_agent_secrets(kubectl: list[str]) -> None:
+    """Create or complete the Secrets of the gateway, Postgres and kagent."""
+    clients = _replace_secret(kubectl, gateway_clients_secret)
+    roles = _replace_secret(kubectl, postgres_roles_secret)
+    database, model = kagent_secrets(roles["kagent"], clients["kagent"])
+    _replace_secret(kubectl, lambda _: database)
+    _replace_secret(kubectl, lambda _: model)
 
 
 def _wait_healthy(kubectl: list[str], chain: Sequence[str], sha: str | None, timeout: int) -> bool:
@@ -259,7 +304,7 @@ def up(
     if "core" in chain:
         _ensure_grafana_secret(kubectl)
     if "agent" in chain:
-        _ensure_gateway_clients(kubectl)
+        _ensure_agent_secrets(kubectl)
     for profile in chain:
         manifest = json.dumps(root_application(profile, revision))
         _run([*kubectl, "apply", "-f", "-"], stdin=manifest)

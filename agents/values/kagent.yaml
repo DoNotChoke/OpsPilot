@@ -1,0 +1,55 @@
+# kagent 0.10.7 (ADR 0004): controller, UI and the read-only Kubernetes tools; bundled agents off.
+rbac:
+  namespaces: [kagent]   # the controller manages agents here and nowhere else
+
+database:
+  postgres:   # shared Postgres, infra/k8s/postgres
+    urlFile: /run/database/url
+    bundled: {enabled: false}
+
+controller:
+  volumes: [{name: database, secret: {secretName: kagent-database}}]
+  volumeMounts: [{name: database, mountPath: /run/database, readOnly: true}]
+  resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 512Mi}}
+
+ui:
+  resources: {requests: {cpu: 20m, memory: 256Mi}, limits: {memory: 512Mi}}
+
+# Becomes the ModelConfig `default-model-config`. The model itself is chosen by the gateway.
+providers:
+  default: openAI
+  openAI:
+    provider: OpenAI
+    model: stub
+    apiKeySecretRef: kagent-model
+    apiKeySecretKey: OPENAI_API_KEY
+    config: {baseUrl: http://gateway.agentgateway:8080/v1}
+
+otel:
+  tracing:
+    enabled: true
+    exporter: {otlp: {endpoint: http://otel-collector.observability:4317, insecure: true}}
+
+# Kubernetes calls are made by this server, so its ServiceAccount is what limits the agents.
+kagent-tools:
+  rbac:
+    readOnly: true
+    allowSecrets: false
+    namespaces: [kagent, shop]   # the chart insists on its own namespace
+  tools:
+    enabledTools: [k8s]
+    args: [--read-only]
+    loglevel: info
+
+kmcp: {enabled: false}
+grafana-mcp: {enabled: false}
+k8s-agent: {enabled: false}
+kgateway-agent: {enabled: false}
+istio-agent: {enabled: false}
+promql-agent: {enabled: false}
+observability-agent: {enabled: false}
+argo-rollouts-agent: {enabled: false}
+helm-agent: {enabled: false}
+cilium-policy-agent: {enabled: false}
+cilium-manager-agent: {enabled: false}
+cilium-debug-agent: {enabled: false}

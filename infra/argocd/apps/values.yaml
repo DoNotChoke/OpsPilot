@@ -86,5 +86,23 @@ components:
     - name: stub-llm   # replaced by the real model in P1-01
       namespace: agentgateway
       path: tests/stub_llm
+    - name: postgres
+      namespace: postgres
+      path: infra/k8s/postgres
+    - name: kagent-crds
+      namespace: kagent
+      chartRepo: ghcr.io/kagent-dev/kagent/helm
+      chart: kagent-crds
+      version: 0.10.7
+      valuesFile: agents/values/kagent-crds.yaml
+    - name: kagent
+      namespace: kagent
+      chartRepo: ghcr.io/kagent-dev/kagent/helm
+      chart: kagent
+      version: 0.10.7
+      valuesFile: agents/values/kagent.yaml
+    - name: smoke-agents   # the approval agents go away with P1-07
+      namespace: kagent
+      path: agents/smoke
   data: []
   ml: []

@@ -13,6 +13,7 @@ spec:
     - https://open-telemetry.github.io/opentelemetry-helm-charts
     - https://charts.chaos-mesh.org
     - cr.agentgateway.dev/charts   # OCI registry: no scheme
+    - ghcr.io/kagent-dev/kagent/helm
   destinations:
     - server: https://kubernetes.default.svc
       namespace: "*"

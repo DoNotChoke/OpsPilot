@@ -10,12 +10,15 @@ import yaml
 
 from scripts.gitops import (
     GATEWAY_CLIENTS,
+    POSTGRES_ROLES,
     REPO_URL,
     branch_push_problem,
     gateway_clients_secret,
     grafana_admin_secret,
+    kagent_secrets,
     load_includes,
     pending_apps,
+    postgres_roles_secret,
     profile_chain,
     root_application,
     sync_operation,
@@ -316,3 +319,21 @@ def test_existing_gateway_keys_are_kept_and_unknown_ones_dropped() -> None:
     assert second["kagent"] == kept
     assert set(second) == set(GATEWAY_CLIENTS)
     assert gateway_clients_secret(first)["stringData"] == first
+
+
+def test_each_postgres_role_gets_its_own_password() -> None:
+    """One database and role per component; existing passwords are kept."""
+    first = postgres_roles_secret({})["stringData"]
+    assert set(first) == {"postgres", *POSTGRES_ROLES}
+    assert len(set(first.values())) == len(first)
+    assert min(len(password) for password in first.values()) >= 24
+    assert postgres_roles_secret(first)["stringData"] == first
+
+
+def test_kagent_gets_its_database_url_and_its_own_gateway_key() -> None:
+    """Agent pods read the key only; the database URL stays with the controller."""
+    database, model = kagent_secrets("pw", json.dumps({"key": "k1", "metadata": {}}))
+    assert {s["metadata"]["namespace"] for s in (database, model)} == {"kagent"}
+    url = "postgres://kagent:pw@postgres.postgres:5432/kagent?sslmode=disable"
+    assert database["stringData"] == {"url": url}
+    assert model["stringData"] == {"OPENAI_API_KEY": "k1"}

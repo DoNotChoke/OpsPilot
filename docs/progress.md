@@ -128,6 +128,10 @@
 - Compare kagent 0.10.7 and 1.1.0 against PROJECT §6.1; record the decision in ADR 0004.
 - Pin what Phase 1 adds: Gateway API CRDs, pgvector, MCP Python SDK, embedding model.
 - Add contract tests so the arm64 image list and `versions.md` cannot disagree.
+- T18: shared Postgres first, one database and role per component, then kagent from its OCI chart with bundled agents off.
+- T18: limit the tools server's ServiceAccount, since that is the one that calls Kubernetes: read-only, only `shop` and `kagent`.
+- T18: let the prompt script the stub model, so a test can choose the tool call, also inside a child agent.
+- T18: one harmless approval-gated tool that records its calls, as proof that a rejected call never ran.
 
 **Result so far:** kagent moves from 1.1.0 to 0.10.7, because 1.x runs agents on Agent Substrate instead of ordinary pods. All pins have arm64 images.
 **Evidence:** docs/evidence/P1-03/
