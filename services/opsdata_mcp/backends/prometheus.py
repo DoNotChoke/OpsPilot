@@ -31,10 +31,9 @@ NOISE: dict[Signal, float] = {
 tracer = trace.get_tracer(__name__)
 
 
-def expressions(service: str, window: str, namespace: str, offset: str = "") -> dict[str, str]:
-    """PromQL for each value over a window that ends `offset` ago."""
-    span = f"[{window}]{offset}"
-    steps = f"[{window}:1m]{offset}"
+def expressions(service: str, window: str, namespace: str) -> dict[str, str]:
+    """PromQL for each value over the last `window`."""
+    span = f"[{window}]"
     called = f'{{server="{service}"}}'
     pod = f'namespace="{namespace}",container="{service}"'
     restarts = f"kube_pod_container_status_restarts_total{{{pod}}}"
@@ -47,14 +46,14 @@ def expressions(service: str, window: str, namespace: str, offset: str = "") -> 
 
     return {
         "rate": f"sum(rate({GRAPH}_total{called}{span}))",
-        "errors": f"sum(rate({GRAPH}_failed_total{called}{span}))",
+        "errors": f"sum(rate({GRAPH}_failed_total{called}{span})) or vector(0)",
         "p50_ms": quantile(0.5, "client"),
         "p99_ms": quantile(0.99, "client"),
         "server_p99_ms": quantile(0.99, "server"),
         "restarts": f"sum(max_over_time({restarts}{span}) - min_over_time({restarts}{span}))",
-        "unready_pods": f"sum(kube_pod_container_status_ready{{{pod}}}{offset} == bool 0)",
+        "unready_pods": f"sum(kube_pod_container_status_ready{{{pod}}} == bool 0)",
         "cpu_saturation": (
-            f"max(max_over_time(rate(container_cpu_usage_seconds_total{{{pod}}}[2m]){steps}))"
+            f"max(max_over_time(rate(container_cpu_usage_seconds_total{{{pod}}}[2m])[{window}:1m]))"
             f' / {limit}"cpu"}})'
         ),
         "memory_saturation": (
@@ -62,6 +61,11 @@ def expressions(service: str, window: str, namespace: str, offset: str = "") -> 
             f' / {limit}"memory"}})'
         ),
     }
+
+
+def usual_value(promql: str, window: str) -> str:
+    """Median of a value over the hour before the window, so a short fault does not count."""
+    return f"quantile_over_time(0.5, ({promql})[{BASELINE}:5m] offset {window})"
 
 
 def number(result: list[Any]) -> float | None:
@@ -153,7 +157,7 @@ class PrometheusHealth:
         """Compare the window with the hour before it."""
         containers = f'kube_pod_container_info{{namespace="{self._namespace}"}}'
         now = expressions(service, window, self._namespace)
-        before = expressions(service, BASELINE, self._namespace, f" offset {window}")
+        before = {name: usual_value(promql, window) for name, promql in now.items()}
         found, *results = await asyncio.gather(
             self.query(f"count by (container) ({containers})"),
             *(self.query(promql) for promql in [*now.values(), *before.values()]),

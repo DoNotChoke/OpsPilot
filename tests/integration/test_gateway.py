@@ -6,6 +6,7 @@ import secrets
 import urllib.error
 import urllib.parse
 from collections.abc import Iterator
+from functools import partial
 from typing import Any
 
 import pytest
@@ -67,9 +68,10 @@ def test_requests_without_a_valid_key_are_rejected(urls: dict[str, str], path: s
 
 
 def test_every_client_can_call_the_model(urls: dict[str, str], keys: dict[str, str]) -> None:
-    """The answer comes from the stub."""
+    """The answer comes from the stub. Waits if an earlier run used up the limit."""
     for key in keys.values():
-        assert chat(urls, key)["choices"][0]["message"]["content"] == "stub answer"
+        answer = eventually(partial(chat, urls, key))
+        assert answer["choices"][0]["message"]["content"] == "stub answer"
 
 
 def test_reserved_routes_have_no_backend_yet(urls: dict[str, str], keys: dict[str, str]) -> None:
@@ -123,8 +125,8 @@ def test_a_request_is_traced_in_tempo(urls: dict[str, str], keys: dict[str, str]
 
 
 def test_limit_applies_to_one_client_only(urls: dict[str, str], keys: dict[str, str]) -> None:
-    """Above 120 requests per minute a client gets 429, while others go on. Runs last."""
-    codes = [status(urls, keys["test"]) for _ in range(150)]
+    """Above 120 requests per minute one client gets 429; its key is not used elsewhere."""
+    codes = [status(urls, keys["alert-bridge"]) for _ in range(150)]
     assert codes[0] == 200
     assert codes[-1] == 429
     assert status(urls, keys["kagent"]) == 200

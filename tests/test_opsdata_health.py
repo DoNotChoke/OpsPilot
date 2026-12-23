@@ -12,7 +12,12 @@ from jsonschema import Draft202012Validator
 from mcp import Client
 
 from services.opsdata_mcp.backends.base import ServiceHealth, UnknownServiceError
-from services.opsdata_mcp.backends.prometheus import number, summarize
+from services.opsdata_mcp.backends.prometheus import (
+    expressions,
+    number,
+    summarize,
+    usual_value,
+)
 from services.opsdata_mcp.tools import build_server
 
 SCHEMA = json.loads(
@@ -148,6 +153,16 @@ async def test_a_wrong_name_tells_the_model_what_exists() -> None:
 async def test_input_cannot_change_the_query(arguments: dict[str, str]) -> None:
     """Names and windows end up inside PromQL."""
     assert (await call(arguments)).is_error
+
+
+def test_the_usual_value_is_a_median_before_the_window() -> None:
+    """A maximum or a rate over the whole hour would remember every short fault."""
+    assert usual_value("up", "3m") == "quantile_over_time(0.5, (up)[1h:5m] offset 3m)"
+
+
+def test_no_errors_count_as_zero_errors() -> None:
+    """Otherwise the median sees only the minutes that had errors."""
+    assert expressions("payment", "3m", "shop")["errors"].endswith("or vector(0)")
 
 
 async def test_the_tool_describes_itself() -> None:

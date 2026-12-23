@@ -13,7 +13,7 @@ from jsonschema import Draft202012Validator
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from services.opsdata_mcp.backends.prometheus import PrometheusHealth, expressions
+from services.opsdata_mcp.backends.prometheus import PrometheusHealth, expressions, usual_value
 from target.injector import KindCluster, TruthStore, inject, load_scenario
 from tests.integration.a2a import answer_text, ask
 from tests.integration.support import eventually, http, kubectl_json, port_forward, prom
@@ -72,7 +72,7 @@ async def test_every_shop_service_can_be_asked(urls: dict[str, str]) -> None:
 
 async def test_healthy_latency_is_resolved_below_100_ms(urls: dict[str, str]) -> None:
     """With Tempo's default buckets every healthy p99 was 99 ms."""
-    p50 = expressions("payment", "5m", "shop")["p50_ms"]
+    p50 = usual_value(expressions("payment", "5m", "shop")["p50_ms"], "1m")
     assert float(prom(urls, p50)[0]["value"][1]) < 40
 
 
@@ -98,19 +98,32 @@ def test_tool_calls_are_measured(urls: dict[str, str]) -> None:
     eventually(lambda: prom(urls, query))
 
 
+async def test_a_short_fault_does_not_become_normal(urls: dict[str, str]) -> None:
+    """Evals inject one fault after another, so the usual value must ignore a few bad minutes."""
+    prometheus = PrometheusHealth(urls["kps-prometheus"], "shop")
+    bad = "(vector(1600) and on() (vector(time()) % 3600 < 600)) or vector(20)"
+    [usual] = await prometheus.query(usual_value(bad, "3m"))
+    assert float(usual["value"][1]) == 20
+
+
 async def test_a_network_delay_is_visible(urls: dict[str, str], tmp_path: Path) -> None:
     """S01: the callers of payment wait, payment itself is as fast as before."""
     if TruthStore().active.exists():
         pytest.skip("a fault is already active (make chaos-stop)")
     backend = PrometheusHealth(urls["kps-prometheus"], "shop")
+    query = expressions("payment", "1m", "shop")
     seen = []
+
+    def p50() -> float:
+        """What the callers of payment waited in the last minute."""
+        return float(prom(urls, query["p50_ms"])[0]["value"][1])
 
     def observe(_: float) -> None:
         """Runs instead of sleeping, while the fault is active."""
-        query = expressions("payment", "1m", "shop")
-        eventually(lambda: float(prom(urls, query["p50_ms"])[0]["value"][1]) > 700, timeout=150)
+        eventually(lambda: p50() > 700, timeout=150)
         seen.append(float(prom(urls, query["server_p99_ms"])[0]["value"][1]))
 
+    eventually(lambda: p50() < 100, timeout=150)  # an earlier fault may still show
     inject(load_scenario("S01"), 600, KindCluster(), TruthStore(tmp_path), sleep=observe)
     assert seen[0] < 200
     after = await backend.get_service_health("payment", "3m")
