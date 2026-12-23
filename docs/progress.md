@@ -123,7 +123,7 @@
 
 > Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.
 
-## P1-04 opsdata-mcp — 2026-12-23 (T19 of T19, T20, T21)
+## P1-04 opsdata-mcp — 2026-12-23 (T19, T20, T21)
 **Plan:**
 - Contracts first: `service_health`, `rca_report` and `remediation_proposal`, with `none` and `escalate` as outcomes without a target.
 - Latency from the caller's side of the service graph, next to the service's own, so a slow network shows as a difference between the two.
@@ -131,10 +131,11 @@
 - `services/common` holds logs, traces, metrics and health checks for all MCP servers. One Dockerfile for all services.
 - `make build` checks both platforms and loads the native image into kind; no registry.
 - Namespace `opspilot`; one gateway path per server (`/mcp/opsdata`).
+- T20 and T21 together: they share the server and differ only in their backends. Changes from snapshots, since Kubernetes keeps no history of flags and scalings.
 
-**Result so far:** `get_service_health` answers through the gateway from live data and matches its contract; an agent can call it. Each of S01, S05, S06 and S08 is named by the right signal, and a healthy shop scores 0.05 or less. `make build SVC=opsdata-mcp` builds arm64 and amd64 and loads the image; `make up` builds missing images. The pod requests 128 Mi; profile `agent` is at 5.77 of 11 GiB. A call takes 5 to 30 ms in the server. 270 unit and 95 integration tests.
+**Result:** all 5 tools answer from live data, match their contracts, and have a p95 of at most 100 ms. During S01 they show `checkout` waiting 1187 ms for 0.3 ms of work in `payment`; during S06 they show the flag, the error and its place. `get_service_health` answers through the gateway from live data and matches its contract; an agent can call it. Each of S01, S05, S06 and S08 is named by the right signal, and a healthy shop scores 0.05 or less. `make build SVC=opsdata-mcp` builds arm64 and amd64 and loads the image; `make up` builds missing images. The pod requests 128 Mi; profile `agent` is at 5.77 of 11 GiB. 335 unit and 112 integration tests.
 **Evidence:** docs/evidence/P1-04/
-**Notes / tech debt:** the first baseline was one value over the whole hour, so a second S01 scored 0 on `payment` and `checkout`; it is now the median of the hour. A fault stays visible for one window after it ends, so P1-10 needs a cool-down. kagent sends no trace context with tool calls, so an agent's trace stops at the gateway (L7). The gateway limit of 120 requests per minute is shared by all kagent agents; check it when several run at once (P1-07).
+**Notes / tech debt:** the first baseline was one value over the whole hour, so a second S01 scored 0 on `payment` and `checkout`; it is now the median of the hour. A fault stays visible for one window after it ends, so P1-10 needs a cool-down. kagent sends no trace context with tool calls, so an agent's trace stops at the gateway (L7). The gateway limit of 120 requests per minute is shared by all kagent agents; check it when several run at once (P1-07). Reading whole traces got Tempo killed; spans now come from one search, and Go knows its memory limit. Changes are kept in memory and are lost with the pod, except deploys. After a pod is replaced, its callers can hang on the dead connection for 135 s: `verify_slo` (P1-05) must wait longer than that. The Mac's sleep breaks the clock of `quote` (L9).
 
 ## P1-03 kagent + agent smoke — 2026-12-23 (T13 and T18 of T13, T18, T27)
 **Plan:**

@@ -116,10 +116,10 @@ gantt
 - **Acceptance:** asking in the kagent UI "List failing pods in namespace shop" makes the agent call the right tool and answer correctly; the trace appears in Tempo/Langfuse.
 - **Evidence:** kagent UI screenshot showing the tool call.
 
-### [ ] P1-04 `opsdata-mcp` v1 (backend Prometheus / Loki / Tempo / k8s)
+### [x] P1-04 `opsdata-mcp` v1 (backend Prometheus / Loki / Tempo / k8s)
 - **Goal:** 5 tools that read operational data, following the signatures in PROJECT §6.2 (except `rank_root_cause`, `run_readonly_sql`).
 - **Depends on:** P1-03
-- **Work:** FastAPI + MCP SDK; interfaces `HealthBackend`, `TopologyBackend`, `LogBackend`, `TraceBackend`, `ChangeBackend` with v1 implementations (PromQL RED, Tempo service graph, LogQL, TraceQL, k8s events + rollout history + flagd ConfigMap changes); short cache (TTL 15s); Helm chart; `RemoteMCPServer` pointing through gateway `/mcp`.
+- **Work:** FastAPI + MCP SDK; interfaces `HealthBackend`, `TopologyBackend`, `LogBackend`, `TraceBackend`, `ChangeBackend` with v1 implementations (PromQL RED, Tempo service graph, LogQL, TraceQL, rollout history + differences between snapshots of Deployments and the flagd ConfigMap); short cache (TTL 15s); Helm chart; `RemoteMCPServer` pointing through gateway `/mcp`.
 - **Acceptance:** unit + integration tests (`make test-int`) against the real shop; p95 latency per tool < 500 ms locally; output matches the JSON schemas in `contracts/`.
 
 ### [ ] P1-05 `action-mcp` (allowlist + dry-run + audit)

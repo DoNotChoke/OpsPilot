@@ -82,8 +82,8 @@ After T19, the three MCP servers are independent and can be built in parallel.
 
 ### Phase C — MCP servers and scoring (no GPU, parallel after T19)
 - [x] T19: contracts, `make build`, and `get_service_health` end to end (M)
-- [ ] T20: `get_topology` and `get_recent_changes` (M)
-- [ ] T21: `search_logs` and `get_trace_exemplars` → closes **P1-04** (M)
+- [x] T20: `get_topology` and `get_recent_changes` (M)
+- [x] T21: `search_logs` and `get_trace_exemplars` → closes **P1-04** (M)
 - [ ] T22: `propose_remediation` with allowlist and dry-run (M)
 - [ ] T23: apply, verify, timeline, postmortem → closes **P1-05** (M)
 - [ ] T24: pgvector, runbooks and `search_runbook` (M)

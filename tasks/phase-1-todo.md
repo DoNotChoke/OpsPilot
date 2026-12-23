@@ -157,13 +157,13 @@
 **Description:** Topology from the Tempo service graph metrics. Changes from Kubernetes events, rollout history and flagd ConfigMap differences.
 
 **Acceptance criteria:**
-- [ ] `checkout` shows `payment` downstream
-- [ ] A flag change, a deploy and a scale each appear with the right `kind` and time
-- [ ] No result refers to Chaos Mesh or the injector
+- [x] `checkout` shows `payment` downstream
+- [x] A flag change, a deploy and a scale each appear with the right `kind` and time
+- [x] No result refers to Chaos Mesh or the injector
 
 **Verification:**
-- [ ] Unit tests for the parsers
-- [ ] Integration test that patches a flag and finds it
+- [x] Unit tests for the parsers
+- [x] Integration test that patches a flag and finds it
 
 **Depends on:** T19
 **Files:** `services/opsdata_mcp/backends/`, `services/opsdata_mcp/tools.py`, tests
@@ -175,13 +175,13 @@
 **Description:** LogQL and TraceQL backends, plus the 15-second cache for all tools. User input is escaped before it enters a query.
 
 **Acceptance criteria:**
-- [ ] All 5 tools match their schemas against the real shop
-- [ ] p95 per tool < 500 ms locally, measured and saved
-- [ ] Property test: no `query` value can break out of the LogQL string
+- [x] All 5 tools match their schemas against the real shop
+- [x] p95 per tool < 500 ms locally, measured and saved
+- [x] Property test: no `query` value can break out of the LogQL string
 
 **Verification:**
-- [ ] `make test-int`
-- [ ] `docs/evidence/P1-04/`
+- [x] `make test-int`
+- [x] `docs/evidence/P1-04/`
 
 **Depends on:** T20
 **Files:** `services/opsdata_mcp/backends/`, `docs/opsdata-mcp.md`, tests

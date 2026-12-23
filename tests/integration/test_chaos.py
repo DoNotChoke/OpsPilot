@@ -256,7 +256,8 @@ def test_repeated_crashes_stop_orders(
 
     during(scenario, tmp_path, observe)
     assert container(service)["restartCount"] == 0
-    assert eventually(lambda: order_works(urls))
+    # A caller can hold a dead connection to the old pod for 135 seconds.
+    assert eventually(lambda: order_works(urls), timeout=180)
 
 
 def test_s04_saturates_the_cpu_limit_of_recommendation(

@@ -1,6 +1,6 @@
 # Evidence P1-04 opsdata-mcp
 
-In progress: contracts, `make build` and `get_service_health` (T19). Topology and changes follow in T20, logs and traces in T21.
+The first sections are about `get_service_health` (T19), the ones after "Logs and traces" about the other four tools (T20, T21).
 
 ## A network delay is visible (S01, 2026-12-23)
 `get_service_health("payment", "3m")` during S01. The callers wait 1.2 s, the service itself needs 3.7 ms, so the fault is between them:
@@ -47,7 +47,73 @@ One JSON line per call, without its arguments:
 ```
 The integration test finds the trace gateway → `tools/call get_service_health` in Tempo.
 
+## The other four tools during S01, a slow network to payment
+Asked 70 s after the injection, window 2m.
+
+`get_topology("checkout")` shows which of its calls is slow:
+
+| Edge | Calls | p99 ms |
+|---|---|---|
+| frontend → checkout | 34 | 1580.0 |
+| checkout → cart | 69 | 22.8 |
+| checkout → currency | 91 | 9.5 |
+| checkout → email | 34 | 24.1 |
+| checkout → payment | 31 | 1582.0 |
+| checkout → product-catalog | 59 | 37.0 |
+| checkout → shipping | 64 | 9.6 |
+
+`get_trace_exemplars("payment", only_errors=false)`, slowest request. The gap between the last two numbers is the network:
+
+| Service | Operation | Inside ms | Caller waited ms | Error |
+|---|---|---|---|---|
+| frontend-proxy | ingress | 1245.5 |  |  |
+| frontend | POST /api/checkout | 1245.2 | 1245.4 |  |
+| checkout | oteldemo.CheckoutService/PlaceOrder | 1229.5 | 1231.7 |  |
+| payment | grpc.oteldemo.PaymentService/Charge | 0.3 | 1187.4 |  |
+
+## The same tools during S06, a flag that makes payments fail
+`get_recent_changes("payment")`, newest entry:
+```json
+{"ts": "2026-12-23T16:52:38Z", "kind": "flag", "target": "paymentFailure", "detail": "off -> 50%"}
+```
+`search_logs("checkout")`, first entry of 6:
+```json
+{"ts": "2026-12-23T16:53:24.973Z", "level": "error", "template_id": "1fe75503", "count": 11, "message": "failed to charge card: could not charge the card: rpc error: code = Unknown desc = Payment request failed. Invalid token. demo.user_context.loyalty_level=gold"}
+```
+`get_trace_exemplars("checkout")`: `payment charge: Payment request failed. Invalid token. demo.user_context.loyalty_level=gold`
+
+| Service | Operation | Inside ms | Caller waited ms | Error |
+|---|---|---|---|---|
+| frontend-proxy | ingress | 42.3 |  | yes |
+| frontend | POST /api/checkout | 41.1 | 42.0 | yes |
+| checkout | oteldemo.CheckoutService/PlaceOrder | 36.7 | 39.2 | yes |
+| payment | grpc.oteldemo.PaymentService/Charge | 0.6 | 6.9 | yes |
+
+## Changes
+The integration test makes three changes and finds each with the right kind, target and time: flag `imageSlowLoad` `off -> 5sec`, `image-provider` `replicas 1 -> 2`, and the image of `currency` (S05). The answers contain none of `chaos`, `inject`, `scenario`.
+
+ServiceAccount `opsdata-mcp` in `shop`: list Deployments and ReplicaSets and get `flagd-config`: yes. Get Secrets, list events, delete pods: no.
+
+## Speed
+60 calls per tool, one after another, each with other arguments so that the cache does not help. Milliseconds from the client through a port-forward; the target is a p95 below 500.
+
+| Tool | p50 | p95 | Max | Largest answer, kB |
+|---|---|---|---|---|
+| `get_service_health` | 8 | 22 | 41 | 0.2 |
+| `get_topology` | 7 | 15 | 17 | 1.7 |
+| `get_recent_changes` | 1 | 2 | 2 | 0.4 |
+| `search_logs` | 30 | 53 | 63 | 1.9 |
+| `get_trace_exemplars` | 68 | 100 | 111 | 3.5 |
+
+## Tempo survives the trace tool
+The first version read each trace by id. It took Tempo to its limit of 1 GiB, and Kubernetes killed it. Three clients calling without pause:
+
+| Version | p95, 1 client | p95, 3 clients | Peak memory of Tempo | Restarts |
+|---|---|---|---|---|
+| Whole traces, no memory limit for Go | | | over 1024 MB | killed |
+| Whole traces, two at a time, `GOMEMLIMIT` | 594 ms | 1750 ms | 755 MB | 0 |
+| One search for all spans (final) | 94 ms | 191 ms | 724 MB | 0 |
+
 ## Tests
-- `make lint typecheck test`: 270 passed.
-- `make test-int`: 95 passed in 6:51.
-- `test_gateway.py` and `test_opsdata.py` twice in a row: 16 passed each time.
+- `make lint typecheck test`: 335 passed.
+- Integration tests, run by module: 112 passed. Two failed at first and passed after a fix: `test_every_service_has_span_metrics`, because the Mac had slept (L9; `quote` restarted), and the S03 test, because it waited 90 s for a recovery that can take 135 s (now 180 s).

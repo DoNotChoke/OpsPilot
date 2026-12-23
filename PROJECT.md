@@ -195,10 +195,11 @@ Postmortems written by agents are stored in object storage (SeaweedFS S3), and t
 opsdata-mcp
   get_service_health(service: str, window: str = "15m") -> {rate, error_ratio, p50_ms, p99_ms, server_p99_ms, restarts, unready_pods,
       cpu_saturation, memory_saturation, anomaly_score, anomaly_signal}   # p50/p99 as the callers see them
-  get_topology(service: str, depth: int = 1) -> {upstream: [..], downstream: [..], edges: [{from, to, calls, p99_ms, error_ratio}]}
-  get_recent_changes(service: str | None, since: str = "1h") -> [{ts, kind: deploy|config|flag|scale, target, detail}]
-  search_logs(service: str, query: str | None, window: str = "15m", limit: int = 50) -> [{ts, level, template_id, message}]
-  get_trace_exemplars(service: str, window: str = "15m", only_errors: bool = True, limit: int = 5) -> [{trace_id, root_span, duration_ms, error, path}]
+  get_topology(service: str, depth: int = 1, window: str = "15m") -> {upstream: [..], downstream: [..], edges: [{from, to, calls, p99_ms, error_ratio}]}
+  get_recent_changes(service: str | None, since: str = "1h") -> {changes: [{ts, kind: deploy|config|flag|scale, target, detail}]}   # flags always included
+  search_logs(service: str, query: str | None, window: str = "15m", limit: int = 50) -> {scanned, logs: [{ts, level, template_id, count, message}]}   # one entry per template, errors first
+  get_trace_exemplars(service: str, window: str = "15m", only_errors: bool = True, limit: int = 5) -> {traces: [{trace_id, ts, root_span, duration_ms, error,
+      path: [{service, operation, duration_ms, waited_ms, error}]}]}
   rank_root_cause(incident_id: str) -> [{service, score, top_features}]
   run_readonly_sql(query_name: str, params: dict) -> rows   # only runs whitelisted named queries
 

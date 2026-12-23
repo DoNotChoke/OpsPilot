@@ -145,9 +145,9 @@ def build_server(backends: Backends, cache_seconds: float = 15) -> MCPServer:
         """Example requests through a service, with the path to what failed or was slow.
 
         only_errors true: the newest failed ones; false: those whose callers waited longest. Per
-        service on the path, duration_ms is its own work and waited_ms what its caller waited: a
-        large gap is the network. No failed requests here does not rule out that calls never
-        arrive: then look at the callers.
+        service on the path, duration_ms is the time inside it, with its own calls, and waited_ms
+        what its caller waited: a large gap is the network. An empty list does not rule out that
+        calls never arrive: then look at the callers.
         """
         return await answer(
             service,
