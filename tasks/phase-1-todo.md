@@ -138,14 +138,14 @@
 **Description:** Define the JSON schemas, including the `none`/`escalate` outcomes. Implement `make build SVC=` (arm64 + amd64, load into kind). Build the thin `opsdata-mcp` service with one tool, Helm chart, `/healthz`, `/metrics`, JSON logs and traces, reached through `/mcp`.
 
 **Acceptance criteria:**
-- [ ] Latency includes the caller's view, so a network delay such as S01 is visible
-- [ ] `get_service_health("payment")` returns live data through the gateway and matches its schema
-- [ ] The image builds for both platforms; the pod has requests and limits
-- [ ] The approach is reusable: the next two servers copy the layout
+- [x] Latency includes the caller's view, so a network delay such as S01 is visible
+- [x] `get_service_health("payment")` returns live data through the gateway and matches its schema
+- [x] The image builds for both platforms; the pod has requests and limits
+- [x] The approach is reusable: the next two servers copy the layout
 
 **Verification:**
-- [ ] Contract tests and `make typecheck`
-- [ ] Integration test against the real Prometheus
+- [x] Contract tests and `make typecheck`
+- [x] Integration test against the real Prometheus
 
 **Depends on:** T13; T17 for the gateway route
 **Files:** `contracts/*.schema.json`, `services/opsdata_mcp/`, `Makefile`, `tests/integration/test_opsdata.py`

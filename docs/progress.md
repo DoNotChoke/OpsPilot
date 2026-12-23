@@ -132,6 +132,10 @@
 - `make build` checks both platforms and loads the native image into kind; no registry.
 - Namespace `opspilot`; one gateway path per server (`/mcp/opsdata`).
 
+**Result so far:** `get_service_health` answers through the gateway from live data and matches its contract; an agent can call it. Each of S01, S05, S06 and S08 is named by the right signal, and a healthy shop scores 0.05 or less. `make build SVC=opsdata-mcp` builds arm64 and amd64 and loads the image; `make up` builds missing images. The pod requests 128 Mi; profile `agent` is at 5.77 of 11 GiB. A call takes 5 to 30 ms in the server. 270 unit and 95 integration tests.
+**Evidence:** docs/evidence/P1-04/
+**Notes / tech debt:** the first baseline was one value over the whole hour, so a second S01 scored 0 on `payment` and `checkout`; it is now the median of the hour. A fault stays visible for one window after it ends, so P1-10 needs a cool-down. kagent sends no trace context with tool calls, so an agent's trace stops at the gateway (L7). The gateway limit of 120 requests per minute is shared by all kagent agents; check it when several run at once (P1-07).
+
 ## P1-03 kagent + agent smoke — 2026-12-23 (T13 and T18 of T13, T18, T27)
 **Plan:**
 - Compare kagent 0.10.7 and 1.1.0 against PROJECT §6.1; record the decision in ADR 0004.
