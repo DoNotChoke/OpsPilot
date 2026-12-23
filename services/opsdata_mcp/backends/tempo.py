@@ -1,7 +1,5 @@
 """Example requests from Tempo, reduced to the path that failed or was slow."""
 
-import asyncio
-import base64
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -9,7 +7,6 @@ from itertools import groupby
 from typing import Any
 
 from services.opsdata_mcp.backends.base import (
-    BackendError,
     Exemplar,
     Hop,
     HttpSource,
@@ -19,8 +16,10 @@ from services.opsdata_mcp.backends.base import (
 )
 
 SEARCH = 100  # traces per search
-PARALLEL = 2  # Tempo needs about 50 MB to read one trace
-AROUND = 60  # seconds before and after a span in which the rest of its trace is read
+SPANS = 500  # per trace; Tempo allows this many in observability/values/tempo.yaml
+FIELDS = "name, kind, status, statusMessage, span:parentID, resource.service.name"
+AROUND = 60  # seconds before the window in which its requests may have begun
+PARALLEL = 4  # queries at a time, to protect Tempo's memory
 MESSAGE = 300
 STREAM = "EventStream"  # each service keeps one open to flagd; it always ends with an error
 CLIENT = "load-generator"  # its traces hold many requests; it is not part of the shop
@@ -41,34 +40,25 @@ class Span:
     message: str
 
 
-def parse_trace(answer: Any) -> dict[str, Span]:
-    """Spans of a trace by id, without the streams to flagd."""
-
-    def hex_id(value: str) -> str:
-        """Ids are base64 here, but hexadecimal in a search result."""
-        return base64.b64decode(value).hex()
-
+def parse_spans(trace: Any) -> dict[str, Span]:
+    """Spans by id, from one trace of a search that selected `FIELDS`."""
     spans = {}
-    for resource in answer["trace"].get("resourceSpans", []):
-        attributes = {a["key"]: a["value"] for a in resource["resource"]["attributes"]}
-        service = attributes.get("service.name", {}).get("stringValue", "unknown")
-        for scope in resource["scopeSpans"]:
-            for raw in scope["spans"]:
-                if raw["name"].endswith(STREAM):
-                    continue
-                start, status = int(raw["startTimeUnixNano"]), raw.get("status", {})
-                span = Span(
-                    id=hex_id(raw["spanId"]),
-                    parent=hex_id(raw.get("parentSpanId", "")),
-                    service=service,
-                    name=raw["name"],
-                    kind=raw.get("kind", "").removeprefix("SPAN_KIND_"),
-                    start=start,
-                    ms=(int(raw["endTimeUnixNano"]) - start) / 1e6,
-                    error=status.get("code") == "STATUS_CODE_ERROR",
-                    message=status.get("message", ""),
-                )
-                spans[span.id] = span
+    for raw in trace["spanSet"]["spans"]:
+        if raw.get("name", "").endswith(STREAM):
+            continue
+        values = {a["key"]: a["value"].get("stringValue", "") for a in raw.get("attributes", [])}
+        span = Span(
+            id=raw["spanID"].zfill(16),
+            parent=values.get("span:parentID", "").zfill(16),
+            service=values.get("service.name", "unknown"),
+            name=raw.get("name") or "unnamed",
+            kind=values.get("kind", ""),
+            start=int(raw["startTimeUnixNano"]),
+            ms=int(raw.get("durationNanos", 0)) / 1e6,
+            error=values.get("status") == "error",
+            message=values.get("statusMessage", ""),
+        )
+        spans[span.id] = span
     return spans
 
 
@@ -77,7 +67,7 @@ def next_call(span: Span, spans: Mapping[str, Span]) -> Span | None:
     children = [child for child in spans.values() if child.parent == span.id]
     failed = [child for child in children if child.error]
     longest = max(failed or children, key=lambda child: child.ms, default=None)
-    if longest is None or failed or span.kind == "CLIENT":  # a call leads to its receiver
+    if longest is None or failed or span.kind == "client":  # a call leads to its receiver
         return longest
     return longest if longest.ms >= span.ms / 2 else None
 
@@ -103,7 +93,7 @@ def exemplar(trace_id: str, spans: Mapping[str, Span], anchor_id: str) -> Exempl
     hops, waited = [], None
     for service, group in groupby(path, key=lambda span: span.service):
         part = list(group)
-        served = [span.name for span in part if span.kind == "SERVER"]
+        served = [span.name for span in part if span.kind == "server"]
         hops.append(
             Hop(
                 service=service,
@@ -126,10 +116,10 @@ def exemplar(trace_id: str, spans: Mapping[str, Span], anchor_id: str) -> Exempl
     )
 
 
-def anchors(answer: Any) -> list[tuple[str, str, int, int]]:
+def anchors(traces: Any) -> list[tuple[str, str, int, int]]:
     """Per trace its id and its longest matching span: span id, duration and start."""
     found = []
-    for item in answer.get("traces", []):
+    for item in traces:
         span = max(item["spanSet"]["spans"], key=lambda s: int(s.get("durationNanos", 0)))
         found.append(
             (
@@ -149,15 +139,23 @@ class TempoTraces:
         """Connect to one Tempo."""
         self._http = HttpSource("Tempo", url, parallel=PARALLEL)
 
-    async def _exemplar(self, trace_id: str, span_id: str, start: int) -> Exemplar | None:
-        """Read and describe one trace; it may be gone or incomplete."""
-        try:
-            second = start // 10**9
-            around = {"start": second - AROUND, "end": second + AROUND}
-            answer = await self._http.get(f"/api/v2/traces/{trace_id}", around)
-        except BackendError:
-            return None
-        return exemplar(trace_id, parse_trace(answer), span_id)
+    async def _search(self, query: str, start: int, end: int, limit: int, spans: int) -> Any:
+        """Traces with their matching spans."""
+        params: dict[str, str | int] = {
+            "q": query,
+            "start": start,
+            "end": end,
+            "limit": limit,
+            "spss": spans,
+        }
+        return (await self._http.get("/api/search", params)).get("traces", [])
+
+    async def _spans(self, trace_ids: list[str], start: int, end: int) -> dict[str, Any]:
+        """All spans of some traces. Reading whole traces by id takes ten times the memory."""
+        ids = " || ".join(f'trace:id="{trace_id.zfill(32)}"' for trace_id in trace_ids)
+        query = f'{{({ids}) && resource.service.name != "flagd"}} | select({FIELDS})'
+        found = await self._search(query, start, end, len(trace_ids), SPANS)
+        return {trace["traceID"]: parse_spans(trace) for trace in found}
 
     async def get_trace_exemplars(
         self, service: str, window: str, only_errors: bool, limit: int
@@ -170,10 +168,11 @@ class TempoTraces:
             query = f"{{{own} && kind=server}} < {{kind=client}}"
         end = int(time.time())
         start = end - int(span_of(window).total_seconds())
-        answer = await self._http.get(
-            "/api/search", {"q": query, "start": start, "end": end, "limit": SEARCH, "spss": 10}
-        )
+        found = anchors(await self._search(query, start, end, SEARCH, 10))
         key = 3 if only_errors else 2
-        chosen = sorted(anchors(answer), key=lambda anchor: anchor[key], reverse=True)[:limit]
-        traces = await asyncio.gather(*(self._exemplar(one[0], one[1], one[3]) for one in chosen))
+        chosen = sorted(found, key=lambda anchor: anchor[key], reverse=True)[:limit]
+        if not chosen:
+            return TraceExemplars(service=service, window=window, traces=[])
+        spans = await self._spans([anchor[0] for anchor in chosen], start - AROUND, end)
+        traces = [exemplar(one[0], spans.get(one[0], {}), one[1]) for one in chosen]
         return TraceExemplars(service=service, window=window, traces=[t for t in traces if t])

@@ -20,6 +20,8 @@ tempo:
     defaults:
       metrics_generator:
         processors: [service-graphs, span-metrics]
+  queryFrontend:
+    search: {max_spans_per_span_set: 500}   # opsdata-mcp reads whole traces; the default is 100
 
 persistence:
   enabled: true
