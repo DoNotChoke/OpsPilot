@@ -63,13 +63,11 @@ def order_seconds(urls: dict[str, str]) -> float:
     return time.monotonic() - start
 
 
-def totals(urls: dict[str, str]) -> tuple[float, float]:
-    """Total seconds and number of checkout to payment calls so far."""
-    seconds, count = (
-        float(prom(urls, f"sum({CALLS.format(part=part)})")[0]["value"][1])
-        for part in ("sum", "count")
-    )
-    return seconds, count
+def payment_seconds(urls: dict[str, str]) -> float:
+    """Average time of a checkout to payment call over the last minute; NaN without calls."""
+    seconds, calls = (f"sum(rate({CALLS.format(part=part)}[1m]))" for part in ("sum", "count"))
+    found = prom(urls, f"{seconds} / {calls}")
+    return float(found[0]["value"][1]) if found else float("nan")
 
 
 def chaos_events(since: datetime) -> list[str]:
@@ -102,15 +100,8 @@ def test_s01_delays_payment_and_leaves_no_trace_in_the_shop(
 
     def observe(_: float) -> None:
         """Runs instead of sleeping, while the fault is active."""
-        seconds, count = totals(urls)
         assert min(order_seconds(urls) for _ in range(5)) > 0.8
-
-        def slow_calls() -> bool:
-            """Whether Prometheus shows new calls that waited for about 800 ms."""
-            now = totals(urls)
-            return now[1] >= count + 3 and (now[0] - seconds) / (now[1] - count) > 0.6
-
-        assert eventually(slow_calls)
+        assert eventually(lambda: payment_seconds(urls) > 0.6)
 
     inject(load_scenario("S01"), 600, KindCluster(), store, sleep=observe)
     assert json.loads(store.records.read_text())["t_end"]

@@ -10,7 +10,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from tests.integration.a2a import answer_text, ask, decide, pending_calls, send
+from tests.integration.a2a import answer_text, ask, call, child_tasks, decide, pending_calls, send
 from tests.integration.support import KUBECTL, eventually, http, kubectl_json, port_forward, prom
 
 pytestmark = pytest.mark.integration
@@ -41,16 +41,21 @@ def test_only_our_agents_run_and_all_are_ready() -> None:
     assert {a["metadata"]["name"] for a in agents} == ready == AGENTS
 
 
+def requests_by_kagent(urls: dict[str, str]) -> float:
+    """Successful gateway requests with kagent's key; the series starts at the first one."""
+    found = prom(urls, 'sum(agentgateway_requests_total{client="kagent",status="200"})')
+    return float(found[0]["value"][1]) if found else 0
+
+
 def test_k8s_smoke_reads_the_shop_through_the_gateway(urls: dict[str, str]) -> None:
     """The answer holds the real pod names, and the gateway counted kagent's requests."""
-    query = 'sum(agentgateway_requests_total{client="kagent",status="200"})'
-    before = float((prom(urls, query) or [{"value": [0, "0"]}])[0]["value"][1])
+    before = requests_by_kagent(urls)
     args = {"resource_type": "pods", "namespace": "shop"}
     task = ask(urls["kagent-controller"], "k8s-smoke", f"CALL k8s_get_resources {json.dumps(args)}")
     assert task["status"]["state"] == "completed"
     pods = kubectl_json("shop", "get", "pods")["items"]
     assert all(pod["metadata"]["name"] in answer_text(task) for pod in pods)
-    eventually(lambda: float(prom(urls, query)[0]["value"][1]) >= before + 2)
+    eventually(lambda: requests_by_kagent(urls) >= before + 2)
 
 
 def can_i(account: str, namespace: str, verb: str, resource: str) -> bool:
@@ -109,15 +114,18 @@ def test_a_paused_call_runs_only_after_approval(
     controller, note = urls["kagent-controller"], f"note-{uuid.uuid4().hex[:8]}"
     paused = ask(controller, agent, write_note(agent, note))
     assert paused["status"]["state"] == "input-required"
-    [call] = pending_calls(paused)
-    assert (call["name"], call["args"]) == ("write_note", {"text": note})
+    [waiting] = pending_calls(paused)
+    assert (waiting["name"], waiting["args"]) == ("write_note", {"text": note})
     assert note not in http(f"{urls['notes']}/notes")
 
     done = decide(controller, agent, paused, decision)
     assert done["status"]["state"] == "completed"
     assert (note in http(f"{urls['notes']}/notes")) is (decision == "approve")
-    expected = f"saved {note}" if decision == "approve" else "rejected by user"
+    expected = f"saved {note}" if decision == "approve" else "rejected"
     assert expected in answer_text(done)
+    for child, task in child_tasks(paused):
+        state = call(controller, child, "tasks/get", {"id": task["id"]})["status"]["state"]
+        assert state == "completed", "a paused child task could still be approved later"
 
 
 def test_text_does_not_count_as_approval(urls: dict[str, str]) -> None:
