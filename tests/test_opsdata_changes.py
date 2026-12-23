@@ -60,8 +60,8 @@ def replica_set(image: str, revision: int, created: float) -> dict[str, Any]:
 def log_of(*snapshots: tuple[dict[str, Any], dict[str, Any]]) -> ChangeLog:
     """A log that saw these snapshots."""
     log = ChangeLog()
-    for deployed, flag_map in snapshots:
-        log.observe([deployed], [], flag_map, NOW)
+    for index, (deployed, flag_map) in enumerate(snapshots):
+        log.observe([deployed], [], flag_map, NOW if index else NOW - timedelta(minutes=100))
     return log
 
 
@@ -82,6 +82,15 @@ def test_deploy_and_scale(after: dict[str, Any], kind: ChangeKind, detail: str) 
     """The time is when Kubernetes accepted the change, not when it was noticed."""
     change = only(log_of((deployment(), flags()), (after, flags())))
     assert change == Change(ts=at(3), kind=kind, target="currency", detail=detail)
+
+
+def test_kubectl_scale_leaves_no_time() -> None:
+    """Then the time is when the server noticed, a few seconds later."""
+    scaled = deployment(replicas=2)
+    entry = {"manager": "kubectl", "operation": "Update", "subresource": "scale", "time": None}
+    scaled["metadata"]["managedFields"].append(entry)
+    del scaled["metadata"]["managedFields"][0]["time"]
+    assert only(log_of((deployment(), flags()), (scaled, flags()))).ts == at(0)
 
 
 def test_flags_are_shown_for_every_service() -> None:

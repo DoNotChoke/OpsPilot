@@ -7,6 +7,8 @@ tempo:
   resources:
     requests: {cpu: 50m, memory: 320Mi}
     limits: {memory: 1Gi}
+  extraEnv:   # Go does not know the limit above; reading a few traces was enough to exceed it
+    - {name: GOMEMLIMIT, value: 750MiB}
   metricsGenerator:
     enabled: true
     remoteWriteUrl: http://kps-prometheus:9090/api/v1/write

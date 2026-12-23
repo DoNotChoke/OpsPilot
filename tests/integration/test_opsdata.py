@@ -53,7 +53,7 @@ def urls() -> Iterator[dict[str, str]]:
 
 async def call(url: str, tool: str, key: str = "", **arguments: Any) -> Any:
     """Call a tool of the server at a URL."""
-    headers = {"Authorization": f"Bearer {key}"}
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
     async with (
         httpx2.AsyncClient(headers=headers, timeout=20) as web,
         Client(streamable_http_client(url, http_client=web)) as client,
@@ -145,9 +145,7 @@ async def test_logs_can_be_searched(urls: dict[str, str]) -> None:
     assert first["count"] > 1 and len(value["logs"]) < value["scanned"]
 
 
-@pytest.mark.parametrize(
-    "query", ['"} | x', "\\", "`", "a\nb", "[(*", "{{.x}}", "\ud83d\ude00", "\x00"]
-)
+@pytest.mark.parametrize("query", ['"} | x', "\\", "`", "a\nb", "[(*", "{{.x}}", "😀", "\x00"])
 async def test_loki_accepts_any_text(urls: dict[str, str], query: str) -> None:
     """Escaped for the string and for the pattern: an ordinary search without a match."""
     assert (await ask_tool(urls, "search_logs", service="checkout", query=query))["logs"] == []

@@ -19,6 +19,8 @@ from services.opsdata_mcp.backends.base import (
 )
 
 SEARCH = 100  # traces per search
+PARALLEL = 2  # Tempo needs about 50 MB to read one trace
+AROUND = 60  # seconds before and after a span in which the rest of its trace is read
 MESSAGE = 300
 STREAM = "EventStream"  # each service keeps one open to flagd; it always ends with an error
 CLIENT = "load-generator"  # its traces hold many requests; it is not part of the shop
@@ -145,12 +147,14 @@ class TempoTraces:
 
     def __init__(self, url: str) -> None:
         """Connect to one Tempo."""
-        self._http = HttpSource("Tempo", url)
+        self._http = HttpSource("Tempo", url, parallel=PARALLEL)
 
-    async def _exemplar(self, trace_id: str, span_id: str) -> Exemplar | None:
+    async def _exemplar(self, trace_id: str, span_id: str, start: int) -> Exemplar | None:
         """Read and describe one trace; it may be gone or incomplete."""
         try:
-            answer = await self._http.get(f"/api/v2/traces/{trace_id}")
+            second = start // 10**9
+            around = {"start": second - AROUND, "end": second + AROUND}
+            answer = await self._http.get(f"/api/v2/traces/{trace_id}", around)
         except BackendError:
             return None
         return exemplar(trace_id, parse_trace(answer), span_id)
@@ -171,5 +175,5 @@ class TempoTraces:
         )
         key = 3 if only_errors else 2
         chosen = sorted(anchors(answer), key=lambda anchor: anchor[key], reverse=True)[:limit]
-        traces = await asyncio.gather(*(self._exemplar(one[0], one[1]) for one in chosen))
+        traces = await asyncio.gather(*(self._exemplar(one[0], one[1], one[3]) for one in chosen))
         return TraceExemplars(service=service, window=window, traces=[t for t in traces if t])

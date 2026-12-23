@@ -33,10 +33,21 @@ STALE = timedelta(minutes=1)
 Json = Mapping[str, Any]
 
 
-def changed_at(item: Json) -> str:
-    """When someone last wrote to an object; status updates do not count."""
+def text(moment: datetime) -> str:
+    """A time as Kubernetes writes it."""
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def changed_at(item: Json, after: datetime | None, now: datetime) -> str:
+    """When someone last wrote to an object; status updates do not count.
+
+    `kubectl scale` leaves no time. If nothing was written `after` the last look, it is now.
+    """
     fields = item["metadata"].get("managedFields", [])
-    return max(str(field["time"]) for field in fields if field.get("subresource") != "status")
+    times = [f["time"] for f in fields if f.get("time") and f.get("subresource") != "status"]
+    latest = str(max(times, default=""))
+    earliest = text(after - timedelta(seconds=2)) if after else "0"
+    return latest if latest >= earliest else text(now)
 
 
 def containers(template: Json) -> dict[str, Json]:
@@ -75,7 +86,7 @@ def variants(flag_map: Json) -> dict[str, str]:
     return {name: str(flag["defaultVariant"]) for name, flag in flags.items()}
 
 
-def rollouts(deployment: Json, history: Iterable[Json]) -> list[Change]:
+def rollouts(deployment: Json, history: Iterable[Json], now: datetime) -> list[Change]:
     """Deploys that the ReplicaSets of a Deployment still show, without the first one."""
     name = deployment["metadata"]["name"]
     sets = sorted(
@@ -90,7 +101,7 @@ def rollouts(deployment: Json, history: Iterable[Json]) -> list[Change]:
     revision = deployment["metadata"].get("annotations", {}).get(REVISION)
     current = [s for s in sets if s["metadata"]["annotations"].get(REVISION) == revision]
     if current and current[0] is not sets[-1]:  # went back to an older version
-        steps.append((changed_at(deployment), sets[-1], current[0]))
+        steps.append((changed_at(deployment, None, now), sets[-1], current[0]))
     changes = []
     for ts, old, new in steps:
         if change := template_change(old["spec"]["template"], new["spec"]["template"]):
@@ -117,10 +128,10 @@ class ChangeLog:
             name, spec = item["metadata"]["name"], item["spec"]
             old, self._specs[name] = self._specs.get(name), spec
             if first:
-                self._changes.extend(rollouts(item, history))
+                self._changes.extend(rollouts(item, history, now))
             elif old:
-                self._compare(item, old)
-        served, ts = variants(flag_map), changed_at(flag_map)
+                self._compare(item, old, now)
+        served, ts = variants(flag_map), changed_at(flag_map, self._seen, now)
         before = self._flags if self._flags is not None else dict.fromkeys(served, "off")
         for flag in sorted(served.keys() | before.keys()):
             one, two = before.get(flag, "none"), served.get(flag, "none")
@@ -129,9 +140,10 @@ class ChangeLog:
                 self._changes.append(Change(ts=ts, kind="flag", target=flag, detail=detail))
         self._flags, self._seen = served, now
 
-    def _compare(self, item: Json, old: Json) -> None:
+    def _compare(self, item: Json, old: Json, now: datetime) -> None:
         """Note what is different in one Deployment."""
-        name, spec, ts = item["metadata"]["name"], item["spec"], changed_at(item)
+        name, spec = item["metadata"]["name"], item["spec"]
+        ts = changed_at(item, self._seen, now)
         if change := template_change(old["template"], spec["template"]):
             self._changes.append(Change(ts=ts, kind=change[0], target=name, detail=change[1]))
         one, two = old.get("replicas", 1), spec.get("replicas", 1)
@@ -143,7 +155,7 @@ class ChangeLog:
         """Changes of a service, newest first. Flags are always included."""
         if self._seen is None or now - self._seen > STALE:
             raise BackendError("the state of the shop is not known at the moment")
-        start = (now - span_of(since)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        start = text(now - span_of(since))
         found = [
             change
             for change in self._changes
@@ -184,8 +196,10 @@ class KubernetesChanges:
         while True:
             try:
                 await self.snapshot()
-            except (BackendError, KeyError, ValueError) as err:
+            except BackendError as err:
                 logger.warning("no snapshot of the shop: %s", err)
+            except Exception:  # keep looking; meanwhile the tool reports that it is blind
+                logger.exception("cannot compare snapshots of the shop")
             await asyncio.sleep(self._interval)
 
     async def get_recent_changes(self, service: str | None, since: str) -> RecentChanges:
