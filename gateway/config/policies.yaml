@@ -53,10 +53,11 @@ spec:
 # not named here is only for remediation-agent too. Others do not even see the tool.
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayPolicy
-metadata: {name: apply-tool}
+metadata: {name: action-tools}
 spec:
   targetRefs: [{group: agentgateway.dev, kind: AgentgatewayBackend, name: mcp-action}]
   backend:
+    http: {requestTimeout: 11m}   # verify_slo waits up to 10 minutes; the default is 10 seconds
     mcp:
       authorization:
         action: Allow

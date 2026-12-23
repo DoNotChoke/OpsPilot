@@ -115,10 +115,16 @@ def test_stub_answers_like_openai_and_remembers_the_request(stub: str) -> None:
 
 def test_only_the_remediation_agent_may_apply() -> None:
     """ADR 0006. The first line lists what others may use; the integration test tries the keys."""
-    policy = resources("AgentgatewayPolicy")["apply-tool"]
+    policy = resources("AgentgatewayPolicy")["action-tools"]
     assert [ref["name"] for ref in policy["targetRefs"]] == ["mcp-action"]
     rule = policy["backend"]["mcp"]["authorization"]
     assert rule["action"] == "Allow"
     others, client = rule["policy"]["matchExpressions"]
     assert client == 'apiKey.client == "remediation-agent"'
     assert others.startswith("mcp.tool.name in [") and "apply" not in others
+
+
+def test_the_gateway_waits_as_long_as_verify_slo() -> None:
+    """The longest wait is 10 minutes; without this rule the gateway gives up after 10 seconds."""
+    policy = resources("AgentgatewayPolicy")["action-tools"]
+    assert policy["backend"]["http"]["requestTimeout"] == "11m"

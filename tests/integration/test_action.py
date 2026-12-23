@@ -195,7 +195,7 @@ async def test_only_the_remediation_agent_reaches_the_apply_tool(gateway: str, c
     """The others can propose, but neither see nor call apply_remediation."""
     key = gateway_key(client)
     assert (await propose(gateway, action("delete", "currency"), key))["allowed"] is False
-    with pytest.raises(MCPError, match="apply_remediation"):
+    with pytest.raises(MCPError, match="unknown resource"):
         await request(gateway, "apply_remediation", key, proposal_id="x")
     headers = {"Authorization": f"Bearer {key}"}
     async with (
