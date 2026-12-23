@@ -84,3 +84,16 @@ def test_opsdata_can_read_only_what_it_compares() -> None:
             "verbs": ["get"],
         },
     ]
+
+
+def test_action_mcp_can_only_patch_named_objects() -> None:
+    """ADR 0005: no delete, create or exec, no Secrets, and nothing outside the shop."""
+    role = rendered("action_mcp")["Role"]
+    assert role["metadata"]["namespace"] == "shop"
+    deployments, history, flags = role["rules"]
+    assert deployments["resources"] == ["deployments"]
+    assert "currency" in deployments["resourceNames"]
+    assert "astronomy-db" not in deployments["resourceNames"]
+    assert (flags["resources"], flags["resourceNames"]) == (["configmaps"], ["flagd-config"])
+    assert deployments["verbs"] == flags["verbs"] == ["get", "patch"]
+    assert (history["resources"], history["verbs"]) == (["replicasets"], ["list"])

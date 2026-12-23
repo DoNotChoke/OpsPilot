@@ -13,6 +13,7 @@ from scripts.gitops import (
     POSTGRES_ROLES,
     REPO_URL,
     branch_push_problem,
+    database_secret,
     gateway_clients_secret,
     grafana_admin_secret,
     kagent_secrets,
@@ -337,3 +338,11 @@ def test_kagent_gets_its_database_url_and_its_own_gateway_key() -> None:
     url = "postgres://kagent:pw@postgres.postgres:5432/kagent?sslmode=disable"
     assert database["stringData"] == {"url": url}
     assert model["stringData"] == {"OPENAI_API_KEY": "k1", "authorization": "Bearer k1"}
+
+
+def test_action_mcp_gets_the_url_of_its_own_database() -> None:
+    """One role and one database per component."""
+    secret = database_secret("action-mcp-database", "opspilot", "action_mcp", "pw")
+    assert secret["metadata"] == {"name": "action-mcp-database", "namespace": "opspilot"}
+    url = "postgres://action_mcp:pw@postgres.postgres:5432/action_mcp?sslmode=disable"
+    assert secret["stringData"] == {"url": url}

@@ -167,23 +167,28 @@ def postgres_roles_secret(existing: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+def database_secret(name: str, namespace: str, role: str, password: str) -> dict[str, Any]:
+    """Build a Secret with the URL of a role's database in the shared Postgres."""
+    url = f"postgres://{role}:{password}@postgres.postgres:5432/{role}?sslmode=disable"
+    return {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": name, "namespace": namespace},
+        "stringData": {"url": url},
+    }
+
+
 def kagent_secrets(password: str, gateway_client: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """Build kagent's two Secrets: its database URL and its gateway key."""
-
-    def secret(name: str, entries: dict[str, str]) -> dict[str, Any]:
-        """A Secret in kagent's namespace."""
-        metadata = {"name": name, "namespace": "kagent"}
-        return {
-            "apiVersion": "v1",
-            "kind": "Secret",
-            "metadata": metadata,
-            "stringData": entries,
-        }
-
-    url = f"postgres://kagent:{password}@postgres.postgres:5432/kagent?sslmode=disable"
     key = json.loads(gateway_client)["key"]
-    model = {"OPENAI_API_KEY": key, "authorization": f"Bearer {key}"}  # for models and for tools
-    return secret("kagent-database", {"url": url}), secret("kagent-model", model)
+    model = {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": "kagent-model", "namespace": "kagent"},
+        # for models and for tools
+        "stringData": {"OPENAI_API_KEY": key, "authorization": f"Bearer {key}"},
+    }
+    return database_secret("kagent-database", "kagent", "kagent", password), model
 
 
 def _run(cmd: Sequence[str], stdin: str | None = None, quiet: bool = False) -> str:
@@ -258,12 +263,14 @@ def _replace_secret(
 
 
 def _ensure_agent_secrets(kubectl: list[str]) -> None:
-    """Create or complete the Secrets of the gateway, Postgres and kagent."""
+    """Create or complete the Secrets of the gateway, Postgres and their users."""
     clients = _replace_secret(kubectl, gateway_clients_secret)
     roles = _replace_secret(kubectl, postgres_roles_secret)
     database, model = kagent_secrets(roles["kagent"], clients["kagent"])
     _replace_secret(kubectl, lambda _: database)
     _replace_secret(kubectl, lambda _: model)
+    action = database_secret("action-mcp-database", "opspilot", "action_mcp", roles["action_mcp"])
+    _replace_secret(kubectl, lambda _: action)
 
 
 def _wait_healthy(kubectl: list[str], chain: Sequence[str], sha: str | None, timeout: int) -> bool:

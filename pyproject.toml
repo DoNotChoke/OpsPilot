@@ -7,6 +7,7 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "action-mcp",
     "hypothesis>=6",
     "jsonschema>=4.26.0",
     "mypy>=1.15",
@@ -24,10 +25,11 @@ dev = [
 package = false
 
 [tool.uv.sources]
+action-mcp = { workspace = true }
 opsdata-mcp = { workspace = true }
 
 [tool.uv.workspace]
-members = ["services/common", "services/opsdata_mcp"]
+members = ["services/action_mcp", "services/common", "services/opsdata_mcp"]
 
 [tool.ruff]
 line-length = 100

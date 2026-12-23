@@ -1,0 +1,20 @@
+replicas: 1
+resources:
+  requests: {cpu: 20m, memory: 128Mi}
+  limits: {memory: 256Mi}
+deployments:   # must equal DEPLOYMENTS in allowlist.py (ADR 0005)
+  - ad
+  - cart
+  - checkout
+  - currency
+  - email
+  - frontend
+  - frontend-proxy
+  - image-provider
+  - payment
+  - product-catalog
+  - quote
+  - recommendation
+  - shipping
+env:   # ACTION_* settings are in services/action_mcp/__main__.py
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4318

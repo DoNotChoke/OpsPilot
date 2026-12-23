@@ -1,0 +1,6 @@
+apiVersion: v2
+name: action-mcp
+description: MCP tools that change the shop, within an allowlist
+type: application
+version: 0.1.0
+appVersion: 0.1.0   # the image tag, same as in pyproject.toml

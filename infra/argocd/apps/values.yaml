@@ -104,6 +104,9 @@ components:
     - name: opsdata-mcp
       namespace: opspilot
       path: services/opsdata_mcp/chart
+    - name: action-mcp
+      namespace: opspilot
+      path: services/action_mcp/chart
     - name: agent-tools
       namespace: kagent
       path: agents/tools

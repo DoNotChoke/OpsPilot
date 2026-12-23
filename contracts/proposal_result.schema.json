@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProposalResult",
+  "description": "Answer of propose_remediation: what the action would change, or why it is refused. Nothing has been changed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["allowed", "reason", "proposal_id", "expires_at", "risk", "dry_run_diff"],
+  "properties": {
+    "allowed": {
+      "type": "boolean",
+      "description": "Whether the action is on the allowlist and Kubernetes accepts it"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Why the action is refused, or what happens next"
+    },
+    "proposal_id": {
+      "type": ["string", "null"],
+      "pattern": "^prop-[0-9a-f]{16}$",
+      "description": "What apply_remediation needs; cannot be guessed"
+    },
+    "expires_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "15 minutes after the proposal, UTC"
+    },
+    "risk": {
+      "enum": ["low", "medium", "high", null]
+    },
+    "dry_run_diff": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "description": "One line per removed (-) and added (+) value; values of environment variables are hidden"
+    }
+  },
+  "if": {"properties": {"allowed": {"const": true}}},
+  "then": {
+    "properties": {
+      "proposal_id": {"type": "string"},
+      "expires_at": {"type": "string"},
+      "risk": {"type": "string"},
+      "dry_run_diff": {"type": "string"}
+    }
+  },
+  "else": {
+    "properties": {
+      "proposal_id": {"type": "null"},
+      "expires_at": {"type": "null"},
+      "risk": {"type": "null"},
+      "dry_run_diff": {"type": "null"}
+    }
+  }
+}
