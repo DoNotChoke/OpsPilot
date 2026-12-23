@@ -12,7 +12,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from opentelemetry.sdk.trace import TracerProvider
 
 from services.common.app import create_app
-from services.common.logs import JsonFormatter
+from services.common.logs import JsonFormatter, configure_logs
 
 
 def server() -> MCPServer:
@@ -86,3 +86,19 @@ def test_logs_outside_a_trace_and_with_an_exception() -> None:
     line = json.loads(JsonFormatter().format(entry))
     assert "trace_id" not in line
     assert "ValueError: boom" in line["exception"]
+
+
+def test_backend_requests_are_not_logged(capsys: pytest.CaptureFixture[str]) -> None:
+    """One tool call makes about twenty queries."""
+    root = logging.getLogger()
+    level, handlers = root.level, root.handlers[:]
+    try:
+        configure_logs("INFO")
+        logging.getLogger("httpx2").info("GET /query")
+        logging.getLogger("services").info("tool call")
+    finally:
+        root.setLevel(level)
+        root.handlers[:] = handlers
+    assert [json.loads(line)["message"] for line in capsys.readouterr().out.splitlines()] == [
+        "tool call"
+    ]

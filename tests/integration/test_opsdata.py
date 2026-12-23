@@ -77,13 +77,16 @@ async def test_healthy_latency_is_resolved_below_100_ms(urls: dict[str, str]) ->
 
 
 def test_an_agent_reaches_the_tool_through_the_gateway(urls: dict[str, str]) -> None:
-    """kagent sends its own key; the request is traced from the agent to Prometheus."""
+    """kagent sends its key but no trace context, so the trace begins at the gateway."""
     prompt = 'CALL get_service_health {"service": "payment"}'
     task = ask(urls["kagent-controller"], "k8s-smoke", prompt)
     assert task["status"]["state"] == "completed"
     assert "server_p99_ms" in answer_text(task)
 
-    query = '{resource.service.name="k8s_smoke"} && {resource.service.name="opsdata-mcp"}'
+    query = (
+        '{resource.service.name="gateway"} >> '
+        '{resource.service.name="opsdata-mcp" && name="tools/call get_service_health"}'
+    )
     start = {"start": str(int(time.time()) - 300), "end": str(int(time.time()) + 60)}
     params = str(httpx2.QueryParams({"q": query, **start}))
     eventually(lambda: http(f"{urls['tempo']}/api/search?{params}").get("traces"))

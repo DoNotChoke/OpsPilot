@@ -193,7 +193,8 @@ Postmortems written by agents are stored in object storage (SeaweedFS S3), and t
 
 ```text
 opsdata-mcp
-  get_service_health(service: str, window: str = "15m") -> {rate, error_ratio, p50_ms, p99_ms, restarts, saturation, anomaly_score}
+  get_service_health(service: str, window: str = "15m") -> {rate, error_ratio, p50_ms, p99_ms, server_p99_ms, restarts, unready_pods,
+      cpu_saturation, memory_saturation, anomaly_score, anomaly_signal}   # p50/p99 as the callers see them
   get_topology(service: str, depth: int = 1) -> {upstream: [..], downstream: [..], edges: [{from, to, calls, p99_ms, error_ratio}]}
   get_recent_changes(service: str | None, since: str = "1h") -> [{ts, kind: deploy|config|flag|scale, target, detail}]
   search_logs(service: str, query: str | None, window: str = "15m", limit: int = 50) -> [{ts, level, template_id, message}]
@@ -247,11 +248,15 @@ Safety model of `action-mcp`:
   "incident_id": "inc-20261221-0007",
   "action": {"kind": "toggle_flag", "target": {"namespace": "shop", "kind": "ConfigMap", "name": "flagd-config"},
              "params": {"flag": "paymentFailure", "value": "off"}},
+  "proposal_id": "...",
+  "reason": "...",
   "dry_run_diff": "...",
   "risk": "low",
   "requires_approval": true
 }
 ```
+
+If no allowed action helps, `action` is only `{"kind": "none"}` or `{"kind": "escalate"}`, with `requires_approval: false`. These are outcomes, never executed. The binding definitions are the JSON schemas in `contracts/`.
 
 Enum `fault_type`: `latency | error_rate | crashloop | oom | cpu_saturation | bad_deploy | dependency_down | cache_failure | kafka_lag | dns_failure`.
 

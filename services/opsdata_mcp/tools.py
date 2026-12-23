@@ -1,5 +1,6 @@
 """The MCP tools. Descriptions are written for the model: they are all it knows."""
 
+import inspect
 from typing import Annotated
 
 from mcp.server import MCPServer
@@ -31,9 +32,7 @@ Window = Annotated[
 def build_server(health: HealthBackend) -> MCPServer:
     """The opsdata server on the given backends."""
     mcp = MCPServer("opsdata", instructions="Read-only operational data of the shop.")
-    read_only = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
-    @mcp.tool(annotations=read_only)
     async def get_service_health(service: Service, window: Window = "15m") -> ServiceHealth:
         """How a service is doing: traffic, errors, latency, restarts and resource use.
 
@@ -47,4 +46,7 @@ def build_server(health: HealthBackend) -> MCPServer:
         except (UnknownServiceError, BackendError) as err:
             raise ToolError(str(err)) from err
 
+    read_only = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+    for tool in (get_service_health,):  # getdoc removes the indentation
+        mcp.add_tool(tool, description=inspect.getdoc(tool), annotations=read_only)
     return mcp

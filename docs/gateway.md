@@ -5,7 +5,8 @@ One entry point for model, tool and agent traffic. Part of profile `agent`, name
 | Path | Goes to | State |
 |---|---|---|
 | `/v1` | The model, OpenAI chat completions | Stub model until the GPU machine is there (P1-01) |
-| `/mcp` | MCP servers | Reserved, answers 503 (P1-04) |
+| `/mcp/opsdata` | `opsdata-mcp` | Works, see `docs/opsdata-mcp.md` |
+| `/mcp/...` | Other MCP servers | Reserved, answers 503 (P1-05, P1-06) |
 | `/a2a` | Agents | Reserved, answers 503 (P1-09) |
 
 ## How it works

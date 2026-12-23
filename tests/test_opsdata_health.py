@@ -156,3 +156,4 @@ async def test_the_tool_describes_itself() -> None:
         [tool] = (await client.list_tools()).tools
     assert tool.annotations and tool.annotations.read_only_hint
     assert "caller" in (tool.description or "")
+    assert "  " not in (tool.description or "")  # indentation costs tokens
