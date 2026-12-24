@@ -24,7 +24,7 @@ from tests.integration.support import eventually, gateway_key, http, kubectl_jso
 
 pytestmark = pytest.mark.integration
 
-START = datetime(2026, 12, 24, 10, 0, tzinfo=UTC)
+START = datetime.now(UTC).replace(microsecond=0) - timedelta(minutes=4)
 CALLS = {("checkout", "payment"), ("frontend", "checkout")}
 AT_ONCE = timedelta(0)
 
@@ -88,6 +88,16 @@ async def test_repeats_restarts_and_late_alerts_stay_one_incident(database: str)
     assert re.fullmatch(r"inc-\d{8}-0001", record.id)
     assert [a.service for a in record.alerts] == ["payment", "checkout", "frontend", "payment"]
     assert record.alerts[0].ends_at == START + timedelta(seconds=200)
+
+
+async def test_an_alert_that_was_over_long_ago_opens_nothing(database: str) -> None:
+    """Prometheus repeats ended alerts for a while; the bridge may have been down before."""
+    store = PostgresStore(database)
+    assert await store.receive([alert("payment", 0, 60)], CALLS) == []  # over for 3 minutes
+    [opened] = await store.receive([alert("payment", 0, 200)], CALLS)  # over for 40 seconds
+    await store.receive([alert("checkout", 0, 60), alert("checkout", 10)], CALLS)
+    record = await only(store)
+    assert (record.id, len(record.alerts)) == (opened, 2)
 
 
 async def test_two_faults_are_two_incidents_until_an_alert_links_them(database: str) -> None:

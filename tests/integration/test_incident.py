@@ -1,11 +1,10 @@
-"""One incident from the alerts to the postmortem: real fault, real agents, real model (P1-07)."""
+"""One incident from the alerts to the postmortem: real fault, agents and model (P1-07, P1-09)."""
 
 import json
 import re
 import subprocess
-import time
-import uuid
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +12,7 @@ import pytest
 
 from evals.reports import report_in
 from evals.scorer import REPORT
+from services.alert_bridge.store import OPEN_FOR, WINDOW
 from target.injector import KindCluster, TruthStore, inject, load_scenario
 from tests.integration.a2a import (
     answer_text,
@@ -24,13 +24,14 @@ from tests.integration.a2a import (
     results,
     send,
 )
-from tests.integration.incidents import incident_text, no_model, shop_alerts
-from tests.integration.support import KUBECTL, eventually, kubectl_json, port_forward
+from tests.integration.incidents import no_model, shop_alerts
+from tests.integration.support import KUBECTL, eventually, http, kubectl_json, port_forward
 
 pytestmark = pytest.mark.integration
 
 COMMANDER = "incident-commander"
 FLAG = "paymentFailure"
+UI_USER = "admin@kagent.dev"
 
 
 @pytest.fixture(scope="module")
@@ -52,27 +53,76 @@ def child_answer(task: dict[str, Any], agent: str) -> str:
     return str(found[-1]["result"])
 
 
+def incidents() -> list[dict[str, Any]]:
+    """What alert-bridge knows. Its pod is restarted in these tests, so connect each time."""
+    with port_forward("opspilot", {"alert-bridge": 8000}) as urls:
+        found: list[dict[str, Any]] = http(f"{urls['alert-bridge']}/incidents")
+    return found
+
+
+def quiet() -> bool:
+    """Whether a new alert would open a new incident."""
+    now = datetime.now(UTC)
+    for incident in incidents():
+        if now - datetime.fromisoformat(incident["opened_at"]) < OPEN_FOR:
+            ends = [alert["ends_at"] for alert in incident["alerts"]]
+            if None in ends or now - max(map(datetime.fromisoformat, ends)) < WINDOW:
+                return False
+    return True
+
+
+def sessions(kagent: str) -> set[str]:
+    """The commander's sessions that the kagent UI lists."""
+    url = f"{kagent}/api/sessions/agent/kagent/{COMMANDER}"
+    return {found["id"] for found in http(url, headers={"X-User-Id": UI_USER})["data"] or []}
+
+
+def restart_bridge() -> None:
+    """Kill the pod and wait for the next one."""
+    command = [*KUBECTL, "-n", "opspilot"]
+    label = "app.kubernetes.io/name=alert-bridge"
+    subprocess.run([*command, "delete", "pod", "-l", label], check=True, capture_output=True)
+    wait = ["rollout", "status", "deploy/alert-bridge", "--timeout=60s"]
+    subprocess.run([*command, *wait], check=True, capture_output=True)
+
+
 def during_a_payment_failure(
-    urls: dict[str, str], truth: Path, handle: Callable[[str, str], None]
+    urls: dict[str, str], truth: Path, handle: Callable[[str, dict[str, Any]], None]
 ) -> None:
-    """Switch the flag on and give the incident to `handle`, with its id and its text."""
+    """Switch the flag on and wait until the commander, started by the alerts, asks for approval.
+
+    alert-bridge is killed while it collects alerts, and again when the task exists.
+    """
     if TruthStore().active.exists():
         pytest.skip("a fault is already active (make chaos-stop)")
-    alertmanager, incident = urls["kps-alertmanager"], f"inc-test-{uuid.uuid4().hex[:6]}"
-    eventually(lambda: not shop_alerts(alertmanager), timeout=300)  # of an earlier fault
+    kagent = urls["kagent-controller"]
+    eventually(lambda: not shop_alerts(urls["kps-alertmanager"]), timeout=300)
+    eventually(quiet, timeout=300)
+    before, sessions_before = {found["id"] for found in incidents()}, sessions(kagent)
+
+    def new() -> list[dict[str, Any]]:
+        """Incidents of this fault."""
+        return [found for found in incidents() if found["id"] not in before]
 
     def observe(_: float) -> None:
         """Runs instead of sleeping, while the fault is active."""
-        eventually(lambda: shop_alerts(alertmanager), timeout=240)
-        time.sleep(15)  # alerts of one fault do not come at the same moment
-        handle(incident, incident_text(incident, shop_alerts(alertmanager)))
+        eventually(new, timeout=240)
+        restart_bridge()
+        eventually(lambda: new()[0]["task_id"], timeout=240)
+        restart_bridge()
+        eventually(lambda: new()[0]["state"] not in ("sending", "investigating"), timeout=300)
+        [incident] = new()
+        assert incident["state"] == "paused"
+        params = {"id": incident["task_id"]}
+        handle(incident["id"], call(kagent, COMMANDER, "tasks/get", params, UI_USER))
 
     inject(load_scenario("S06"), 1800, KindCluster(), TruthStore(truth), sleep=observe)
+    [incident] = new()
+    assert sessions(kagent) - sessions_before == {incident["context_id"]}
 
 
-def paused_before_the_change(urls: dict[str, str], incident: str, text: str) -> dict[str, Any]:
-    """Ask the commander; it must stop at the approval with a valid report and nothing changed."""
-    paused = ask(urls["kagent-controller"], COMMANDER, text)
+def check_before_the_change(paused: dict[str, Any], incident: str) -> None:
+    """The commander stopped at the approval, with a valid report and nothing changed."""
     assert paused["status"]["state"] == "input-required", answer_text(paused)
     [waiting] = pending_calls(paused)
     assert waiting["name"] == "apply_remediation"
@@ -80,22 +130,21 @@ def paused_before_the_change(urls: dict[str, str], incident: str, text: str) -> 
     assert REPORT.is_valid(report), report
     assert report and report["incident_id"] == incident
     assert KindCluster().get_flag(FLAG) != "off"
-    return paused
 
 
 def test_an_approved_fix_ends_the_incident(urls: dict[str, str], tmp_path: Path) -> None:
     """The acceptance of P1-07, from the alerts to the stored postmortem."""
 
-    def handle(incident: str, text: str) -> None:
+    def handle(incident: str, paused: dict[str, Any]) -> None:
         """Approve, then look at the shop itself and not only at what the agents say."""
-        paused = paused_before_the_change(urls, incident, text)
-        done = decide(urls["kagent-controller"], COMMANDER, paused, "approve")
+        check_before_the_change(paused, incident)
+        done = decide(urls["kagent-controller"], COMMANDER, paused, "approve", UI_USER)
         print(answer_text(done))
         assert done["status"]["state"] == "completed"
         assert KindCluster().get_flag(FLAG) == "off"
 
         child, task = child_tasks(paused)[0]
-        fixed = call(urls["kagent-controller"], child, "tasks/get", {"id": task["id"]})
+        fixed = call(urls["kagent-controller"], child, "tasks/get", {"id": task["id"]}, UI_USER)
         assert '"recovered": true' in json.dumps(results(fixed, "verify_slo"))
 
         if not results(done, "kagent__NS__postmortem_agent"):
@@ -112,15 +161,15 @@ def test_an_approved_fix_ends_the_incident(urls: dict[str, str], tmp_path: Path)
 def test_a_rejected_fix_changes_nothing(urls: dict[str, str], tmp_path: Path) -> None:
     """Neither at once nor later: the task of the child is closed too (L5)."""
 
-    def handle(incident: str, text: str) -> None:
+    def handle(incident: str, paused: dict[str, Any]) -> None:
         """Reject, then compare the shop with the state before."""
-        paused = paused_before_the_change(urls, incident, text)
-        done = decide(urls["kagent-controller"], COMMANDER, paused, "reject")
+        check_before_the_change(paused, incident)
+        done = decide(urls["kagent-controller"], COMMANDER, paused, "reject", UI_USER)
         print(answer_text(done))
         assert done["status"]["state"] == "completed"
         assert KindCluster().get_flag(FLAG) != "off"
         for child, task in child_tasks(paused):
-            state = call(urls["kagent-controller"], child, "tasks/get", {"id": task["id"]})
+            state = call(urls["kagent-controller"], child, "tasks/get", {"id": task["id"]}, UI_USER)
             assert state["status"]["state"] == "completed"
 
     during_a_payment_failure(urls, tmp_path, handle)

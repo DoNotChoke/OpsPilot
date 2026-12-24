@@ -86,7 +86,8 @@ class PostgresStore:
         opened = []
         async with self._db.connect() as db:
             await db.execute(LOCK)
-            new = [a for a in {a.key: a for a in alerts}.values() if not await _refresh(db, a)]
+            unknown = [a for a in {a.key: a for a in alerts}.values() if not await _refresh(db, a)]
+            new = [a for a in unknown if not await _long_over(db, a)]
             if not new:
                 return []
             sent, known = await self._open(db)
@@ -149,6 +150,13 @@ async def _refresh(db: psycopg.AsyncConnection[Row], alert: Alert) -> bool:
         (alert.ends_at, alert.summary, alert.severity, *alert.key),
     )
     return cursor.rowcount > 0
+
+
+async def _long_over(db: psycopg.AsyncConnection[Row], alert: Alert) -> bool:
+    """Prometheus repeats ended alerts for a while. One that is news now is no incident any more."""
+    cursor = await db.execute("SELECT now() - %s::timestamptz > %s", (alert.ends_at, WINDOW))
+    row = await cursor.fetchone()
+    return bool(row and row[0])
 
 
 async def _create(db: psycopg.AsyncConnection[Row]) -> str:

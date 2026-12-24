@@ -36,7 +36,7 @@ make test-int            # sends OTLP through the Collector and checks every bac
 - **Metric labels:** `service.name` becomes both `job` and `service_name`.
 
 ## Alerts of the shop
-`observability/rules/shop.yaml`. Every alert has the labels `service`, `signal`, `severity` and `namespace="shop"`. Nothing in an alert tells that a fault was injected. Prometheus evaluates every 30 s and sends firing alerts to Alertmanager, which has no receiver yet; `alert-bridge` will be the first (P1-09).
+`observability/rules/shop.yaml`. Every alert has the labels `service`, `signal`, `severity` and `namespace="shop"`. Nothing in an alert tells that a fault was injected. Prometheus evaluates every 30 s and sends firing alerts to Alertmanager. In profile `agent` that passes them on to `alert-bridge`, which starts the commander (`docs/alert-bridge.md`).
 
 | Alert | `signal` | Fires when | Severity |
 |---|---|---|---|

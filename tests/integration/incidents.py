@@ -1,9 +1,12 @@
 """The shop's alerts as an incident, for tests with real faults and the real model."""
 
 import urllib.error
+from datetime import datetime
 from typing import Any
 
 from llm.client import Settings
+from services.alert_bridge import grouping
+from services.alert_bridge.grouping import Alert
 from tests.integration.support import http
 
 
@@ -27,7 +30,15 @@ def shop_alerts(alertmanager: str) -> list[dict[str, Any]]:
 
 
 def incident_text(incident_id: str, alerts: list[dict[str, Any]]) -> str:
-    """The incident as text, about as alert-bridge will send it (P1-09)."""
-    start = min(a["startsAt"] for a in alerts)
-    lines = [f"- {a['labels']['alertname']}: {a['annotations']['summary']}" for a in alerts]
-    return "\n".join([f"Incident {incident_id}", f"Started: {start}", "Alerts:", *lines])
+    """The alerts of Alertmanager's API as the text that alert-bridge sends."""
+    found = [
+        Alert(
+            name=a["labels"]["alertname"],
+            service=a["labels"]["service"],
+            severity=a["labels"]["severity"],
+            summary=a["annotations"]["summary"],
+            starts_at=datetime.fromisoformat(a["startsAt"]),
+        )
+        for a in alerts
+    ]
+    return grouping.incident_text(incident_id, found)

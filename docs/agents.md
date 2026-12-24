@@ -22,10 +22,12 @@ incident-commander
 ```
 The commander passes the report on inside its request, since an agent sees only what is written to it. It takes about 15 to 20 seconds to the approval. After a yes it takes two to four minutes, nearly all of it waiting for the metrics.
 
-**Do not believe the text.** A small model can claim that something was approved or has recovered. What really happened is in the timeline of `action-mcp` and in the tool results of the task (`results` in `tests/integration/a2a.py`), and `alert-bridge` and the evals must read it there.
+`alert-bridge` starts the commander by itself when alerts fire (`docs/alert-bridge.md`).
+
+**Do not believe the text.** A small model can claim that something was approved or has recovered. What really happened is in the timeline of `action-mcp` and in the tool results of the task (`results` in `tests/integration/a2a.py`), and the evals must read it there.
 
 ## Approve or reject
-In the kagent UI (`kubectl -n kagent port-forward svc/kagent-ui 8080`): open `incident-commander`, send the incident, wait for "Approval required". Next to the buttons is only the `proposal_id`. Look up what it would change first (L14): `kubectl -n opspilot logs deploy/action-mcp | grep <proposal_id>`. Over A2A: `decide` in `tests/integration/a2a.py`, described in `agents/README.md`.
+In the kagent UI (`kubectl -n kagent port-forward svc/kagent-ui 8080`): open `incident-commander`, then the session that `alert-bridge` started, or send an incident yourself, and wait for "Approval required". Next to the buttons is only the `proposal_id`. Look up what it would change first (L14): `kubectl -n opspilot logs deploy/action-mcp | grep <proposal_id>`. Over A2A: `decide` in `tests/integration/a2a.py`, described in `agents/README.md`.
 
 What keeps a change from happening without a person:
 - `requireApproval` is written by the template, for every agent that has `apply_remediation`. No value can leave it out.

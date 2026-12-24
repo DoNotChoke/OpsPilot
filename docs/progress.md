@@ -158,7 +158,7 @@
 - Pure grouping: two alerts belong together if one service calls the other (or is the same) and they are less than 2 minutes apart. Everything that is linked is one incident, in any order.
 - Postgres keeps alerts and incidents. An alert is known by its fingerprint and start, so a repeated webhook changes nothing.
 - Wait until no alert came for 45 s, at most 2 minutes, then start one task of the commander at a time. Later alerts still join the incident.
-- The A2A context id is made from the incident id. Before sending, ask kagent whether that context already has a task: a restart neither loses nor repeats an incident.
+- Every incident gets its A2A context id before the first call. Before sending, ask kagent whether that context already has a task: a restart neither loses nor repeats an incident.
 - `/a2a/incident-commander` on the gateway, only for the key of `alert-bridge`; the NetworkPolicy lets the gateway reach the controller.
 - An `AlertmanagerConfig` in `shop` sends the alerts, so the route comes and goes with the profile `agent`.
 - Test restarts and repeats with real Postgres and kagent and the stub agent, then S06 with the real one.

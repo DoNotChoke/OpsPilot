@@ -10,7 +10,8 @@ One entry point for model, tool and agent traffic. Part of profile `agent`, name
 | `/mcp/action` | `action-mcp` | Works, see `docs/action-mcp.md` |
 | `/mcp/rag` | `rag-mcp` | Works, see `docs/rag-mcp.md` |
 | `/mcp/...` | Anything else | Answers 503 |
-| `/a2a` | Agents | Reserved, answers 503 (P1-09) |
+| `/a2a/incident-commander` | The commander, through the kagent controller | Works, only for `alert-bridge`, see `docs/alert-bridge.md` |
+| `/a2a/...` | Other agents | Answers 503 |
 
 ## How it works
 Everything is Kubernetes objects in git:
@@ -34,6 +35,8 @@ Keys and the rate limit are attached to the Gateway itself, so they also apply t
 **Rate limit.** 120 requests per minute for each client. Above that the client gets 429; other clients are not affected.
 
 **Tool rules.** Only `remediation-agent` can see and call `apply_remediation` (policy `action-tools`, ADR 0006). The policy lists the tools that others may use, so a new tool of `action-mcp` must be added there. A refused call gets status 400 and `unknown resource`.
+
+**Agent rules.** Only `alert-bridge` may use `/a2a` (policy `a2a-clients`), all others get 403. Whoever may send a message to an agent can also approve its calls, and agents hold the key `kagent`. The route rewrites the path, so the rest of the controller's API cannot be reached.
 
 **Timeouts.** The gateway waits 10 seconds for an MCP server, and 11 minutes for `action-mcp`, because `verify_slo` waits.
 
