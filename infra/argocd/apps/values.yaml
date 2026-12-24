@@ -38,6 +38,9 @@ components:
     - name: dashboards
       namespace: observability
       path: observability/dashboards
+    - name: alert-rules
+      namespace: observability
+      path: observability/rules
     - name: otel-demo
       namespace: shop
       chartRepo: https://open-telemetry.github.io/opentelemetry-helm-charts

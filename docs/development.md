@@ -3,7 +3,7 @@
 ## Requirements
 - macOS arm64, OrbStack (VM ≥ 14 GiB, see `docs/local-setup.md` from P0-03)
 - `uv` (Python 3.12 is installed by uv according to `.python-version`)
-- `gitleaks`, `actionlint`, `shellcheck` (`brew install gitleaks actionlint shellcheck`)
+- `gitleaks`, `actionlint`, `shellcheck`, `promtool` (`brew install gitleaks actionlint shellcheck prometheus`)
 - `kind`, `kubectl`, `helm` (used from P0-03)
 
 ## Getting started

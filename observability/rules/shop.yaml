@@ -1,0 +1,116 @@
+# Alerts about the services of the shop. docs/observability.md explains the limits.
+# Every alert has the labels service, signal, severity and namespace; alert-bridge groups by them.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: shop, namespace: observability}
+spec:
+  groups:
+    - name: shop-signals   # in this order: later rules use earlier ones
+      rules:
+        # Also services whose pods are gone. The service graph itself knows no namespaces.
+        - record: shop:service:known
+          expr: |
+            group by (service) (label_replace(
+              last_over_time(kube_pod_container_info{namespace="shop"}[1h]),
+              "service", "$1", "container", "(.+)"))
+        # Calls to flagd are long streams: always slow, and an error every ten minutes.
+        - record: shop:requests:rate2m
+          expr: |
+            sum by (service) (label_replace(
+              rate(traces_service_graph_request_total{server!="flagd"}[2m]),
+              "service", "$1", "server", "(.+)")) and on (service) shop:service:known
+        - record: shop:request_errors:ratio2m
+          expr: |
+            sum by (service) (label_replace(
+              rate(traces_service_graph_request_failed_total{server!="flagd"}[2m]),
+              "service", "$1", "server", "(.+)")) / (shop:requests:rate2m > 0)
+        # What the callers waited. The spans of a service do not show a slow network in front of it.
+        - record: shop:request_latency_ms:p99_2m
+          expr: |
+            1000 * histogram_quantile(0.99, sum by (service, le) (label_replace(
+              rate(traces_service_graph_request_client_seconds_bucket{server!="flagd"}[2m]),
+              "service", "$1", "server", "(.+)"))) >= 0 and on (service) shop:service:known
+        - record: shop:cpu:saturation1m
+          expr: |
+            max by (service) (label_replace(
+              rate(container_cpu_usage_seconds_total{namespace="shop",container!=""}[1m]),
+              "service", "$1", "container", "(.+)"))
+            / max by (service) (label_replace(
+              kube_pod_container_resource_limits{namespace="shop",resource="cpu"},
+              "service", "$1", "container", "(.+)"))
+        - record: shop:memory:saturation
+          expr: |
+            max by (service) (label_replace(
+              container_memory_working_set_bytes{namespace="shop",container!=""},
+              "service", "$1", "container", "(.+)"))
+            / max by (service) (label_replace(
+              kube_pod_container_resource_limits{namespace="shop",resource="memory"},
+              "service", "$1", "container", "(.+)"))
+        # Usual values: medians, so a fault shorter than half an hour does not change them.
+        - record: shop:requests:usual
+          expr: quantile_over_time(0.5, shop:requests:rate2m[1h] offset 5m)
+        - record: shop:request_latency_ms:usual
+          expr: quantile_over_time(0.5, shop:request_latency_ms:p99_2m[1h] offset 5m)
+        - record: shop:memory:usual
+          expr: quantile_over_time(0.5, shop:memory:saturation[1h] offset 5m)
+        # 1 if traffic can be judged. After a start of Tempo or the collector, all of it is missing.
+        - record: shop:telemetry:ok
+          expr: |
+            min(min_over_time(kube_pod_container_status_ready{namespace="observability",container=~"tempo|opentelemetry-collector"}[5m]))
+            * (time() - max(last_over_time(container_start_time_seconds{namespace="observability",container=~"tempo|opentelemetry-collector"}[5m])) > bool 300)
+
+    - name: shop-alerts
+      rules:
+        - alert: ShopRequestErrors
+          expr: shop:request_errors:ratio2m > 0.05
+          for: 30s
+          labels: {signal: errors, severity: critical, namespace: shop}
+          annotations:
+            summary: "{{ $labels.service }}: {{ $value | humanizePercentage }} of the requests fail"
+        - alert: ShopRequestsSlow
+          expr: shop:request_latency_ms:p99_2m > 200 unless shop:request_latency_ms:p99_2m <= 3 * shop:request_latency_ms:usual
+          for: 30s
+          labels: {signal: latency, severity: warning, namespace: shop}
+          annotations:
+            summary: "{{ $labels.service }}: callers wait {{ $value | printf \"%.0f\" }} ms (p99)"
+        # Requests that hang are in no metric. They only show as requests that are missing.
+        - alert: ShopRequestsMissing
+          expr: |
+            ((shop:requests:rate2m or 0 * shop:requests:usual) / (shop:requests:usual > 0.1) < 0.4)
+            and on () (shop:telemetry:ok == 1)
+          for: 30s
+          labels: {signal: traffic, severity: critical, namespace: shop}
+          annotations:
+            summary: "{{ $labels.service }}: {{ $value | humanizePercentage }} of the usual requests arrive"
+        # Also a new version that cannot start while the old one still serves.
+        - alert: ShopPodsUnavailable
+          expr: |
+            sum by (service) (label_replace(
+              kube_deployment_status_replicas_unavailable{namespace="shop"},
+              "service", "$1", "deployment", "(.+)")) > 0
+          for: 1m
+          labels: {signal: availability, severity: critical, namespace: shop}
+          annotations:
+            summary: "{{ $labels.service }}: {{ $value }} pods are not available"
+        - alert: ShopContainerRestarted
+          expr: |
+            sum by (service) (label_replace(
+              max_over_time(kube_pod_container_status_restarts_total{namespace="shop"}[3m])
+              - min_over_time(kube_pod_container_status_restarts_total{namespace="shop"}[3m]),
+              "service", "$1", "container", "(.+)")) > 0
+          labels: {signal: restarts, severity: warning, namespace: shop}
+          annotations:
+            summary: "{{ $labels.service }}: {{ $value }} restarts in 3 minutes"
+        - alert: ShopCpuSaturated
+          expr: shop:cpu:saturation1m > 0.8
+          for: 1m
+          labels: {signal: cpu, severity: warning, namespace: shop}
+          annotations:
+            summary: "{{ $labels.service }}: uses {{ $value | humanizePercentage }} of its CPU limit"
+        # Some services always use 85 %. The second part sees a leak before it reaches the limit.
+        - alert: ShopMemorySaturated
+          expr: shop:memory:saturation > 0.95 or (shop:memory:saturation > 0.7 and shop:memory:saturation > 1.5 * shop:memory:usual)
+          for: 1m
+          labels: {signal: memory, severity: warning, namespace: shop}
+          annotations:
+            summary: "{{ $labels.service }}: uses {{ $value | humanizePercentage }} of its memory limit"
