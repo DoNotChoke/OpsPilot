@@ -123,7 +123,7 @@
 
 > Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.
 
-## P1-05 action-mcp — 2026-12-24 (T22 of T22, T23)
+## P1-05 action-mcp — 2026-12-24 (T22, T23)
 **Plan:**
 - ADR 0005 first: which targets and values are allowed, and why.
 - The allowlist as strict types. Every input reaches it, so that a refusal has a reason and an audit line.
@@ -131,10 +131,12 @@
 - Proposals in the shared Postgres, 15 minutes by its clock.
 - The Role names the same objects as the code; a test compares them.
 - Move the HTTP and Kubernetes clients from `opsdata_mcp` to `services/common`.
+- T23, ADR 0006: apply the stored patch once; the gateway decides who may, and a NetworkPolicy closes the way around it.
+- T23: `verify_slo` judges the rollout and the requests by fixed limits. The timeline comes from the audit events.
 
-**Result so far:** `propose_remediation` returns a real dry-run diff for all four kinds, with a p95 of 15 ms, and the shop stays unchanged. 1500 generated inputs per run find no way to a delete, an exec, another namespace or an unknown flag. The ServiceAccount can patch 13 Deployments and the flag file, and nothing else. Profile `agent` requests 5.90 of 11 GiB. 373 unit and 117 integration tests.
+**Result:** faults S05 and S06 are repaired through the gateway with the key of `remediation-agent`: propose, apply, verify. `verify_slo` reports `currency` as recovered after 60 s and `payment` after 180 s. Expired, used and unknown proposals are refused; of five calls at the same time, one gets the proposal. Other clients neither see nor call `apply_remediation`, and pods cannot reach the server directly. 1500 generated inputs per run find no way around the allowlist. Proposing takes 15 ms at p95. Profile `agent` requests 5.90 of 11 GiB. 417 unit and 125 integration tests.
 **Evidence:** docs/evidence/P1-05/
-**Notes / tech debt:** T23 must add the gateway route together with the rule for who may apply, and stop pods from calling the server directly. A rollback of a healthy `currency` goes to the broken image of S05, since that is the version before; the person sees it in the diff. `test_hook_blocks_staged_aws_key` failed once and passed 200 repeats; cause unknown.
+**Notes / tech debt:** the gateway gave up on tool calls after 10 seconds; it now waits 11 minutes for `action-mcp`. T29 needs a timeout above 10 minutes in the `RemoteMCPServer` as well, and a Secret with the key of `remediation-agent` in `kagent`. Both wait for T29, so that no agent can apply before `requireApproval` is tested. The first `verify_slo` called S06 recovered while it had just begun, because metrics are late and the first errors get lost in a one-minute window; it now needs a minute and looks at two. A rollback of a healthy `currency` goes to the broken image of S05; the person sees it in the diff. `test_hook_blocks_staged_aws_key` failed once and passed 200 repeats; cause unknown.
 
 ## P1-04 opsdata-mcp — 2026-12-23 (T19, T20, T21)
 **Plan:**

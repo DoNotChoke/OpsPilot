@@ -6,7 +6,8 @@ One entry point for model, tool and agent traffic. Part of profile `agent`, name
 |---|---|---|
 | `/v1` | The model, OpenAI chat completions | Stub model until the GPU machine is there (P1-01) |
 | `/mcp/opsdata` | `opsdata-mcp` | Works, see `docs/opsdata-mcp.md` |
-| `/mcp/...` | Other MCP servers | Reserved, answers 503 (P1-05, P1-06) |
+| `/mcp/action` | `action-mcp` | Works, see `docs/action-mcp.md` |
+| `/mcp/...` | Other MCP servers | Reserved, answers 503 (P1-06) |
 | `/a2a` | Agents | Reserved, answers 503 (P1-09) |
 
 ## How it works
@@ -26,6 +27,10 @@ Keys and the rate limit are attached to the Gateway itself, so they also apply t
 **Keys.** Each client has its own: `kagent`, `remediation-agent`, `alert-bridge`, `evals` and `test`. `make up PROFILE=agent` creates them in the Secret `gateway-clients` and never changes existing ones. The list is `GATEWAY_CLIENTS` in `scripts/gitops.py`. Removing a name revokes its key at the next `make up`.
 
 **Rate limit.** 120 requests per minute for each client. Above that the client gets 429; other clients are not affected.
+
+**Tool rules.** Only `remediation-agent` can see and call `apply_remediation` (policy `action-tools`, ADR 0006). The policy lists the tools that others may use, so a new tool of `action-mcp` must be added there. A refused call gets status 400 and `unknown resource`.
+
+**Timeouts.** The gateway waits 10 seconds for an MCP server, and 11 minutes for `action-mcp`, because `verify_slo` waits.
 
 **Masking.** Email addresses, IPv4 addresses, bearer tokens, common API key formats, JWTs and `password=...` pairs become `<EMAIL_ADDRESS>` or `<masked>` before the model sees them. This covers system prompts, messages and tool results.
 

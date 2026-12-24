@@ -85,7 +85,7 @@ After T19, the three MCP servers are independent and can be built in parallel.
 - [x] T20: `get_topology` and `get_recent_changes` (M)
 - [x] T21: `search_logs` and `get_trace_exemplars` → closes **P1-04** (M)
 - [x] T22: `propose_remediation` with allowlist and dry-run (M)
-- [ ] T23: apply, verify, timeline, postmortem → closes **P1-05** (M)
+- [x] T23: apply, verify, timeline, postmortem → closes **P1-05** (M)
 - [ ] T24: pgvector, runbooks and `search_runbook` (M)
 - [ ] T25: `similar_incidents` and the recall test → closes **P1-06** (S)
 - [ ] T26: `llm/` scripts and `make llm-smoke`, tested on the stub (M)

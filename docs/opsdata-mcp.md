@@ -74,4 +74,4 @@ Metrics at `/metrics`: `mcp_tool_duration_seconds{tool,outcome}`. Each call writ
 - When a service is gone completely, the service graph has no calls to it. It then shows as lost traffic (`rate`), while the errors appear at its callers.
 - `cpu_saturation` is only known for services with a CPU limit: `ad` and `recommendation`.
 - Metrics arrive up to a minute late. Short windows (under 3m) may be empty.
-- The server itself does not check keys. The gateway does, but a pod in the cluster can call the server directly. Acceptable for read-only data; `action-mcp` must close this (P1-05).
+- The server itself does not check keys. The gateway does, but a pod in the cluster can call the server directly. Acceptable for read-only data; `action-mcp` has a NetworkPolicy.

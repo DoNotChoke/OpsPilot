@@ -122,7 +122,7 @@ gantt
 - **Work:** FastAPI + MCP SDK; interfaces `HealthBackend`, `TopologyBackend`, `LogBackend`, `TraceBackend`, `ChangeBackend` with v1 implementations (PromQL RED, Tempo service graph, LogQL, TraceQL, rollout history + differences between snapshots of Deployments and the flagd ConfigMap); short cache (TTL 15s); Helm chart; `RemoteMCPServer` pointing through gateway `/mcp`.
 - **Acceptance:** unit + integration tests (`make test-int`) against the real shop; p95 latency per tool < 500 ms locally; output matches the JSON schemas in `contracts/`.
 
-### [ ] P1-05 `action-mcp` (allowlist + dry-run + audit)
+### [x] P1-05 `action-mcp` (allowlist + dry-run + audit)
 - **Goal:** safe actions per PROJECT §6.2.
 - **Depends on:** P1-03
 - **Work:** `propose_remediation` (validate allowlist, server-side dry-run, return diff, store proposal with TTL), `apply_remediation`, `verify_slo`, `get_incident_timeline`, `write_postmortem` (writes to S3 object storage — SeaweedFS, or a temp directory if not available yet); ServiceAccount + Role scoped to `shop` only; JSON audit log.

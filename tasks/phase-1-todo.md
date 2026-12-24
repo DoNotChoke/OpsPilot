@@ -211,15 +211,15 @@
 **Description:** `apply_remediation` accepts only a valid, unexpired, unused proposal. Add `verify_slo`, `get_incident_timeline`, `write_postmortem` (volume for now, SeaweedFS in Phase 2), audit log and the gateway rule for who may apply.
 
 **Acceptance criteria:**
-- [ ] `toggle_flag` takes effect within seconds, or `verify_slo` waits for it: the kubelet can take a minute to pass a ConfigMap change to flagd
-- [ ] `verify_slo` also checks the rollout, because S05 fails no requests
-- [ ] After S05, propose and apply roll `currency` back, and `verify_slo` reports recovery
-- [ ] Expired, reused and unknown proposals are refused; every call leaves an audit line
-- [ ] Any client key other than `remediation-agent`'s is refused `apply_remediation` at the gateway
+- [x] `toggle_flag` takes effect within seconds, or `verify_slo` waits for it: the kubelet can take a minute to pass a ConfigMap change to flagd
+- [x] `verify_slo` also checks the rollout, because S05 fails no requests
+- [x] After S05, propose and apply roll `currency` back, and `verify_slo` reports recovery
+- [x] Expired, reused and unknown proposals are refused; every call leaves an audit line
+- [x] Any client key other than `remediation-agent`'s is refused `apply_remediation` at the gateway
 
 **Verification:**
-- [ ] `make test-int`
-- [ ] `docs/evidence/P1-05/`
+- [x] `make test-int`
+- [x] `docs/evidence/P1-05/`
 
 **Depends on:** T22; T15 for S05
 **Files:** `services/action_mcp/`, `gateway/*.yaml`, `docs/action-mcp.md`, tests
