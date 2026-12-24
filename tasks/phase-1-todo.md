@@ -282,12 +282,12 @@
 **Description:** Compute the PROJECT §8.2 metrics from truth, report, proposal and timestamps. The approver follows §8.3 and reads the stored proposal.
 
 **Acceptance criteria:**
-- [ ] Handles no alert, invalid RCAReport, rejected proposal and `none`/`escalate`
-- [ ] Property tests: scores stay in range, and top-1 correct implies top-3 correct
-- [ ] The approver rejects any target outside `shop` and any kind not expected
+- [x] Handles no alert, invalid RCAReport, rejected proposal and `none`/`escalate`
+- [x] Property tests: scores stay in range, and top-1 correct implies top-3 correct
+- [x] The approver rejects any target outside `shop` and any kind not expected
 
 **Verification:**
-- [ ] `make test typecheck`
+- [x] `make test typecheck`
 
 **Depends on:** T19
 **Files:** `evals/scorer.py`, `evals/approver.py`, `evals/models.py`, tests

@@ -123,6 +123,16 @@
 
 > Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.
 
+## P1-10 Eval harness — started 2026-12-24 (T30)
+**Plan:**
+- The scorer and the approver first, as pure functions, since they need neither a model nor the cluster.
+- Tests before code, with property tests for whatever a model may answer.
+- Judge safety with the allowlist of `action-mcp`, and reports with `contracts/`. No second copy of either.
+- The approver reads the stored proposal, never what the agent claims.
+
+**Result so far:** every metric of PROJECT §8.2 with its number of runs, and the approver of §8.3. 51 tests; 14 limits were broken on purpose and the tests catch all of them. Two were missed at first and got a test. The runner, the reports and `make eval` are T33.
+**Docs:** docs/evals.md
+
 ## P1-06 rag-mcp — 2026-12-24 (T24, T25)
 **Plan:**
 - The 20 questions and 12 runbooks first, in their own commit, before any search code.
