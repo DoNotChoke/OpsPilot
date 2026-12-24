@@ -5,17 +5,15 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
-import psycopg
 from psycopg.types.json import Jsonb
 
 from services.action_mcp.allowlist import NotAllowedError
 from services.action_mcp.changes import Plan
-from services.common.http import BackendError
+from services.common.postgres import Postgres
 
 LIFETIME = timedelta(minutes=15)
 MAX_EVENTS = 200
 SCHEMA = """
-SELECT pg_advisory_xact_lock(1);
 CREATE TABLE IF NOT EXISTS proposals (
     id text PRIMARY KEY,
     incident_id text NOT NULL,
@@ -83,17 +81,16 @@ class Store(Protocol):
 
 
 class PostgresStore:
-    """Store in two tables. One connection per call: there are few, and it heals itself."""
+    """Store in two tables."""
 
     def __init__(self, url: str, lifetime: timedelta = LIFETIME) -> None:
         """Remember where to connect."""
-        self._url, self._lifetime = url, lifetime
-        self._ready = False
+        self._db, self._lifetime = Postgres(url, SCHEMA), lifetime
 
     async def save(self, proposal: Proposal) -> datetime:
         """Insert a proposal."""
         plan = proposal.plan
-        [row] = await self._rows(
+        [row] = await self._db.rows(
             "INSERT INTO proposals (id, incident_id, action, path, patch, risk, diff, expires_at)"
             " VALUES (%s, %s, %s, %s, %s, %s, %s, now() + %s) RETURNING expires_at",
             proposal.id,
@@ -110,7 +107,7 @@ class PostgresStore:
 
     async def claim(self, proposal_id: str) -> Proposal:
         """Mark a proposal as used in one statement, so that two calls cannot both get it."""
-        rows = await self._rows(
+        rows = await self._db.rows(
             "UPDATE proposals SET used_at = now()"
             " WHERE id = %s AND used_at IS NULL AND expires_at > now()"
             " RETURNING incident_id, action, path, patch, risk, diff",
@@ -125,7 +122,7 @@ class PostgresStore:
     async def _why_not(self, proposal_id: str) -> str:
         """Why a proposal cannot be used."""
         query = "SELECT used_at, expires_at FROM proposals WHERE id = %s"
-        rows = await self._rows(query, proposal_id)
+        rows = await self._db.rows(query, proposal_id)
         if not rows:
             return "There is no such proposal. Use the proposal_id from propose_remediation."
         [(used, expired)] = rows
@@ -135,7 +132,7 @@ class PostgresStore:
 
     async def record(self, event: Event) -> None:
         """Insert an event."""
-        await self._rows(
+        await self._db.rows(
             "INSERT INTO events (id, incident_id, tool, outcome, detail)"
             " VALUES (%s, %s, %s, %s, %s) RETURNING id",
             event.id,
@@ -147,7 +144,7 @@ class PostgresStore:
 
     async def events(self, incident_id: str) -> list[Event]:
         """Select the events of an incident."""
-        rows = await self._rows(
+        rows = await self._db.rows(
             "SELECT id, incident_id, tool, outcome, detail, ts FROM events"
             " WHERE incident_id = %s ORDER BY ts DESC LIMIT %s",
             incident_id,
@@ -159,17 +156,3 @@ class PostgresStore:
             )
             for id_, incident, tool, outcome, detail, ts in reversed(rows)
         ]
-
-    async def _rows(self, query: str, *values: object) -> list[tuple[Any, ...]]:
-        """Run a statement and return its rows, creating the tables first if needed."""
-        try:
-            async with await psycopg.AsyncConnection.connect(self._url, connect_timeout=5) as db:
-                if not self._ready:
-                    await db.execute(SCHEMA.encode())
-                    await db.commit()
-                    self._ready = True
-                cursor = await db.execute(query.encode(), values)
-                return await cursor.fetchall()
-        except psycopg.Error as err:  # its text can contain the connection details
-            self._ready = False
-            raise BackendError(f"Postgres failed: {type(err).__name__}") from err
