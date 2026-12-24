@@ -119,7 +119,7 @@ components:
     - name: agents
       namespace: kagent
       path: agents/chart
-    - name: smoke-agents   # the approval agents go away with P1-07
+    - name: smoke-agents
       namespace: kagent
       path: agents/smoke
   data: []

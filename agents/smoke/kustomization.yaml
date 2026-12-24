@@ -1,6 +1,4 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: kagent
-resources: [k8s-smoke.yaml, stub.yaml, approval.yaml, notes.yaml]
-configMapGenerator:   # the name changes with the code, which restarts the pod
-  - {name: notes, files: [notes.py]}
+resources: [k8s-smoke.yaml, stub.yaml]

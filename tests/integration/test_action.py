@@ -215,8 +215,9 @@ def test_pods_cannot_go_around_the_gateway() -> None:
     )
 
     def status(service: str) -> subprocess.CompletedProcess[str]:
-        """Ask a service from a pod in kagent's namespace."""
-        command = [*KUBECTL, "-n", "kagent", "exec", "deploy/notes", "--", "python", "-c", code]
+        """Ask a service from a pod next to the gateway."""
+        pod = [*KUBECTL, "-n", "agentgateway", "exec", "deploy/stub-llm", "--"]
+        command = [*pod, "python", "-c", code]
         return subprocess.run([*command, service], capture_output=True, text=True, check=False)
 
     assert status("opsdata-mcp").stdout.strip() == "200"

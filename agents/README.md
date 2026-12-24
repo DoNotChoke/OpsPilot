@@ -5,10 +5,10 @@ kagent 0.10.7 runs the agents (ADR 0004). Part of profile `agent`, namespace `ka
 | What | Where |
 |---|---|
 | kagent: controller, UI, Kubernetes tools | `agents/values/kagent.yaml` |
-| `triage-agent`, `rca-agent`: what they do and how to change them is in `docs/agents.md` | `agents/chart/`, prompts in `agents/prompts/` |
+| The five agents of OpsPilot: what they do and how to change them is in `docs/agents.md` | `agents/chart/`, prompts in `agents/prompts/` |
 | Database, shared with later components | `infra/k8s/postgres/` |
 | `k8s-smoke`: read-only questions about the shop, answered by the real model | `agents/smoke/k8s-smoke.yaml` |
-| `stub-smoke` (same tools), `approval-parent`, `approval-child`, `notes`: for tests, on the stub model, until P1-07 | `agents/smoke/` |
+| `stub-smoke`: the same tools, for tests on the stub model | `agents/smoke/stub.yaml` |
 
 An agent is an `Agent` object. The controller turns it into a Deployment, a Service and a ServiceAccount of the same name. The agent calls the model through the gateway, and tools through an MCP server.
 
@@ -17,7 +17,7 @@ kubectl -n kagent get agents,remotemcpservers,modelconfigs
 kubectl -n kagent port-forward svc/kagent-ui 8080     # http://localhost:8080
 ```
 
-`make up PROFILE=agent` creates three Secrets and keeps existing values: `postgres-roles` (a password per role), `kagent-database` (URL for the controller) and `kagent-model` (kagent's gateway key).
+`make up PROFILE=agent` creates four Secrets and keeps existing values: `postgres-roles` (a password per role), `kagent-database` (URL for the controller), `kagent-model` (kagent's gateway key) and `remediation-key` (the only gateway key that may apply a change).
 
 ## What an agent may do
 Kubernetes calls are made by the tools server, so the ServiceAccount `kagent-tools` sets the limit for every agent that uses it:
@@ -45,7 +45,7 @@ From `kubectl explain` on the installed version, API `kagent.dev/v1alpha2`. Only
 | `declarative.tools[].mcpServer.toolNames` | Allowlist of its tools |
 | `declarative.tools[].mcpServer.requireApproval` | Tools that pause for a human; each must also be in `toolNames` |
 | `declarative.tools[].agent.{name,namespace}` | A child agent |
-| `declarative.tools[].isolateSessions` | A new child session for every call |
+| `declarative.tools[].isolateSessions` | A new child session for every call. We always set it, see Limitations |
 | `declarative.context.compaction`, `memory` | Shorten long conversations; long-term memory |
 | `declarative.deployment.{resources,env,labels,serviceAccountName,replicas}` | The agent's pod. Without `resources` it requests 384 Mi |
 | `declarative.a2aConfig.skills[]` | Skills listed in the agent card |
@@ -68,7 +68,7 @@ The result is a task. `status.state` is `completed`, `failed` or `input-required
 **2. A call needs approval.** The state is `input-required`, and `status.message.parts[]` has one entry per waiting call:
 ```json
 {"kind": "data", "data": {"name": "adk_request_confirmation", "id": "...", "args": {
-  "originalFunctionCall": {"name": "write_note", "args": {"text": "..."}, "id": "<call id>"},
+  "originalFunctionCall": {"name": "apply_remediation", "args": {"proposal_id": "..."}, "id": "<call id>"},
   "toolConfirmation": {"hint": "...", "confirmed": false, "payload": null}}}}
 ```
 If the call belongs to a **child agent**, `originalFunctionCall` is the call to the child, and the child's own call is in `toolConfirmation.payload.hitl_parts[].originalFunctionCall`. An approver must check that one.
@@ -81,10 +81,11 @@ If the call belongs to a **child agent**, `originalFunctionCall` is the call to 
 
 **4. Reject at the child too.** The parent passes an approval on to the child, but not a rejection: the parent's task ends, while the child's task stays `input-required` and could still be approved later. So send the rejection to the child first, with `task_id` and `context_id` from `toolConfirmation.payload`, then to the parent. `decide` in `tests/integration/a2a.py` does this. kagent's own documentation says otherwise; the Go runtime behaves as described here.
 
-Names of tools as the model sees them: an MCP tool keeps its name, a child agent becomes `<namespace>__NS__<agent>` with underscores, for example `kagent__NS__approval_child`.
+Names of tools as the model sees them: an MCP tool keeps its name, a child agent becomes `<namespace>__NS__<agent>` with underscores, for example `kagent__NS__rca_agent`.
 
 ## Limitations
 - Traces hold the full prompts and answers of the agents, unmasked: the gateway masks later, on the way to the model. Tempo is only reachable inside the cluster.
 - **Rejecting in the kagent UI** leaves the child's task open, as described above (L5).
-- The controller does not check who sends a decision: anything in the cluster that reaches port 8083 can approve. P1-07 has to close this.
+- The controller does not check who sends a decision. The NetworkPolicy `kagent-only` lets only pods of its own namespace reach it (L6).
+- By default all calls of a parent share one session of the child, also in different conversations, so an agent would remember earlier incidents. Set `isolateSessions: true`.
 - A new Postgres role is created only on an empty volume. On an existing one run `kubectl -n postgres exec postgres-0 -- bash /docker-entrypoint-initdb.d/roles.sh`.

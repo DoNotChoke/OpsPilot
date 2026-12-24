@@ -12,7 +12,6 @@ from typing import Any
 import pytest
 import yaml
 
-from agents.smoke.notes import Notes
 from tests.stub_llm.server import Handler, reply_to
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -123,33 +122,6 @@ def test_a_tool_call_ends_with_the_right_finish_reason(serve: Any) -> None:
         assert body["choices"][0]["finish_reason"] == reason
 
 
-def test_the_notes_tool_records_that_it_ran(serve: Any) -> None:
-    """GET /notes is the proof that an approved call ran and a rejected one did not."""
-    url = serve(Notes)
-    call = {"name": "write_note", "arguments": {"text": "n1"}}
-    status, body = post(
-        url + "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": call}
-    )
-    assert (status, body["result"]["isError"]) == (200, False)
-    with urllib.request.urlopen(url + "/notes", timeout=5) as response:
-        assert "n1" in json.loads(response.read())
-
-
-def test_the_notes_server_speaks_mcp(serve: Any) -> None:
-    """Handshake, tool list, notifications without a body, and an error for other methods."""
-    url = serve(Notes) + "/mcp"
-    hello = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {}}
-    _, body = post(url, {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": hello})
-    assert body["result"]["protocolVersion"] == "2025-06-18"
-    assert post(url, {"jsonrpc": "2.0", "method": "notifications/initialized"}) == (202, None)
-    _, body = post(url, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
-    assert [tool["name"] for tool in body["result"]["tools"]] == ["write_note"]
-    _, body = post(url, {"jsonrpc": "2.0", "id": 2, "method": "resources/list"})
-    assert body["error"]["code"] == -32601
-    with pytest.raises(urllib.error.HTTPError, match="405"):
-        urllib.request.urlopen(url, timeout=5)
-
-
 def test_the_tools_server_can_only_read_the_shop() -> None:
     """Chaos objects and other namespaces would tell an agent the answer (L4)."""
     tools = kagent_values()["kagent-tools"]
@@ -165,19 +137,6 @@ def test_the_tools_server_can_only_read_the_shop() -> None:
 def test_kagent_manages_only_its_own_namespace() -> None:
     """By default the controller could write everywhere."""
     assert kagent_values()["rbac"]["namespaces"] == ["kagent"]
-
-
-def test_every_tool_that_writes_needs_approval() -> None:
-    """Only the notes tool writes, and only the child agent has it."""
-    specs = agent_specs()
-    gated = {
-        name: server.get("requireApproval")
-        for name, spec in specs.items()
-        for tool in spec["tools"]
-        if (server := tool.get("mcpServer")) and "write_note" in server["toolNames"]
-    }
-    assert gated == {"approval-child": ["write_note"]}
-    assert set(specs) == {"k8s-smoke", "stub-smoke", "approval-child", "approval-parent"}
 
 
 def test_only_the_real_question_goes_to_the_real_model() -> None:

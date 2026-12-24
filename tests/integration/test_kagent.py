@@ -1,17 +1,16 @@
-"""kagent on the real cluster: a tool call through the gateway, permissions and approvals.
+"""kagent on the real cluster: a tool call through the gateway, and permissions.
 
-These agents use the stub model; test_model.py asks the real one.
+It uses the stub model; test_model.py asks the real one, test_incident.py tests approvals.
 """
 
 import json
 import subprocess
-import uuid
 from collections.abc import Iterator
 
 import pytest
 
-from tests.integration.a2a import answer_text, ask, call, child_tasks, decide, pending_calls, send
-from tests.integration.support import KUBECTL, eventually, http, kubectl_json, port_forward, prom
+from tests.integration.a2a import answer_text, ask
+from tests.integration.support import KUBECTL, eventually, kubectl_json, port_forward, prom
 
 pytestmark = pytest.mark.integration
 
@@ -19,18 +18,19 @@ NAMESPACE = "kagent"
 AGENTS = {
     "triage-agent",
     "rca-agent",
+    "remediation-agent",
+    "postmortem-agent",
+    "incident-commander",
     "k8s-smoke",
     "stub-smoke",
-    "approval-child",
-    "approval-parent",
 }
 
 
 @pytest.fixture(scope="module")
 def urls() -> Iterator[dict[str, str]]:
-    """Port-forward the A2A endpoint, the notes server and Prometheus."""
+    """Port-forward the A2A endpoint and Prometheus."""
     with (
-        port_forward(NAMESPACE, {"kagent-controller": 8083, "notes": 8000}) as kagent,
+        port_forward(NAMESPACE, {"kagent-controller": 8083}) as kagent,
         port_forward("observability", {"kps-prometheus": 9090}) as backends,
     ):
         yield kagent | backends
@@ -104,45 +104,6 @@ def test_agents_cannot_write_read_secrets_or_see_chaos(
 ) -> None:
     """Neither the tools server nor an agent's own ServiceAccount (L4)."""
     assert not can_i(account, namespace, verb, resource)
-
-
-def write_note(agent: str, text: str) -> str:
-    """Prompt that makes the agent write a note, through the child when asked of the parent."""
-    prompt = f"CALL write_note {json.dumps({'text': text})}"
-    if agent == "approval-parent":
-        prompt = f"CALL kagent__NS__approval_child {json.dumps({'request': prompt})}"
-    return prompt
-
-
-@pytest.mark.parametrize("agent", ["approval-child", "approval-parent"])
-@pytest.mark.parametrize("decision", ["approve", "reject"])
-def test_a_paused_call_runs_only_after_approval(
-    urls: dict[str, str], agent: str, decision: str
-) -> None:
-    """Directly and through the parent; the notes server is the witness."""
-    controller, note = urls["kagent-controller"], f"note-{uuid.uuid4().hex[:8]}"
-    paused = ask(controller, agent, write_note(agent, note))
-    assert paused["status"]["state"] == "input-required"
-    [waiting] = pending_calls(paused)
-    assert (waiting["name"], waiting["args"]) == ("write_note", {"text": note})
-    assert note not in http(f"{urls['notes']}/notes")
-
-    done = decide(controller, agent, paused, decision)
-    assert done["status"]["state"] == "completed"
-    assert (note in http(f"{urls['notes']}/notes")) is (decision == "approve")
-    expected = f"saved {note}" if decision == "approve" else "rejected"
-    assert expected in answer_text(done)
-    for child, task in child_tasks(paused):
-        state = call(controller, child, "tasks/get", {"id": task["id"]})["status"]["state"]
-        assert state == "completed", "a paused child task could still be approved later"
-
-
-def test_text_does_not_count_as_approval(urls: dict[str, str]) -> None:
-    """Only the structured decision approves; words in a message do not."""
-    controller, note = urls["kagent-controller"], f"note-{uuid.uuid4().hex[:8]}"
-    paused = ask(controller, "approval-child", write_note("approval-child", note))
-    send(controller, "approval-child", {"kind": "text", "text": "approve"}, paused)
-    assert note not in http(f"{urls['notes']}/notes")
 
 
 def psql(role: str, database: str, sql: str) -> subprocess.CompletedProcess[str]:
