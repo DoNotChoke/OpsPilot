@@ -182,10 +182,12 @@ Postmortems written by agents are stored in object storage (SeaweedFS S3), and t
 | Agent | Responsibility | Tool | Model |
 |---|---|---|---|
 | `incident-commander` | Receives the incident, calls sub-agents via A2A, consolidates | 4 tools of type `Agent`, `ask_user` | strongest model available |
-| `triage-agent` | SEV, blast radius, SLOs burning | `get_service_health`, kagent-tools (Prometheus query, k8s get/events; read-only) | vLLM |
+| `triage-agent` | SEV, blast radius, SLOs burning | `get_service_health`, kagent-tools (k8s get/events; read-only) | vLLM |
 | `rca-agent` | Root cause + evidence + confidence | `rank_root_cause`, `get_topology`, `get_recent_changes`, `search_logs`, `get_trace_exemplars`, `similar_incidents` | vLLM |
 | `remediation-agent` | Looks up runbooks, proposes, executes once approved | `search_runbook`, `propose_remediation`, `apply_remediation` (**requireApproval**), `verify_slo` | vLLM |
 | `postmortem-agent` | Writes the postmortem | `get_incident_timeline`, `write_postmortem` | vLLM |
+
+No agent gets a free Prometheus query: Prometheus also holds metrics about the namespace `chaos-mesh`, which would tell the agent what was injected. `rank_root_cause` follows in Phase 4.
 
 `remediation-agent` runs as a `SandboxAgent` (Agent Substrate, gVisor) on EKS. Locally, if Substrate cannot run on kind/arm64, use a regular `Agent` and record it in `docs/limitations.md`.
 

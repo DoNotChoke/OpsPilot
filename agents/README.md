@@ -5,6 +5,7 @@ kagent 0.10.7 runs the agents (ADR 0004). Part of profile `agent`, namespace `ka
 | What | Where |
 |---|---|
 | kagent: controller, UI, Kubernetes tools | `agents/values/kagent.yaml` |
+| `triage-agent`, `rca-agent`: what they do and how to change them is in `docs/agents.md` | `agents/chart/`, prompts in `agents/prompts/` |
 | Database, shared with later components | `infra/k8s/postgres/` |
 | `k8s-smoke`: read-only questions about the shop, answered by the real model | `agents/smoke/k8s-smoke.yaml` |
 | `stub-smoke` (same tools), `approval-parent`, `approval-child`, `notes`: for tests, on the stub model, until P1-07 | `agents/smoke/` |

@@ -7,6 +7,7 @@ Measures the agents against faults whose cause is known. So far there are the sc
 | `evals/models.py` | `Truth` (one line of `data/truth/`), `Run` (what the harness saw), `Score`, `Summary` |
 | `evals/scorer.py` | `score(run)` compares one run with the truth, `summarize(scores)` joins many |
 | `evals/approver.py` | `review(call, ...)` answers a paused `apply_remediation` in place of the SRE |
+| `evals/reports.py` | `report_in(text)`: the JSON block at the end of an agent's answer, unrepaired |
 | `evals/rag_questions.yaml` | Questions for `rag-mcp`, see `docs/rag-mcp.md` |
 
 All of it is pure: no cluster, no clock, no model.
