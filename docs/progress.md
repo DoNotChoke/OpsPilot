@@ -123,6 +123,18 @@
 
 > Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.
 
+## P1-09 Alert rules + alert-bridge — started 2026-12-24 (T31)
+**Plan:**
+- Look at hours of real metrics first, to see what normal load does to each candidate rule.
+- One recorded series per signal (requests, errors, latency at the caller, CPU, memory) and its usual value; alerts compare the two.
+- A rule for missing requests (S09) and one for pods that cannot start (S05).
+- Test every symptom and every kind of normal noise with `promtool`, on made-up series.
+- Then 30 quiet minutes on kind, and all ten scenarios with the time to the first alert.
+
+**Result so far:** seven alerts on the services of the shop. None fired in 31 quiet minutes. Nine of ten scenarios raise one within 37 to 150 s; S07 takes 6 to 7.5 minutes, because the JVM hides its leak (L11). 18 rule tests and one that checks the rules on the cluster.
+**Evidence:** docs/evidence/P1-09/
+**Notes / tech debt:** for T32: one fault gives up to 13 alerts on 11 services, and for S03 the last comes 151 s after the first, longer than the planned window of 2 minutes. Alerts name the services by `service` and the kind of symptom by `signal`. Usual values need an hour of history to be good, and an hour with a fault most of the time spoils them; the eval harness (T33) should leave pauses.
+
 ## P1-01 LLM endpoint — started 2026-12-24 (T26)
 **Plan:**
 - Check every vLLM flag against the documentation and source of v0.35.0, since there is no GPU to try them.

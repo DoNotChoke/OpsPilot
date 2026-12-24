@@ -299,17 +299,17 @@
 **Description:** PrometheusRules for error ratio, p99 against baseline, restarts and CPU/memory saturation.
 
 **Acceptance criteria:**
-- [ ] flagd `EventStream` reconnect errors are ignored
-- [ ] A pod that cannot start fires an alert, because S05 has no other symptom
-- [ ] Latency alerts use the caller's view, or S01 never fires
-- [ ] No alert except `Watchdog` during 30 minutes of normal load
-- [ ] Each scenario fires at least one alert within 3 minutes, or the miss is recorded
-- [ ] A rule covers missing orders, because S09 raises no errors
-- [ ] Alert labels carry the service name and no scenario information
+- [x] flagd `EventStream` reconnect errors are ignored
+- [x] A pod that cannot start fires an alert, because S05 has no other symptom
+- [x] Latency alerts use the caller's view, or S01 never fires
+- [x] No alert except `Watchdog` during 30 minutes of normal load
+- [x] Each scenario fires at least one alert within 3 minutes, or the miss is recorded
+- [x] A rule covers missing orders, because S09 raises no errors
+- [x] Alert labels carry the service name and no scenario information
 
 **Verification:**
-- [ ] `promtool test rules`
-- [ ] Run S01–S10 and record the time to first alert
+- [x] `promtool test rules`
+- [x] Run S01–S10 and record the time to first alert
 
 **Depends on:** T16
 **Files:** `observability/rules/*.yaml`, `infra/argocd/apps/values.yaml`, `docs/observability.md`, tests

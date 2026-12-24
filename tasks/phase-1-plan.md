@@ -90,7 +90,7 @@ After T19, the three MCP servers are independent and can be built in parallel.
 - [x] T25: `similar_incidents` and the recall test → closes **P1-06** (S)
 - [x] T26: `llm/` scripts and `make llm-smoke`, tested on the stub (M)
 - [x] T30: scorer and approver as pure, tested functions (M)
-- [ ] T31: RED and saturation alert rules (S)
+- [x] T31: RED and saturation alert rules (S)
 
 ### Checkpoint C — ready to rent the GPU
 - [ ] Everything above is merged and green; the GPU choice and budget are agreed
