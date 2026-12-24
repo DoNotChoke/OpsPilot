@@ -94,21 +94,21 @@ gantt
 
 ## Phase 1 — MVP agent + chaos eval (weeks 1–4)
 
-### [ ] P1-01 LLM endpoint (rented GPU machine)
+### [x] P1-01 LLM endpoint (rented GPU machine)
 - **Goal:** vLLM Qwen3-8B with tool calling, securely reachable from kind.
 - **Depends on:** P0-01
 - **Work:** `llm/setup.sh` installs and runs vLLM (OpenAI API, tool-call parser suited to Qwen3, `--api-key`, sensible context limit); `llm/tunnel.md` documents Cloudflare Tunnel or Tailscale; `make llm-smoke` sends 1 chat prompt and 1 tool-call request, then checks that `tool_calls` is valid JSON; `llm/bench.py` measures TTFT and tokens/s at concurrency 1/4/8.
 - **Acceptance:** smoke passes with 10/10 valid tool calls; benchmark saved in `docs/evidence/P1-01/`.
 - **Note:** the script must rebuild everything in ≤ 15 minutes, since the rented machine may be cut off.
 
-### [ ] P1-02 agentgateway
+### [x] P1-02 agentgateway
 - **Goal:** a single entry point for `/v1` (LLM), `/mcp`, `/a2a`.
 - **Depends on:** P0-05, P1-01
 - **Profile:** agent
 - **Work:** deploy agentgateway; route `/v1` to `LLM_BASE_URL` (key from a Secret); pre-create `/mcp` and `/a2a` routes (no backend yet); API keys for internal clients; rate limiting; enable metrics + tracing; prepare a policy that masks PII/secrets in prompts (regex for IP, token, email).
 - **Acceptance:** calling `/v1/chat/completions` through the gateway succeeds; exceeding the rate limit returns 429; metric `requests_total` appears in Prometheus.
 
-### [ ] P1-03 kagent + agent smoke
+### [x] P1-03 kagent + agent smoke
 - **Goal:** kagent running, with 1 test agent using built-in read-only tools.
 - **Depends on:** P1-02
 - **Profile:** agent

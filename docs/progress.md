@@ -135,16 +135,17 @@
 **Evidence:** docs/evidence/P1-09/
 **Notes / tech debt:** for T32: one fault gives up to 13 alerts on 11 services, and for S03 the last comes 151 s after the first, longer than the planned window of 2 minutes. Alerts name the services by `service` and the kind of symptom by `signal`. Usual values need an hour of history to be good, and an hour with a fault most of the time spoils them; the eval harness (T33) should leave pauses.
 
-## P1-01 LLM endpoint — started 2026-12-24 (T26)
+## P1-01 LLM endpoint — 2026-12-24 (T26, T27)
 **Plan:**
 - Check every vLLM flag against the documentation and source of v0.35.0, since there is no GPU to try them.
 - `setup.sh` with Docker or without, because many rented machines are containers. Test it with fake commands.
 - vLLM listens on localhost only: its API key does not protect paths such as `/pause`.
 - SSH tunnel as the default. It needs no domain, and pods reach the Mac's localhost through `host.docker.internal`.
 - The smoke check leaves the model free to call the tool. The stub learns to stream and to answer that question.
+- T27: run the script on the real machine, fix what fake commands could not show, and measure speed and rebuild time.
 
-**Result so far:** `make llm-smoke` passes with 10 of 10 calls on the stub, through the real gateway, fails with a reason on eleven kinds of bad tool calls, and is skipped without an endpoint. `llm.bench` prints its table for 1, 4 and 8 requests at a time. `make lint` runs `shellcheck` as well.
-**Docs:** docs/llm.md, llm/tunnel.md
+**Result:** Qwen3-8B runs on a rented RTX 4090: 10 of 10 valid tool calls, 121 tokens per second for one request and 621 for eight, rebuilt from nothing in 2 min 49 s. `make llm-smoke` fails with a reason on eleven kinds of bad tool calls, and is skipped without an endpoint. `llm.bench` prints its table for 1, 4 and 8 requests at a time. `make lint` runs `shellcheck` as well.
+**Evidence:** docs/evidence/P1-01/
 **Notes / tech debt:** nothing has run on a GPU yet, so `setup.sh`, the 15 minutes and all speeds are open until T27. The Cloudflare part is untested. `test_limit_applies_to_one_client_only` failed once: the gateway refills the whole quota at once, sometimes in the middle of the burst. The test now allows for that.
 
 ## P1-10 Eval harness — started 2026-12-24 (T30)
@@ -200,7 +201,7 @@
 **Evidence:** docs/evidence/P1-04/
 **Notes / tech debt:** the first baseline was one value over the whole hour, so a second S01 scored 0 on `payment` and `checkout`; it is now the median of the hour. A fault stays visible for one window after it ends, so P1-10 needs a cool-down. kagent sends no trace context with tool calls, so an agent's trace stops at the gateway (L7). The gateway limit of 120 requests per minute is shared by all kagent agents; check it when several run at once (P1-07). Reading whole traces got Tempo killed; spans now come from one search, and Go knows its memory limit. Changes are kept in memory and are lost with the pod, except deploys. After a pod is replaced, its callers can hang on the dead connection for 135 s: `verify_slo` (P1-05) must wait longer than that. The Mac's sleep breaks the clock of `quote` (L9).
 
-## P1-03 kagent + agent smoke — 2026-12-23 (T13 and T18 of T13, T18, T27)
+## P1-03 kagent + agent smoke — 2026-12-24 (T13, T18, T27)
 **Plan:**
 - Compare kagent 0.10.7 and 1.1.0 against PROJECT §6.1; record the decision in ADR 0004.
 - Pin what Phase 1 adds: Gateway API CRDs, pgvector, MCP Python SDK, embedding model.
@@ -209,21 +210,23 @@
 - T18: limit the tools server's ServiceAccount, since that is the one that calls Kubernetes: read-only, only `shop` and `kagent`.
 - T18: let the prompt script the stub model, so a test can choose the tool call, also inside a child agent.
 - T18: one harmless approval-gated tool that records its calls, as proof that a rejected call never ran.
+- T27: `k8s-smoke` moves to the real model; agents for tests stay on the stub.
 
-**Result so far:** kagent moves from 1.1.0 to 0.10.7, because 1.x runs agents on Agent Substrate instead of ordinary pods. All pins have arm64 images. kagent runs on Kubernetes 1.37; `k8s-smoke` reads the shop through the gateway and can do nothing else. A script approves and rejects a paused call, directly and through a parent agent, and a rejected call never ran. Profile `agent` requests 5.65 of 11 GiB; a Go agent uses about 17 MB. 210 unit and 88 integration tests.
+**Result:** kagent moves from 1.1.0 to 0.10.7, because 1.x runs agents on Agent Substrate instead of ordinary pods. All pins have arm64 images. kagent runs on Kubernetes 1.37; `k8s-smoke` reads the shop through the gateway and can do nothing else. A script approves and rejects a paused call, directly and through a parent agent, and a rejected call never ran. Profile `agent` requests 5.65 of 11 GiB; a Go agent uses about 17 MB. 210 unit and 88 integration tests.
 **Evidence:** docs/evidence/P1-03/
-**Notes / tech debt:** a rejection does not reach the child agent, so the approver must reject there too (L5); P1-05 needs short-lived proposals and P1-10 the same approver logic. The controller has no authentication (L6). The approval agents and the `notes` server go away with P1-07. T27 asks a real question with the real model and closes the task. The S01 chaos test measured against stale numbers and failed on a fresh cluster; it now uses the last minute.
+**Notes / tech debt:** a rejection does not reach the child agent, so the approver must reject there too (L5); P1-05 needs short-lived proposals and P1-10 the same approver logic. The controller has no authentication (L6). The approval agents and the `notes` server go away with P1-07. With the real model `k8s-smoke` named the failing pod in 10 of 10 tries, in 9 to 27 s each, nearly all of it thinking; T28 compares with thinking off. The S01 chaos test measured against stale numbers and failed on a fresh cluster; it now uses the last minute.
 
-## P1-02 agentgateway — 2026-12-22 (T17 of T17, T27)
+## P1-02 agentgateway — 2026-12-24 (T17, T27)
 **Plan:**
 - Install the Gateway API CRDs and agentgateway 1.8.1 from its OCI registry through the existing GitOps chart.
 - Attach keys and the rate limit to the Gateway, so that no route can miss them.
 - One key per client, created by `make up`, so later only `remediation-agent` can call the apply tool.
 - Use a stub model that shows what it received, to prove the masking. Reserve `/mcp` and `/a2a`.
+- T27: `make up` builds the backend from `LLM_*` in `.env`, since addresses and keys must not be in git. The stub moves to `/stub/v1`.
 
-**Result so far:** `/v1` works with a key, gives 401 without one and 429 above 120 requests per minute for that client only. IPs, emails, tokens and passwords are masked before the model sees them. Requests and tokens are counted per client, and requests are traced. 195 unit and 35 integration tests.
+**Result:** `/v1` works with a key, gives 401 without one and 429 above 120 requests per minute for that client only. IPs, emails, tokens and passwords are masked before the model sees them. Requests and tokens are counted per client, and requests are traced. 195 unit and 35 integration tests.
 **Evidence:** docs/evidence/P1-02/
-**Notes / tech debt:** the backend is a stub; T27 connects the real model and closes the task. All masked IPs look the same, so agents must work with pod and service names.
+**Notes / tech debt:** without `LLM_BASE_URL`, `/v1` is still the stub, with a warning; T33 must check the `model` field of an answer before it scores anything. All masked IPs look the same, so agents must work with pod and service names.
 
 ## P1-08 Chaos Mesh + injector + truth — 2026-12-22
 **Plan:**

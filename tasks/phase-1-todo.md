@@ -328,13 +328,13 @@
 **Description:** **Needs the user to rent the machine.** Run the setup, connect the gateway to it, and repeat the gateway and `k8s-smoke` checks with the real model.
 
 **Acceptance criteria:**
-- [ ] 10/10 valid tool calls; rebuild takes ≤ 15 minutes; benchmark saved
-- [ ] `/v1/chat/completions` through the gateway reaches the real model
-- [ ] In the kagent UI, "List failing pods in namespace shop" is answered correctly and its trace is in Tempo
+- [x] 10/10 valid tool calls; rebuild takes ≤ 15 minutes; benchmark saved
+- [x] `/v1/chat/completions` through the gateway reaches the real model
+- [x] In the kagent UI, "List failing pods in namespace shop" is answered correctly and its trace is in Tempo
 
 **Verification:**
-- [ ] `make llm-smoke`, `llm/bench.py`
-- [ ] Evidence for P1-01, P1-02 and P1-03, with the UI screenshot
+- [x] `make llm-smoke`, `llm/bench.py`
+- [x] Evidence for P1-01, P1-02 and P1-03, with the UI screenshot
 
 **Depends on:** T18, T26, user answer to question 3
 **Files:** `.env` (local only), `docs/evidence/P1-01..03/`, `docs/llm.md`

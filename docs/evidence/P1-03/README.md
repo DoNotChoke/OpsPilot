@@ -1,6 +1,31 @@
 # Evidence P1-03 kagent + agent smoke
 
-In progress: the version check (T13) and the install with a stub model (T18). The question to a real model and the UI screenshot follow in T27.
+The version check (T13), the install with a stub model (T18), and the question to the real model (T27).
+
+## "List failing pods in namespace shop" (2026-12-24)
+With S05 active, so that one pod of `currency` cannot pull its image. In the kagent UI:
+
+![k8s-smoke names the failing pod](k8s-smoke.png)
+
+The same question ten times over A2A, four at a time, during the same fault:
+
+| | |
+|---|---|
+| Names the failing pod and its reason | 10 of 10 |
+| Looked it up first | 10 of 10: nine with `k8s_get_resources`, one with `k8s_get_events` |
+| Time for an answer | 8.6 to 26.5 s |
+
+In a healthy shop it says that no pod is failing (`tests/integration/test_model.py`).
+
+A trace of one question in Tempo, 11.4 s:
+```
+kagent-controller | POST /api/a2a/kagent/k8s-smoke/    | 11422 ms
+k8s_smoke         | invoke_agent k8s_smoke             | 11404 ms
+k8s_smoke         | generate_content default           |  8011 ms | 1244 tokens in, 794 out
+k8s_smoke         | execute_tool k8s_get_resources     |    45 ms
+k8s_smoke         | generate_content default           |  3323 ms | 2651 tokens in, 350 out
+```
+Nearly all of the time is the model, mostly thinking before the first call. The spans of the gateway are in traces of their own (L7).
 
 ## Images of the Phase 1 platform have arm64
 `uv run python scripts/check_arm64.py` on the kagent, agentgateway, pgvector and Chaos Mesh lines of `scripts/arm64-images.txt` (2026-12-22):

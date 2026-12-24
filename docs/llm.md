@@ -1,6 +1,6 @@
 # The model (vLLM, Qwen3-8B)
 
-The model runs on a rented GPU machine, outside the cluster. Until that machine is there, the gateway answers with a stub (`tests/stub_llm/`). What is here so far was tested against the stub and with fake commands; the first run on a real GPU is T27.
+The model runs on a rented GPU machine, outside the cluster. All agents share it through the gateway (`docs/gateway.md`). Without `LLM_BASE_URL` in `.env` the gateway answers with a stub (`tests/stub_llm/`), and `make up` says so.
 
 | File | What it does |
 |---|---|
@@ -10,17 +10,19 @@ The model runs on a rented GPU machine, outside the cluster. Until that machine 
 | `llm/bench.py` | How fast is it? |
 
 ## Set up the machine
-It needs Linux, an NVIDIA GPU with at least 16 GB, and about 40 GB of disk.
+It needs Linux, root, an NVIDIA GPU with at least 16 GB (24 GB recommended), driver 580 or newer, and about 60 GB of disk. Docker is used if it is there.
 
 ```bash
 openssl rand -hex 32                                    # the key; put it into .env as LLM_API_KEY
-scp llm/setup.sh <user>@<machine>:
-ssh -t <user>@<machine> 'read -rsp "key: " LLM_API_KEY; export LLM_API_KEY; bash setup.sh'
+cp .env.example .env                                    # fill it in
+scp -P <port> llm/setup.sh root@<machine>:
+sed -n 's/^LLM_API_KEY=//p' .env | ssh -p <port> root@<machine> \
+  'read -r LLM_API_KEY; export LLM_API_KEY; bash setup.sh'
 ```
 
-Then open the tunnel (`llm/tunnel.md`), copy `.env.example` to `.env`, fill it in and run `make llm-smoke CALLS=10`.
+Then open the tunnel (`llm/tunnel.md`), run `make llm-smoke CALLS=10`, and `make up PROFILE=agent`, which points the gateway at the model. A new machine with the same key needs only the script and the tunnel.
 
-The script can be run again at any time and replaces the running server. It stops with a reason if the GPU is missing or too small, if vLLM ends, if it is not ready after 15 minutes, or if a request without a key is let in.
+On a machine with nothing but the driver and Docker this took 2 min 49 s, and 76 s when the image was there. The script can be run again at any time and replaces the running server. If Docker cannot use the GPU, it installs `nvidia-container-toolkit` and restarts Docker, but not while other containers run. It stops with a reason if the GPU is missing or too small, if the driver is too old, if vLLM ends, if it is not ready after 15 minutes, or if a request without a key is let in.
 
 | Variable | Default | |
 |---|---|---|
@@ -42,5 +44,7 @@ A call must have the right name, arguments that are JSON and fit the schema, and
 uv run python -m llm.bench
 ```
 Streams answers of 256 tokens with 1, 4 and 8 requests at a time, 64 in total, and prints a table: time to the first token, tokens per second for the whole server and per request. Every prompt starts with a random id, since vLLM would otherwise answer from its cache. With a model that thinks, the first token is the first thought.
+
+Measured on an RTX 4090 at 230 ms of network distance (docs/evidence/P1-01/): 121 tokens per second for one request, 621 for eight at a time. The GPU holds 97,280 tokens, which is three requests of the full 32,768; more have to wait.
 
 Run it through the tunnel, not through the gateway, whose rate limit is 120 requests per minute.

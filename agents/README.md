@@ -6,8 +6,8 @@ kagent 0.10.7 runs the agents (ADR 0004). Part of profile `agent`, namespace `ka
 |---|---|
 | kagent: controller, UI, Kubernetes tools | `agents/values/kagent.yaml` |
 | Database, shared with later components | `infra/k8s/postgres/` |
-| `k8s-smoke`: read-only questions about the shop | `agents/smoke/k8s-smoke.yaml` |
-| `approval-parent`, `approval-child`, `notes`: temporary, for the approval tests, until P1-07 | `agents/smoke/` |
+| `k8s-smoke`: read-only questions about the shop, answered by the real model | `agents/smoke/k8s-smoke.yaml` |
+| `stub-smoke` (same tools), `approval-parent`, `approval-child`, `notes`: for tests, on the stub model, until P1-07 | `agents/smoke/` |
 
 An agent is an `Agent` object. The controller turns it into a Deployment, a Service and a ServiceAccount of the same name. The agent calls the model through the gateway, and tools through an MCP server.
 
@@ -83,7 +83,7 @@ If the call belongs to a **child agent**, `originalFunctionCall` is the call to 
 Names of tools as the model sees them: an MCP tool keeps its name, a child agent becomes `<namespace>__NS__<agent>` with underscores, for example `kagent__NS__approval_child`.
 
 ## Limitations
-- The model is still the stub, so these agents prove wiring, not answers (P1-01).
+- Traces hold the full prompts and answers of the agents, unmasked: the gateway masks later, on the way to the model. Tempo is only reachable inside the cluster.
 - **Rejecting in the kagent UI** leaves the child's task open, as described above (L5).
 - The controller does not check who sends a decision: anything in the cluster that reaches port 8083 can approve. P1-07 has to close this.
 - A new Postgres role is created only on an empty volume. On an existing one run `kubectl -n postgres exec postgres-0 -- bash /docker-entrypoint-initdb.d/roles.sh`.

@@ -1,6 +1,14 @@
 # Evidence P1-02 agentgateway
 
-In progress: the gateway works with a stub model (T17, 2026-12-22). P1-02 closes when `/v1` reaches the real model (T27).
+The gateway with a stub model (T17, 2026-12-22), then with the real one (T27, 2026-12-24).
+
+## The real model
+`/v1/chat/completions` through the gateway, `tests/integration/test_model.py`:
+- The answer says `"model": "Qwen/Qwen3-8B-AWQ"`, although the client asked for `default`, and holds a valid tool call. `make llm-smoke CALLS=10` through the gateway: 10/10.
+- Tokens per client and model are in Prometheus, for example 69,145 in and 19,509 out for `kagent` after the questions in P1-03.
+- The trace has two spans, `POST /v1/*` and `POST host.docker.internal:8001`.
+
+The checks below use the stub, now at `/stub/v1`, with the same keys, limit and masking policy. All 10 tests passed again.
 
 ## Acceptance
 | Check | Result |

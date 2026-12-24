@@ -4,7 +4,8 @@ One entry point for model, tool and agent traffic. Part of profile `agent`, name
 
 | Path | Goes to | State |
 |---|---|---|
-| `/v1` | The model, OpenAI chat completions | Stub model until the GPU machine is there (P1-01) |
+| `/v1` | The model, OpenAI chat completions | Qwen3-8B on the GPU machine, see `docs/llm.md` |
+| `/stub/v1` | The stub model | For tests that need fixed answers, also without a GPU |
 | `/mcp/opsdata` | `opsdata-mcp` | Works, see `docs/opsdata-mcp.md` |
 | `/mcp/action` | `action-mcp` | Works, see `docs/action-mcp.md` |
 | `/mcp/rag` | `rag-mcp` | Works, see `docs/rag-mcp.md` |
@@ -19,13 +20,16 @@ Everything is Kubernetes objects in git:
 | Gateway API CRDs | `gateway/crds/` |
 | Control plane (Helm chart) | `gateway/values/agentgateway.yaml` |
 | Proxy, its size and port | `gateway/config/gateway.yaml` |
-| Routes and the model backend | `gateway/config/routes.yaml` |
+| Routes | `gateway/config/routes.yaml` |
+| Backend `model` and its key | Made by `make up PROFILE=agent` from `LLM_*` in `.env` (`model_objects` in `scripts/gitops.py`) |
 | Keys, rate limit, masking, telemetry | `gateway/config/policies.yaml` |
 | Stub model | `tests/stub_llm/` |
 
 Keys and the rate limit are attached to the Gateway itself, so they also apply to every route added later.
 
 **Keys.** Each client has its own: `kagent`, `remediation-agent`, `alert-bridge`, `evals` and `test`. `make up PROFILE=agent` creates them in the Secret `gateway-clients` and never changes existing ones. The list is `GATEWAY_CLIENTS` in `scripts/gitops.py`. Removing a name revokes its key at the next `make up`.
+
+**Model.** Clients may send any model name; the gateway replaces it with `LLM_MODEL` and adds the key of the machine, which no agent ever sees. `localhost` in `LLM_BASE_URL` becomes `host.docker.internal`, the Mac with the tunnel. An answer may take 5 minutes. Without `LLM_BASE_URL`, `/v1` is the stub and `make up` prints a warning; the field `model` of every answer tells which one it was. Run `make up` again after changing `.env`.
 
 **Rate limit.** 120 requests per minute for each client. Above that the client gets 429; other clients are not affected.
 
@@ -42,11 +46,12 @@ Keys and the rate limit are attached to the Gateway itself, so they also apply t
 kubectl -n agentgateway port-forward svc/gateway 8080 &
 KEY=$(kubectl -n agentgateway get secret gateway-clients -o jsonpath='{.data.test}' | base64 -d | jq -r .key)
 curl localhost:8080/v1/chat/completions -H "Authorization: Bearer $KEY" \
-  -H 'content-type: application/json' -d '{"model":"stub","messages":[{"role":"user","content":"hi"}]}'
+  -H 'content-type: application/json' -d '{"model":"any","messages":[{"role":"user","content":"hi"}]}'
 ```
 
 ## Limitations
 - The stub calls the tool named in the prompt (`CALL <tool> <json>`) or gives a fixed answer. It proves the wiring, not agent quality; no eval result may use it.
+- When the tunnel is closed, `/v1` fails and nothing falls back to the stub. Agents then end with an error.
 - All IP addresses become the same `<masked>`, so the model cannot tell two of them apart.
 - Arguments of tool calls the model made itself are not masked: masking could break their JSON.
 - The rate limit is counted in each proxy pod. There is one pod.
