@@ -86,7 +86,7 @@ components:
     - name: gateway-config
       namespace: agentgateway
       path: gateway/config
-    - name: stub-llm   # replaced by the real model in P1-01
+    - name: stub-llm   # for tests, and for /v1 while there is no GPU
       namespace: agentgateway
       path: tests/stub_llm
     - name: postgres

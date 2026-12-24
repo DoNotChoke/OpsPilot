@@ -46,7 +46,7 @@ def test_the_three_entry_points_exist() -> None:
         for rule in route["rules"]
         for match in rule["matches"]
     }
-    assert paths == {"/v1", "/mcp", "/mcp/opsdata", "/mcp/action", "/mcp/rag", "/a2a"}
+    assert paths == {"/v1", "/stub/v1", "/mcp", "/mcp/opsdata", "/mcp/action", "/mcp/rag", "/a2a"}
 
 
 @pytest.mark.parametrize(
@@ -84,8 +84,9 @@ def test_masking_patterns_keep_diagnostic_data(text: str) -> None:
 
 
 def masking() -> dict[str, Any]:
-    """The regex guard on prompts."""
+    """The regex guard on prompts, the same for the model and for the stub that proves it."""
     policy = resources("AgentgatewayPolicy")["mask-prompts"]
+    assert {ref["name"] for ref in policy["targetRefs"]} == {"model", "stub"}
     [guard] = policy["backend"]["ai"]["promptGuard"]["request"]
     assert guard["regex"]["action"] == "Mask"
     assert "Email" in guard["regex"]["builtins"]

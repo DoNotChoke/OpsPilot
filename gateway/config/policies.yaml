@@ -34,7 +34,9 @@ apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayPolicy
 metadata: {name: mask-prompts}
 spec:
-  targetRefs: [{group: agentgateway.dev, kind: AgentgatewayBackend, name: llm}]
+  targetRefs:
+    - {group: agentgateway.dev, kind: AgentgatewayBackend, name: model}
+    - {group: agentgateway.dev, kind: AgentgatewayBackend, name: stub}
   backend:
     ai:
       promptGuard:

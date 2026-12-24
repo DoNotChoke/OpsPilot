@@ -169,14 +169,26 @@ def test_the_benchmark_has_a_row_per_level(serve: Any, capsys: pytest.CaptureFix
 
 
 COMMANDS = {
-    "nvidia-smi": 'echo "${GPU_MIB:-24576}"',
+    "nvidia-smi": """
+case "$*" in
+  *driver_version*) echo "${DRIVER:-580.95.05}" ;;
+  *) echo "${GPU_MIB:-24576}" ;;
+esac""",
     "docker": """
 [ "$1" = info ] && exit "${DOCKER_DOWN:-0}"
 echo "docker $*" >>"$CALLS"
 [ "$1" = run ] && echo "env ${VLLM_API_KEY:-none}" >>"$CALLS"
 [ "$1" = inspect ] && echo "${STATE:-true 0}"
 [ "$1" = logs ] && echo "log of vllm"
+[ "$1" = ps ] && echo "${RUNNING:-}"
 exit 0""",
+    "nvidia-ctk": 'echo "nvidia-ctk $*" >>"$CALLS"',
+    "systemctl": 'echo "systemctl $*" >>"$CALLS"',
+    "apt-get": """
+echo "apt-get $*" >>"$CALLS"
+[ "$1" != install ] || cp "$(dirname "$0")/systemctl" "$(dirname "$0")/nvidia-ctk"
+exit "${APT:-0}"
+""",
     "curl": """
 case "$*" in
   *health*) grep -qE "docker run|vllm serve" "$CALLS" && exit "${HEALTH:-0}"; exit 7 ;;
@@ -233,9 +245,36 @@ def test_setup_starts_the_pinned_image_on_localhost_only(setup: Any) -> None:
     assert "ready after" in result.stdout
     [run] = [line for line in calls.splitlines() if line.startswith("docker run")]
     assert "-p 127.0.0.1:8000:8000" in run
+    assert "-e NVIDIA_DISABLE_REQUIRE=1" in run  # the image refuses GeForce with driver 580
     assert "vllm/vllm-openai:v0.35.0 Qwen/Qwen3-8B-AWQ --revision 4da05a8e" in run
     assert "--enable-auto-tool-choice --tool-call-parser hermes" in run
     assert '{"enable_thinking": true}' in run
+
+
+def test_setup_connects_docker_to_the_gpu_once(setup: Any, tmp_path: Path) -> None:
+    """Rented machines can have the driver and Docker, but not the part between them."""
+    _, calls = setup()
+    assert "apt-get" not in calls and "restart docker" not in calls
+    (tmp_path / "bin/nvidia-ctk").unlink()
+    result, calls = setup()
+    assert result.returncode == 0, result.stderr
+    names = ["install", "nvidia-container-toolkit", "runtime configure", "restart docker"]
+    places = [calls.index(name) for name in [*names, "docker run"]]
+    assert places == sorted(places)
+
+
+@pytest.mark.parametrize(
+    ("env", "message"),
+    [({"RUNNING": "abc"}, "other containers"), ({"APT": "1"}, "cannot install")],
+)
+def test_docker_is_not_restarted_blindly(
+    setup: Any, tmp_path: Path, env: dict[str, str], message: str
+) -> None:
+    """A restart stops the containers of others."""
+    (tmp_path / "bin/nvidia-ctk").unlink()
+    result, calls = setup(**env)
+    assert result.returncode == 1
+    assert message in result.stderr and "restart docker" not in calls
 
 
 def test_the_key_is_passed_on_but_never_shown(setup: Any) -> None:
@@ -275,6 +314,7 @@ def test_running_it_again_replaces_the_old_server(setup: Any, tmp_path: Path) ->
         ({"LLM_API_KEY": ""}, "set LLM_API_KEY"),
         ({"LLM_API_KEY": "short"}, "too short"),
         ({"GPU_MIB": "8192"}, "8192 MiB"),
+        ({"DRIVER": "575.57.08"}, "driver 575.57.08"),
         ({"HEALTH": "7", "STATE": "false 0"}, "vLLM stopped"),
         ({"HEALTH": "7", "STATE": "true 2"}, "vLLM stopped"),
         ({"HEALTH": "7", "LLM_WAIT_SECONDS": "0"}, "not ready"),

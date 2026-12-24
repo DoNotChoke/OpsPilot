@@ -18,6 +18,7 @@ from scripts.gitops import (
     grafana_admin_secret,
     kagent_secrets,
     load_includes,
+    model_objects,
     pending_apps,
     postgres_roles_secret,
     profile_chain,
@@ -346,3 +347,42 @@ def test_action_mcp_gets_the_url_of_its_own_database() -> None:
     assert secret["metadata"] == {"name": "action-mcp-database", "namespace": "opspilot"}
     url = "postgres://action_mcp:pw@postgres.postgres:5432/action_mcp?sslmode=disable"
     assert secret["stringData"] == {"url": url}
+
+
+def test_the_gateway_reaches_the_model_through_the_tunnel_of_this_mac() -> None:
+    """.env holds the address as this Mac sees it; for a pod, localhost is the pod."""
+    secret, backend = model_objects("http://localhost:8001/v1/", "k1", "Qwen/Qwen3-8B-AWQ")
+    assert secret["stringData"] == {"Authorization": "Bearer k1"}
+    spec = backend["spec"]
+    provider = spec["ai"]["provider"]
+    assert (provider["host"], provider["port"]) == ("host.docker.internal", 8001)
+    assert provider["custom"]["model"] == "Qwen/Qwen3-8B-AWQ"
+    assert spec["policies"]["auth"]["secretRef"]["name"] == secret["metadata"]["name"]
+    assert "tls" not in spec["policies"]
+    assert "k1" not in json.dumps(backend)
+
+
+def test_a_model_elsewhere_is_reached_with_tls() -> None:
+    """The EKS day uses a public name (llm/tunnel.md)."""
+    _, backend = model_objects("https://llm.example.com/v1", "k1", "m")
+    provider = backend["spec"]["ai"]["provider"]
+    assert (provider["host"], provider["port"]) == ("llm.example.com", 443)
+    assert backend["spec"]["policies"]["tls"] == {}
+
+
+def test_without_an_endpoint_the_stub_answers() -> None:
+    """The platform also runs without a GPU. The stub gets no key."""
+    [backend] = model_objects("", "k1", "m")
+    provider = backend["spec"]["ai"]["provider"]
+    assert provider["custom"]["backendRef"] == {"name": "stub-llm", "port": 8000}
+    assert "policies" not in backend["spec"]
+
+
+@pytest.mark.parametrize(
+    ("url", "key"),
+    [("http://localhost:8001", "k"), ("localhost:8001/v1", "k"), ("http://h/v1", "")],
+)
+def test_an_unusable_model_address_stops_make_up(url: str, key: str) -> None:
+    """Better than a gateway that answers 500 later."""
+    with pytest.raises(ValueError, match="LLM_"):
+        model_objects(url, key, "m")

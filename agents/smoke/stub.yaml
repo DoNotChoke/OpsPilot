@@ -1,0 +1,28 @@
+# Agents for tests of the wiring: the stub model does what the prompt says, also without a GPU.
+apiVersion: kagent.dev/v1alpha2
+kind: ModelConfig
+metadata: {name: stub}
+spec:
+  provider: OpenAI
+  model: stub
+  apiKeySecret: kagent-model
+  apiKeySecretKey: OPENAI_API_KEY
+  openAI: {baseUrl: http://gateway.agentgateway:8080/stub/v1}
+---
+# The same tools as k8s-smoke.
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata: {name: stub-smoke}
+spec:
+  type: Declarative
+  description: Calls the tool that the prompt names. For tests only.
+  declarative:
+    modelConfig: stub
+    systemMessage: Do what the prompt says.
+    tools:
+      - type: McpServer
+        mcpServer: {apiGroup: kagent.dev, kind: RemoteMCPServer, name: kagent-tool-server, toolNames: [k8s_get_resources]}
+      - type: McpServer
+        mcpServer: {apiGroup: kagent.dev, kind: RemoteMCPServer, name: opsdata, toolNames: [get_service_health]}
+    deployment:
+      resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 256Mi}}

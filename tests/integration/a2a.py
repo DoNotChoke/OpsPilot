@@ -14,7 +14,7 @@ def call(url: str, agent: str, method: str, params: dict[str, Any]) -> dict[str,
         json.dumps(body).encode(),
         {"Content-Type": "application/json", "X-User-Id": "integration-test"},
     )
-    with urllib.request.urlopen(request, timeout=60) as response:
+    with urllib.request.urlopen(request, timeout=300) as response:
         answer = json.loads(response.read())
     assert "error" not in answer, answer["error"]
     task: dict[str, Any] = answer["result"]

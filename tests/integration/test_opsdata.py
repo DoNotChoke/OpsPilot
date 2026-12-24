@@ -213,7 +213,7 @@ async def test_tools_answer_fast_enough(urls: dict[str, str], tool: str) -> None
 def test_an_agent_reaches_the_tool_through_the_gateway(urls: dict[str, str]) -> None:
     """kagent sends its key but no trace context, so the trace begins at the gateway."""
     prompt = 'CALL get_service_health {"service": "payment"}'
-    task = ask(urls["kagent-controller"], "k8s-smoke", prompt)
+    task = ask(urls["kagent-controller"], "stub-smoke", prompt)
     assert task["status"]["state"] == "completed"
     assert "server_p99_ms" in answer_text(task)
 

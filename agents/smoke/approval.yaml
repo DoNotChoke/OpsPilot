@@ -6,7 +6,7 @@ spec:
   type: Declarative
   description: Stores a note after a human approves it.
   declarative:
-    modelConfig: default-model-config
+    modelConfig: stub
     systemMessage: Store notes with write_note.
     tools:
       - type: McpServer
@@ -26,7 +26,7 @@ spec:
   type: Declarative
   description: Passes requests on to approval-child.
   declarative:
-    modelConfig: default-model-config
+    modelConfig: stub
     systemMessage: Pass every request on to approval-child.
     tools:
       - type: Agent

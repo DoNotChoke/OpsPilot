@@ -16,6 +16,7 @@ from tests.integration.support import eventually, http, kubectl_json, port_forwa
 pytestmark = pytest.mark.integration
 
 NAMESPACE = "agentgateway"
+STUB = "/stub/v1"  # fixed answers; the keys, limits and masking are the same as for /v1
 
 
 class Key(str):
@@ -47,10 +48,10 @@ def chat(urls: dict[str, str], key: str | None, text: str = "hi") -> Any:
     """Send one chat request through the gateway."""
     body = {"model": "stub", "messages": [{"role": "user", "content": text}]}
     headers = {"Authorization": f"Bearer {key}"} if key else {}
-    return http(f"{urls['gateway']}/v1/chat/completions", body, headers)
+    return http(f"{urls['gateway']}{STUB}/chat/completions", body, headers)
 
 
-def status(urls: dict[str, str], key: str | None, path: str = "/v1/chat/completions") -> int:
+def status(urls: dict[str, str], key: str | None, path: str = f"{STUB}/chat/completions") -> int:
     """HTTP status of one request."""
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     body = {"model": "stub", "messages": [{"role": "user", "content": "hi"}]}
@@ -61,7 +62,9 @@ def status(urls: dict[str, str], key: str | None, path: str = "/v1/chat/completi
     return 200
 
 
-@pytest.mark.parametrize("path", ["/v1/chat/completions", "/mcp", "/a2a"])
+@pytest.mark.parametrize(
+    "path", ["/v1/chat/completions", "/stub/v1/chat/completions", "/mcp", "/a2a"]
+)
 def test_requests_without_a_valid_key_are_rejected(urls: dict[str, str], path: str) -> None:
     """No key and a wrong key both get 401, on every route."""
     assert [status(urls, None, path), status(urls, "wrong", path)] == [401, 401]
@@ -91,7 +94,7 @@ def test_the_model_never_sees_secrets(urls: dict[str, str], keys: dict[str, str]
         {"role": "tool", "tool_call_id": "c1", "content": text},
     ]
     headers = {"Authorization": f"Bearer {keys['test']}"}
-    url = f"{urls['gateway']}/v1/chat/completions"
+    url = f"{urls['gateway']}{STUB}/chat/completions"
     http(url, {"model": "stub", "messages": messages}, headers)
     seen = http(f"{urls['stub-llm']}/last")["messages"]
     assert [leak for leak in leaks if leak in json.dumps(seen)] == []
@@ -117,7 +120,7 @@ def test_a_request_is_traced_in_tempo(urls: dict[str, str], keys: dict[str, str]
         "traceparent": f"00-{trace_id}-{secrets.token_hex(8)}-01",
     }
     body = {"model": "stub", "messages": [{"role": "user", "content": "hi"}]}
-    http(f"{urls['gateway']}/v1/chat/completions", body, headers)
+    http(f"{urls['gateway']}{STUB}/chat/completions", body, headers)
     trace = eventually(lambda: http(f"{urls['tempo']}/api/traces/{trace_id}"))
     spans = json.dumps(trace)
     assert '"client"' in spans

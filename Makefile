@@ -63,10 +63,10 @@ status: ## Pods per namespace + requests.memory vs budget (default: enabled prof
 	uv run python scripts/status.py --context $(KUBE_CONTEXT) $(if $(PROFILE),--profile $(PROFILE))
 
 up: ## Enable a profile via ArgoCD from the pushed branch (PROFILE=core|agent|data|ml)
-	uv run python scripts/gitops.py up $(or $(PROFILE),core) --context $(KUBE_CONTEXT)
+	uv run python -m scripts.gitops up $(or $(PROFILE),core) --context $(KUBE_CONTEXT)
 
 down: ## Disable a profile; included profiles stay up (PROFILE=...)
-	uv run python scripts/gitops.py down $(or $(PROFILE),core) --context $(KUBE_CONTEXT)
+	uv run python -m scripts.gitops down $(or $(PROFILE),core) --context $(KUBE_CONTEXT)
 
 port-forward: ## Grafana :3000, Prometheus :9090, Alertmanager :9093 (Ctrl-C to stop)
 	@echo "Grafana       http://localhost:3000  (user admin, password: make grafana-password)"

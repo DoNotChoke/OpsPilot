@@ -41,7 +41,7 @@ Exit code is `0` on success and `1` on any error: an unknown profile, the wrong 
 | ArgoCD install and requests/limits | `infra/argocd/install/kustomization.yaml` | Remote base pinned to the v3.6.7 tag. About 656 Mi of requests in total. |
 | AppProject | `infra/argocd/install/appproject.yaml` | `opspilot`. The core install has no `default` project. |
 | Unpushed override | `ALLOW_UNPUSHED=1` env | Deploys whatever origin has for the branch and prints a warning. |
-| Another revision | `uv run python scripts/gitops.py up core --revision main` | Skips the push check. |
+| Another revision | `uv run python -m scripts.gitops up core --revision main` | Skips the push check. |
 
 ## Adding a component
 1. Write the values file for an upstream chart, or manifests under `infra/k8s/<component>/`. Set `resources.requests/limits` on every container.

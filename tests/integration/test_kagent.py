@@ -1,6 +1,6 @@
 """kagent on the real cluster: a tool call through the gateway, permissions and approvals.
 
-The model is the stub, so these tests say nothing about the quality of answers.
+These agents use the stub model; test_model.py asks the real one.
 """
 
 import json
@@ -16,7 +16,7 @@ from tests.integration.support import KUBECTL, eventually, http, kubectl_json, p
 pytestmark = pytest.mark.integration
 
 NAMESPACE = "kagent"
-AGENTS = {"k8s-smoke", "approval-child", "approval-parent"}
+AGENTS = {"k8s-smoke", "stub-smoke", "approval-child", "approval-parent"}
 
 
 @pytest.fixture(scope="module")
@@ -47,11 +47,13 @@ def requests_by_kagent(urls: dict[str, str]) -> float:
     return float(found[0]["value"][1]) if found else 0
 
 
-def test_k8s_smoke_reads_the_shop_through_the_gateway(urls: dict[str, str]) -> None:
+def test_an_agent_reads_the_shop_through_the_gateway(urls: dict[str, str]) -> None:
     """The answer holds the real pod names, and the gateway counted kagent's requests."""
     before = requests_by_kagent(urls)
     args = {"resource_type": "pods", "namespace": "shop"}
-    task = ask(urls["kagent-controller"], "k8s-smoke", f"CALL k8s_get_resources {json.dumps(args)}")
+    task = ask(
+        urls["kagent-controller"], "stub-smoke", f"CALL k8s_get_resources {json.dumps(args)}"
+    )
     assert task["status"]["state"] == "completed"
     pods = kubectl_json("shop", "get", "pods")["items"]
     assert all(pod["metadata"]["name"] in answer_text(task) for pod in pods)

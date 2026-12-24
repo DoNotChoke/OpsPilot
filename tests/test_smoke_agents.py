@@ -177,7 +177,13 @@ def test_every_tool_that_writes_needs_approval() -> None:
         if (server := tool.get("mcpServer")) and "write_note" in server["toolNames"]
     }
     assert gated == {"approval-child": ["write_note"]}
-    assert set(specs) == {"k8s-smoke", "approval-child", "approval-parent"}
+    assert set(specs) == {"k8s-smoke", "stub-smoke", "approval-child", "approval-parent"}
+
+
+def test_only_the_real_question_goes_to_the_real_model() -> None:
+    """The others follow a script, so their tests also pass without a GPU."""
+    models = {name: spec["modelConfig"] for name, spec in agent_specs().items()}
+    assert {name for name, model in models.items() if model != "stub"} == {"k8s-smoke"}
 
 
 def test_every_agent_has_requests_and_limits() -> None:

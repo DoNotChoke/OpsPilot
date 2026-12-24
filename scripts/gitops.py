@@ -12,6 +12,9 @@ import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
+
+from llm.client import Settings
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO_URL = "https://github.com/DoNotChoke/OpsPilot.git"
@@ -191,6 +194,45 @@ def kagent_secrets(password: str, gateway_client: str) -> tuple[dict[str, Any], 
     return database_secret("kagent-database", "kagent", "kagent", password), model
 
 
+def model_objects(base_url: str, api_key: str, model: str) -> list[dict[str, Any]]:
+    """Build the gateway's way to the model: a Secret and a backend, or only the stub."""
+    custom: dict[str, Any] = {"formats": [{"type": "Completions"}]}
+    provider: dict[str, Any] = {"custom": custom}
+    spec: dict[str, Any] = {"ai": {"provider": provider}}
+    backend = {
+        "apiVersion": "agentgateway.dev/v1alpha1",
+        "kind": "AgentgatewayBackend",
+        "metadata": {"name": "model", "namespace": "agentgateway"},
+        "spec": spec,
+    }
+    if not base_url:
+        custom["backendRef"] = {"name": "stub-llm", "port": 8000}
+        return [backend]
+    url = urlsplit(base_url)
+    if url.scheme not in ("http", "https") or not url.hostname or url.path.rstrip("/") != "/v1":
+        raise ValueError("LLM_BASE_URL must look like http://localhost:8001/v1")
+    if not api_key:
+        raise ValueError("LLM_API_KEY is not set")
+    # Inside a pod, localhost is the pod itself; this name is the Mac with the tunnel.
+    local = url.hostname in ("localhost", "127.0.0.1")
+    provider["host"] = "host.docker.internal" if local else url.hostname
+    provider["port"] = url.port or (443 if url.scheme == "https" else 80)
+    custom["model"] = model
+    spec["policies"] = {
+        "auth": {"secretRef": {"name": "model-key"}},
+        "http": {"requestTimeout": "5m"},  # long answers of a busy model
+    }
+    if url.scheme == "https":
+        spec["policies"]["tls"] = {}
+    secret = {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": "model-key", "namespace": "agentgateway"},
+        "stringData": {"Authorization": f"Bearer {api_key}"},
+    }
+    return [secret, backend]
+
+
 def _run(cmd: Sequence[str], stdin: str | None = None, quiet: bool = False) -> str:
     """Run a command, echoing it unless quiet, and return stdout; raises on failure."""
     if not quiet:
@@ -275,6 +317,20 @@ def _ensure_agent_secrets(kubectl: list[str]) -> None:
     _replace_secret(kubectl, lambda _: rag)
 
 
+def _connect_model(kubectl: list[str], settings: Settings) -> None:
+    """Point the gateway at the model of .env, once ArgoCD has installed the gateway's CRDs."""
+    objects = model_objects(settings.base_url, settings.api_key.get_secret_value(), settings.model)
+    for condition in ("create", "condition=Established"):
+        crd = "crd/agentgatewaybackends.agentgateway.dev"
+        _run([*kubectl, "wait", f"--for={condition}", crd, "--timeout=300s"], quiet=True)
+    for manifest in objects:
+        _run([*kubectl, "apply", "-f", "-"], stdin=json.dumps(manifest))
+    if settings.base_url:
+        print(f"model: {settings.model} at {settings.base_url}", flush=True)
+    else:
+        print("WARNING: LLM_BASE_URL is not set, /v1 of the gateway answers from the STUB model")
+
+
 def _wait_healthy(kubectl: list[str], chain: Sequence[str], sha: str | None, timeout: int) -> bool:
     """Sync manual apps and poll until all are Synced + Healthy or the timeout passes."""
     selector = f"opspilot.io/profile in ({','.join(chain)})"
@@ -334,6 +390,8 @@ def up(
                 "--overwrite",
             ]
         )
+    if "agent" in chain:
+        _connect_model(kubectl, Settings())
     return 0 if _wait_healthy(kubectl, chain, sha, timeout) else 1
 
 
