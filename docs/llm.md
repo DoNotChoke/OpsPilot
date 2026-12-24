@@ -29,7 +29,7 @@ On a machine with nothing but the driver and Docker this took 2 min 49 s, and 76
 | `LLM_API_KEY` | required | At least 32 characters |
 | `LLM_MODEL` | `Qwen/Qwen3-8B-AWQ` | Pinned revision. Another model uses `main` unless `LLM_REVISION` is set |
 | `LLM_CONTEXT` | `32768` | Tokens per request, what the model was trained for |
-| `LLM_THINKING` | `true` | `false` gives faster answers with less reasoning. To be compared when the agents exist (T28) |
+| `LLM_THINKING` | `false` | `true` lets the model think before it answers. With `rca-agent` that was 2 to 8 times slower and not better (docs/evidence/P1-07/). It holds for every client: kagent cannot set it per request |
 | `LLM_PORT` | `8000` | On the machine itself |
 
 Settings that matter for agents: `--tool-call-parser hermes`, the format in which Qwen3 writes tool calls, and `--reasoning-parser qwen3`, which keeps its thoughts out of the answer.

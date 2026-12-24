@@ -123,6 +123,19 @@
 
 > Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.
 
+## P1-07 Five agents + HITL + output contract — started 2026-12-24 (T28)
+**Plan:**
+- One chart makes the agents from a list in `values.yaml`; prompts are files in git.
+- Read-only agents first, so that the report is right before anything can change the shop.
+- A report counts only as the model wrote it: `report_in` takes the JSON out of the answer and repairs nothing.
+- Test the exact tools of each agent, and that nothing leads to truth or `chaos-mesh`.
+- Prompts hold general knowledge only, no names of services, flags or scenarios.
+- Compare the model with and without thinking on real faults.
+
+**Result (T28):** during S06, `rca-agent` returned a valid report in 10 of 10 tries, all with the right cause, in 7 to 12 s. Over four faults without thinking: 27 of 28 valid, 25 right. With thinking: 24 and 19, and 2 to 8 times slower, so it is now off. `triage-agent` lost its Prometheus query, because Prometheus knows the pods of Chaos Mesh. 601 unit tests.
+**Evidence:** docs/evidence/P1-07/
+**Notes / tech debt:** for P1-10: a fault that was undone minutes ago still misleads the agent, because its changes stay in the list. Leave more than 15 minutes between faults, or let `get_recent_changes` mark what was undone. The four faults were used to write the prompt, so results on them look better than they are. The model still invents a type of evidence now and then; such a report counts as wrong.
+
 ## P1-09 Alert rules + alert-bridge — started 2026-12-24 (T31)
 **Plan:**
 - Look at hours of real metrics first, to see what normal load does to each candidate rule.

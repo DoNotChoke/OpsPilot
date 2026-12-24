@@ -346,13 +346,13 @@
 **Description:** Helm chart that generates agents from values, prompts in versioned files, and two read-only agents.
 
 **Acceptance criteria:**
-- [ ] With S06 active, `rca-agent` returns a schema-valid report in at least 8 of 10 tries
-- [ ] Each agent has only the tools listed in PROJECT §6.1 (tested)
-- [ ] A test proves no agent has a tool, mount or permission that reaches truth or `chaos-mesh`
+- [x] With S06 active, `rca-agent` returns a schema-valid report in at least 8 of 10 tries
+- [x] Each agent has only the tools listed in PROJECT §6.1 (tested)
+- [x] A test proves no agent has a tool, mount or permission that reaches truth or `chaos-mesh`
 
 **Verification:**
-- [ ] `make test` on the rendered chart
-- [ ] 10 recorded tries in the evidence
+- [x] `make test` on the rendered chart
+- [x] 10 recorded tries in the evidence
 
 **Depends on:** T21, T25, T27
 **Files:** `agents/chart/`, `agents/prompts/{triage,rca}.md`, `tests/test_agents_chart.py`

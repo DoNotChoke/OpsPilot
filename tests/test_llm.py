@@ -248,7 +248,7 @@ def test_setup_starts_the_pinned_image_on_localhost_only(setup: Any) -> None:
     assert "-e NVIDIA_DISABLE_REQUIRE=1" in run  # the image refuses GeForce with driver 580
     assert "vllm/vllm-openai:v0.35.0 Qwen/Qwen3-8B-AWQ --revision 4da05a8e" in run
     assert "--enable-auto-tool-choice --tool-call-parser hermes" in run
-    assert '{"enable_thinking": true}' in run
+    assert '{"enable_thinking": false}' in run
 
 
 def test_setup_connects_docker_to_the_gpu_once(setup: Any, tmp_path: Path) -> None:
@@ -330,9 +330,9 @@ def test_setup_stops_with_a_reason(setup: Any, env: dict[str, str], message: str
 
 def test_another_model_has_no_pinned_revision(setup: Any) -> None:
     """The pin belongs to the default model."""
-    _, calls = setup(LLM_MODEL="Qwen/Qwen3-14B-AWQ", LLM_THINKING="false")
+    _, calls = setup(LLM_MODEL="Qwen/Qwen3-14B-AWQ", LLM_THINKING="true")
     assert "Qwen/Qwen3-14B-AWQ --revision main" in calls
-    assert '{"enable_thinking": false}' in calls
+    assert '{"enable_thinking": true}' in calls
 
 
 def test_no_key_is_written_into_the_repo_files() -> None:
