@@ -2,7 +2,6 @@
 
 import json
 import time
-import urllib.error
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -12,10 +11,10 @@ import pytest
 
 from evals.reports import report_in
 from evals.scorer import REPORT
-from llm.client import Settings
 from target.injector import KindCluster, TruthStore, inject, load_scenario
 from tests.integration.a2a import answer_text, ask
-from tests.integration.support import eventually, http, kubectl_json, port_forward
+from tests.integration.incidents import incident_text, no_model, shop_alerts
+from tests.integration.support import eventually, kubectl_json, port_forward
 
 pytestmark = pytest.mark.integration
 
@@ -36,27 +35,8 @@ def urls() -> Iterator[dict[str, str]]:
 @pytest.fixture(scope="module")
 def model() -> None:
     """Skip with a message if there is no model."""
-    settings = Settings()
-    if not settings.base_url:
-        pytest.skip("LLM_BASE_URL is not set")
-    key = settings.api_key.get_secret_value()
-    try:
-        http(f"{settings.base_url.rstrip('/')}/models", None, {"Authorization": f"Bearer {key}"})
-    except (urllib.error.URLError, OSError) as err:
-        pytest.skip(f"the model does not answer, is the tunnel open? {err}")
-
-
-def shop_alerts(urls: dict[str, str]) -> list[dict[str, Any]]:
-    """Alerts about the shop that fire now."""
-    found = http(f"{urls['kps-alertmanager']}/api/v2/alerts?active=true")
-    return [a for a in found if a["labels"]["alertname"].startswith("Shop")]
-
-
-def incident(alerts: list[dict[str, Any]]) -> str:
-    """The incident as text, about as alert-bridge will send it (P1-09)."""
-    start = min(a["startsAt"] for a in alerts)
-    lines = [f"- {a['labels']['alertname']}: {a['annotations']['summary']}" for a in alerts]
-    return "\n".join([f"Incident {INCIDENT}", f"Started: {start}", "Alerts:", *lines])
+    if reason := no_model():
+        pytest.skip(reason)
 
 
 def test_rca_agent_reports_a_payment_failure(
@@ -65,14 +45,16 @@ def test_rca_agent_reports_a_payment_failure(
     """S06: valid reports for this incident. What the right answer is, only the scorer knows."""
     if TruthStore().active.exists():
         pytest.skip("a fault is already active (make chaos-stop)")
-    eventually(lambda: not shop_alerts(urls), timeout=300)  # those of an earlier fault
+    eventually(
+        lambda: not shop_alerts(urls["kps-alertmanager"]), timeout=300
+    )  # those of an earlier fault
     reports: list[Any] = []
 
     def observe(_: float) -> None:
         """Runs instead of sleeping, while the fault is active."""
-        eventually(lambda: shop_alerts(urls), timeout=240)
+        eventually(lambda: shop_alerts(urls["kps-alertmanager"]), timeout=240)
         time.sleep(15)  # alerts of one fault do not come at the same moment
-        text = incident(shop_alerts(urls))
+        text = incident_text(INCIDENT, shop_alerts(urls["kps-alertmanager"]))
         with ThreadPoolExecutor(3) as pool:
             tasks = pool.map(
                 lambda _: ask(urls["kagent-controller"], "rca-agent", text), range(TRIES)

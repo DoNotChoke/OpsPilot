@@ -4,7 +4,8 @@ maxTokens: 8192
 resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 256Mi}}
 
 # name: the prompt is agents/prompts/<prompt>.md, `tools` lists the allowed tools of each
-# RemoteMCPServer (agents/tools/). PROJECT 6.1 says who may have what; a test compares.
+# RemoteMCPServer (agents/tools/), `agents` the agents it may call. PROJECT 6.1 says who may
+# have what; a test compares. The template adds the approval for apply_remediation.
 agents:
   triage-agent:
     description: Says how bad an incident is, whom it affects and which service levels are broken. Read-only.
@@ -18,3 +19,18 @@ agents:
     tools:
       opsdata: [get_topology, get_recent_changes, search_logs, get_trace_exemplars]
       rag: [similar_incidents]
+  remediation-agent:
+    description: Proposes one fix for a known root cause, makes it after a person has approved, and checks whether it helped.
+    prompt: remediation
+    tools:
+      rag: [search_runbook]
+      remediation: [propose_remediation, apply_remediation, verify_slo]
+  postmortem-agent:
+    description: Writes and stores the postmortem of an incident from what the other agents found and did.
+    prompt: postmortem
+    tools:
+      postmortem: [get_incident_timeline, write_postmortem]
+  incident-commander:
+    description: Handles an incident from the alerts to the postmortem by calling the other agents.
+    prompt: commander
+    agents: [triage-agent, rca-agent, remediation-agent, postmortem-agent]

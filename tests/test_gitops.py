@@ -22,6 +22,7 @@ from scripts.gitops import (
     pending_apps,
     postgres_roles_secret,
     profile_chain,
+    remediation_secret,
     root_application,
     sync_operation,
     unsynced_manual_apps,
@@ -339,6 +340,13 @@ def test_kagent_gets_its_database_url_and_its_own_gateway_key() -> None:
     url = "postgres://kagent:pw@postgres.postgres:5432/kagent?sslmode=disable"
     assert database["stringData"] == {"url": url}
     assert model["stringData"] == {"OPENAI_API_KEY": "k1", "authorization": "Bearer k1"}
+
+
+def test_the_remediation_agent_calls_its_tools_with_its_own_key() -> None:
+    """Only this key may apply a change (ADR 0006); no other agent refers to this Secret."""
+    secret = remediation_secret(json.dumps({"key": "k2", "metadata": {}}))
+    assert secret["metadata"] == {"name": "remediation-key", "namespace": "kagent"}
+    assert secret["stringData"] == {"authorization": "Bearer k2"}
 
 
 def test_action_mcp_gets_the_url_of_its_own_database() -> None:

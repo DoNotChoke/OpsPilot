@@ -24,7 +24,19 @@ spec:
     tools:
       {{- range $server, $names := $agent.tools }}
       - type: McpServer
-        mcpServer: {apiGroup: kagent.dev, kind: RemoteMCPServer, name: {{ $server }}, toolNames: {{ toJson $names }}}
+        mcpServer:
+          apiGroup: kagent.dev
+          kind: RemoteMCPServer
+          name: {{ $server }}
+          toolNames: {{ toJson $names }}
+          {{- if has "apply_remediation" $names }}
+          requireApproval: [apply_remediation]   # here, so that no value can leave it out
+          {{- end }}
+      {{- end }}
+      {{- range $agent.agents }}
+      - type: Agent
+        agent: {name: {{ . }}}
+        isolateSessions: true   # otherwise all incidents share one session of the child
       {{- end }}
     deployment:
       resources: {{ toJson $.Values.resources }}

@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO_URL = "https://github.com/DoNotChoke/OpsPilot.git"
 NAMESPACE = "argocd"
 FINALIZER = "resources-finalizer.argocd.argoproj.io"
-# One gateway key per client; remediation-agent alone may later call the apply tool.
+# One gateway key per client; remediation-agent alone may call the apply tool.
 GATEWAY_CLIENTS = ("kagent", "remediation-agent", "alert-bridge", "evals", "test")
 # One database and role each in the shared Postgres (infra/k8s/postgres).
 POSTGRES_ROLES = ("kagent", "rag_mcp", "action_mcp", "alert_bridge")
@@ -282,6 +282,17 @@ def _ensure_grafana_secret(kubectl: list[str]) -> None:
         _run([*kubectl, "apply", "-f", "-"], stdin=json.dumps(manifest))
 
 
+def remediation_secret(gateway_client: str) -> dict[str, Any]:
+    """Build the Secret with the only gateway key that may apply a change (ADR 0006)."""
+    key = json.loads(gateway_client)["key"]
+    return {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": "remediation-key", "namespace": "kagent"},
+        "stringData": {"authorization": f"Bearer {key}"},
+    }
+
+
 def _replace_secret(
     kubectl: list[str], build: Callable[[Mapping[str, str]], dict[str, Any]]
 ) -> dict[str, str]:
@@ -311,6 +322,8 @@ def _ensure_agent_secrets(kubectl: list[str]) -> None:
     database, model = kagent_secrets(roles["kagent"], clients["kagent"])
     _replace_secret(kubectl, lambda _: database)
     _replace_secret(kubectl, lambda _: model)
+    remediation = remediation_secret(clients["remediation-agent"])
+    _replace_secret(kubectl, lambda _: remediation)
     action = database_secret("action-mcp-database", "opspilot", "action_mcp", roles["action_mcp"])
     _replace_secret(kubectl, lambda _: action)
     rag = database_secret("rag-mcp-database", "opspilot", "rag_mcp", roles["rag_mcp"])

@@ -1,0 +1,10 @@
+# kagent does not check who starts a task or approves a call. So only its own pods may reach the
+# controller and the agents; people come in with kubectl port-forward, which needs admin access.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: kagent-only, namespace: kagent}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {}}]

@@ -14,7 +14,7 @@ def call(url: str, agent: str, method: str, params: dict[str, Any]) -> dict[str,
         json.dumps(body).encode(),
         {"Content-Type": "application/json", "X-User-Id": "integration-test"},
     )
-    with urllib.request.urlopen(request, timeout=300) as response:
+    with urllib.request.urlopen(request, timeout=900) as response:
         answer = json.loads(response.read())
     assert "error" not in answer, answer["error"]
     task: dict[str, Any] = answer["result"]
@@ -87,3 +87,10 @@ def answer_text(task: dict[str, Any]) -> str:
     """Text of the finished task."""
     parts = [part for artifact in task.get("artifacts") or [] for part in artifact["parts"]]
     return "".join(part.get("text", "") for part in parts)
+
+
+def results(task: dict[str, Any], tool: str) -> list[Any]:
+    """What a tool, or a child agent, returned in this task, oldest first."""
+    parts = [part for message in task.get("history") or [] for part in message["parts"]]
+    data = [part["data"] for part in parts if part["kind"] == "data"]
+    return [d["response"] for d in data if d.get("name") == tool and "response" in d]

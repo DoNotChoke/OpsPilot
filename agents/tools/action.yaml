@@ -1,0 +1,25 @@
+# action-mcp as the agents see it, once per key. The gateway shows apply_remediation only to the
+# client `remediation-agent` (ADR 0006).
+apiVersion: kagent.dev/v1alpha2
+kind: RemoteMCPServer
+metadata: {name: remediation}
+spec:
+  description: Proposes, applies and verifies changes to the shop. Only for remediation-agent
+  protocol: STREAMABLE_HTTP
+  url: http://gateway.agentgateway:8080/mcp/action
+  timeout: 11m   # verify_slo waits up to 10 minutes
+  sseReadTimeout: 11m
+  headersFrom:
+    - name: Authorization
+      valueFrom: {type: Secret, name: remediation-key, key: authorization}   # from make up
+---
+apiVersion: kagent.dev/v1alpha2
+kind: RemoteMCPServer
+metadata: {name: postmortem}
+spec:
+  description: Timeline and postmortem of an incident
+  protocol: STREAMABLE_HTTP
+  url: http://gateway.agentgateway:8080/mcp/action
+  headersFrom:
+    - name: Authorization
+      valueFrom: {type: Secret, name: kagent-model, key: authorization}   # from make up
