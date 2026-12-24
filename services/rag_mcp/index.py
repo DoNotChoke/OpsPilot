@@ -114,7 +114,7 @@ class Index:
         )
         documents = {id_: (title, text, fields) for id_, title, text, fields in found}
         return [
-            Found(match.document, *documents[match.document], score=match.score)
+            Found(match.document, *documents[match.document], score=round(match.score, 3))
             for match in matches
             if match.document in documents
         ]

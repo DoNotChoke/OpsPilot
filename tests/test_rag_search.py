@@ -34,6 +34,12 @@ def test_the_words_of_the_question_decide_between_equal_meanings() -> None:
     assert [match.document for match in best(matches, 2)] == ["b", "a"]
 
 
+def test_nearly_equal_scores_are_not_a_tie() -> None:
+    """Rounding is for the answer, not for the order."""
+    matches = [Match("a", 0.6, 0.5, 0.5), Match("b", 0.5999, 0.1, 0.5005)]
+    assert [match.document for match in best(matches, 2)] == ["b", "a"]
+
+
 def test_a_document_without_a_common_word_is_still_found() -> None:
     """By its meaning."""
     assert [match.document for match in best([Match("a", 0.7, 0, 0)], 3)] == ["a"]

@@ -21,7 +21,7 @@ class Match:
     @property
     def score(self) -> float:
         """0 to 1, comparable between questions."""
-        return round(MEANING * max(self.closeness, 0) + (1 - MEANING) * self.share, 3)
+        return MEANING * max(self.closeness, 0) + (1 - MEANING) * self.share
 
 
 def fuse(rankings: Iterable[Sequence[int]]) -> list[int]:
