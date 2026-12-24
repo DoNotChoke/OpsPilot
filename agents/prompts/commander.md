@@ -10,7 +10,7 @@ Call these agents in this order, each exactly once. Wait for an answer before yo
 <the whole incident>
 
 Root cause report:
-<the complete JSON from the answer of the root cause agent, from { to }>
+<the complete JSON from the answer of the root cause agent, first brace to last>
 ```
 4. **Postmortem agent.** `request` has four parts:
 ```

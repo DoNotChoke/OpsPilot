@@ -16,6 +16,7 @@ from target.injector import SCENARIOS, load_scenario
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "contracts/rca_report.schema.json").read_text())
+PROMPTS = sorted((ROOT / "agents/prompts").glob("*.md"))
 PROPOSAL = json.loads((ROOT / "contracts/remediation_proposal.schema.json").read_text())
 FLAGS = {s.flag["name"] for p in SCENARIOS.glob("S*.yaml") if (s := load_scenario(p.stem)).flag}
 # PROJECT 6.1. rank_root_cause comes in phase 4.
@@ -153,6 +154,12 @@ def test_the_prompts_are_the_files_in_git(agents: dict[str, dict[str, Any]]) -> 
         assert spec["declarative"]["systemMessage"] == prompt.read_text()
 
 
+def test_no_prompt_holds_a_variable() -> None:
+    """kagent replaces a word in braces with a value of the session; without one, all tasks fail."""
+    for prompt in PROMPTS:
+        assert not re.findall(r"\{\s*[A-Za-z_][\w.:]*\??\s*\}", prompt.read_text()), prompt.name
+
+
 def test_the_example_in_the_rca_prompt_is_a_valid_report() -> None:
     """The model copies its form, and it knows every fault type of the contract."""
     text = (ROOT / "agents/prompts/rca.md").read_text()
@@ -186,9 +193,7 @@ def test_the_examples_in_the_remediation_prompt_are_valid_proposals() -> None:
         assert f"`{kind}`" in text, kind
 
 
-@pytest.mark.parametrize(
-    "prompt", sorted((ROOT / "agents/prompts").glob("*.md")), ids=lambda p: p.stem
-)
+@pytest.mark.parametrize("prompt", PROMPTS, ids=lambda p: p.stem)
 def test_prompts_do_not_give_answers_away(prompt: Path) -> None:
     """The evals measure whether an agent finds the cause, not whether it can read it."""
     text = prompt.read_text()
