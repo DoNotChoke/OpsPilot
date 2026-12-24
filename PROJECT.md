@@ -342,7 +342,7 @@ During eval runs, the harness plays the SRE: it only **Approves** when `action.k
 | `data` | trimmed core + Kafka, Flink, SeaweedFS, Lakekeeper, Trino, Airflow (LocalExecutor), Postgres | ≤ 12 GiB |
 | `ml` | SeaweedFS, Feast + Redis, MLflow, KFP standalone, KServe RawDeployment | ≤ 10 GiB |
 
-- LLM: vLLM on a rented GPU machine. The OpenAI-compatible endpoint is exposed via Cloudflare Tunnel or Tailscale, with an API key. Environment variables: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.
+- LLM: vLLM on a rented GPU machine. The OpenAI-compatible endpoint is reached through an SSH tunnel from the dev machine, or a Cloudflare Tunnel limited to `/v1` for EKS (`llm/tunnel.md`), with an API key. Environment variables: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.
 - Multi-arch image builds (`linux/arm64,linux/amd64`) with `docker buildx`.
 
 ### 9.2 EKS day (about 1 day to collect numbers)

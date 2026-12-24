@@ -126,7 +126,8 @@ def test_a_request_is_traced_in_tempo(urls: dict[str, str], keys: dict[str, str]
 
 def test_limit_applies_to_one_client_only(urls: dict[str, str], keys: dict[str, str]) -> None:
     """Above 120 requests per minute one client gets 429; its key is not used elsewhere."""
-    codes = [status(urls, keys["alert-bridge"]) for _ in range(150)]
-    assert codes[0] == 200
-    assert codes[-1] == 429
+    # The quota is refilled at once, maybe in the middle of this: 240 can pass, but not 241.
+    codes = (status(urls, keys["alert-bridge"]) for _ in range(241))
+    assert next(codes) == 200
+    assert 429 in codes  # stops at the first
     assert status(urls, keys["kagent"]) == 200

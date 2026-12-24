@@ -123,6 +123,18 @@
 
 > Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.
 
+## P1-01 LLM endpoint — started 2026-12-24 (T26)
+**Plan:**
+- Check every vLLM flag against the documentation and source of v0.35.0, since there is no GPU to try them.
+- `setup.sh` with Docker or without, because many rented machines are containers. Test it with fake commands.
+- vLLM listens on localhost only: its API key does not protect paths such as `/pause`.
+- SSH tunnel as the default. It needs no domain, and pods reach the Mac's localhost through `host.docker.internal`.
+- The smoke check leaves the model free to call the tool. The stub learns to stream and to answer that question.
+
+**Result so far:** `make llm-smoke` passes with 10 of 10 calls on the stub, through the real gateway, fails with a reason on eleven kinds of bad tool calls, and is skipped without an endpoint. `llm.bench` prints its table for 1, 4 and 8 requests at a time. `make lint` runs `shellcheck` as well.
+**Docs:** docs/llm.md, llm/tunnel.md
+**Notes / tech debt:** nothing has run on a GPU yet, so `setup.sh`, the 15 minutes and all speeds are open until T27. The Cloudflare part is untested. `test_limit_applies_to_one_client_only` failed once: the gateway refills the whole quota at once, sometimes in the middle of the burst. The test now allows for that.
+
 ## P1-10 Eval harness — started 2026-12-24 (T30)
 **Plan:**
 - The scorer and the approver first, as pure functions, since they need neither a model nor the cluster.

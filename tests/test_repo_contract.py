@@ -25,7 +25,6 @@ STANDARD_TARGETS = [
 ]
 
 TODO_TARGETS = [
-    ("llm-smoke", "P1-01"),
     ("eval", "P1-10"),
 ]
 

@@ -88,7 +88,7 @@ After T19, the three MCP servers are independent and can be built in parallel.
 - [x] T23: apply, verify, timeline, postmortem → closes **P1-05** (M)
 - [x] T24: pgvector, runbooks and `search_runbook` (M)
 - [x] T25: `similar_incidents` and the recall test → closes **P1-06** (S)
-- [ ] T26: `llm/` scripts and `make llm-smoke`, tested on the stub (M)
+- [x] T26: `llm/` scripts and `make llm-smoke`, tested on the stub (M)
 - [x] T30: scorer and approver as pure, tested functions (M)
 - [ ] T31: RED and saturation alert rules (S)
 

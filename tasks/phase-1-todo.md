@@ -265,12 +265,12 @@
 **Description:** Write the vLLM setup script (v0.35.0, Qwen3-8B, tool parser, API key), tunnel guide, smoke check and benchmark. Test the client side against the stub.
 
 **Acceptance criteria:**
-- [ ] `make llm-smoke` passes on the stub, fails on malformed `tool_calls`, and skips with a message when the endpoint is unset
-- [ ] `llm/bench.py` reports TTFT and tokens/s at concurrency 1, 4 and 8
-- [ ] The script contains no key and passes `shellcheck`
+- [x] `make llm-smoke` passes on the stub, fails on malformed `tool_calls`, and skips with a message when the endpoint is unset
+- [x] `llm/bench.py` reports TTFT and tokens/s at concurrency 1, 4 and 8
+- [x] The script contains no key and passes `shellcheck`
 
 **Verification:**
-- [ ] `make lint test`
+- [x] `make lint test`
 
 **Depends on:** T17 for the stub
 **Files:** `llm/setup.sh`, `llm/tunnel.md`, `llm/smoke.py`, `llm/bench.py`, tests
