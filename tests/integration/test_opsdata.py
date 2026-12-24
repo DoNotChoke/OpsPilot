@@ -74,11 +74,12 @@ async def ask_tool(urls: dict[str, str], tool: str, **arguments: Any) -> Any:
 
 
 async def change_of(urls: dict[str, str], kind: str, target: str, detail: str) -> Any:
-    """Wait until a change is reported; the cache may hold the answer from before."""
+    """Wait until a new change is reported; the list also has those of an earlier test."""
     for _ in range(20):
         found = (await ask_tool(urls, "get_recent_changes", since="5m"))["changes"]
         for change in found:
-            if (change["kind"], change["target"]) == (kind, target) and detail in change["detail"]:
+            same = (change["kind"], change["target"]) == (kind, target)
+            if same and detail in change["detail"] and age(change["ts"]) < 60:
                 return change
         await asyncio.sleep(3)
     pytest.fail(f"no {kind} of {target}; last answer: {found}")

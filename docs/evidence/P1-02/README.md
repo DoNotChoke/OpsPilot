@@ -34,6 +34,13 @@ test 503 4
 unknown 401 13
 ```
 
+## All tests after the move to the real model (2026-12-24)
+Integration: gateway 10, model 2, kagent 64, shop, rag and observability 29, chaos 11, action 13, opsdata 24. Two real problems showed up on the way:
+- `payment` went on failing for minutes after its flag was off, because it had missed the change (`target/README.md`). Fixed; no stream of `payment`, `ad` or `recommendation` ended in the 14 minutes after that.
+- Two tests of `opsdata-mcp` depended on luck: one took a change of an earlier test for its own, one judged `payment` by the slowest of about 15 calls.
+
+Do not run the gateway and kagent tests at the same time: both use the stub, and one of them reads its last request.
+
 ## Prompts and keys stay private
 - Gateway logs and the inspected trace contain no prompt text, only token counts and the client name.
 - After the Secret `gateway-clients` was deleted, `make up` made new keys. The old key gets 401 and the new one 200, without a restart. Running `make up` again changes nothing.

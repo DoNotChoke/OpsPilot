@@ -224,7 +224,7 @@
 - Use a stub model that shows what it received, to prove the masking. Reserve `/mcp` and `/a2a`.
 - T27: `make up` builds the backend from `LLM_*` in `.env`, since addresses and keys must not be in git. The stub moves to `/stub/v1`.
 
-**Result:** `/v1` works with a key, gives 401 without one and 429 above 120 requests per minute for that client only. IPs, emails, tokens and passwords are masked before the model sees them. Requests and tokens are counted per client, and requests are traced. 195 unit and 35 integration tests.
+**Result:** `/v1` works with a key, gives 401 without one and 429 above 120 requests per minute for that client only. IPs, emails, tokens and passwords are masked before the model sees them. Requests and tokens are counted per client, and requests are traced. 581 unit and 153 integration tests in the whole project.
 **Evidence:** docs/evidence/P1-02/
 **Notes / tech debt:** without `LLM_BASE_URL`, `/v1` is still the stub, with a warning; T33 must check the `model` field of an answer before it scores anything. All masked IPs look the same, so agents must work with pod and service names.
 
