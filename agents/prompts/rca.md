@@ -62,5 +62,5 @@ First one or two sentences for people. Then, at the very end, exactly one JSON b
 | `get_trace_exemplars` | `trace` |
 | `similar_incidents` | `incident` |
 
-An alert is a `metric`, or an `event` if it is about pods. No other types exist.
+An alert is a `metric`, or an `event` if it is about pods. `type` is always one of these six words: `metric`, `log`, `trace`, `change`, `event`, `incident`. Never write `topology` or `alert` there.
 - All fields are required, and no others are allowed.
