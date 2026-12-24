@@ -16,7 +16,14 @@ from tests.integration.support import KUBECTL, eventually, http, kubectl_json, p
 pytestmark = pytest.mark.integration
 
 NAMESPACE = "kagent"
-AGENTS = {"k8s-smoke", "stub-smoke", "approval-child", "approval-parent"}
+AGENTS = {
+    "triage-agent",
+    "rca-agent",
+    "k8s-smoke",
+    "stub-smoke",
+    "approval-child",
+    "approval-parent",
+}
 
 
 @pytest.fixture(scope="module")

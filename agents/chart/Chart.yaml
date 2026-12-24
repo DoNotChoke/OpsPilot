@@ -1,0 +1,4 @@
+apiVersion: v2
+name: agents
+description: The agents of OpsPilot, one entry in values.yaml each
+version: 0.1.0

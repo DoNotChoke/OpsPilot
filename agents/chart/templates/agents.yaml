@@ -1,0 +1,31 @@
+apiVersion: kagent.dev/v1alpha2
+kind: ModelConfig
+metadata: {name: agents}
+spec:
+  provider: OpenAI
+  model: default   # replaced by the gateway
+  apiKeySecret: kagent-model
+  apiKeySecretKey: OPENAI_API_KEY
+  openAI:
+    baseUrl: http://gateway.agentgateway:8080/v1
+    maxTokens: {{ .Values.maxTokens }}
+{{- range $name, $agent := .Values.agents }}
+{{- $prompt := printf "prompts/%s.md" $agent.prompt }}
+---
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata: {name: {{ $name }}}
+spec:
+  type: Declarative
+  description: {{ $agent.description | quote }}
+  declarative:
+    modelConfig: agents
+    systemMessage: {{ $.Files.Get $prompt | required (printf "%s is missing" $prompt) | toJson }}
+    tools:
+      {{- range $server, $names := $agent.tools }}
+      - type: McpServer
+        mcpServer: {apiGroup: kagent.dev, kind: RemoteMCPServer, name: {{ $server }}, toolNames: {{ toJson $names }}}
+      {{- end }}
+    deployment:
+      resources: {{ toJson $.Values.resources }}
+{{- end }}

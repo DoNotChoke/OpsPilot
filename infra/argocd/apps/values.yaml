@@ -116,6 +116,9 @@ components:
     - name: agent-tools
       namespace: kagent
       path: agents/tools
+    - name: agents
+      namespace: kagent
+      path: agents/chart
     - name: smoke-agents   # the approval agents go away with P1-07
       namespace: kagent
       path: agents/smoke

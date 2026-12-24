@@ -1,0 +1,20 @@
+# Tokens of one answer, thoughts included. Stops a model that thinks in circles.
+maxTokens: 8192
+
+resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 256Mi}}
+
+# name: the prompt is agents/prompts/<prompt>.md, `tools` lists the allowed tools of each
+# RemoteMCPServer (agents/tools/). PROJECT 6.1 says who may have what; a test compares.
+agents:
+  triage-agent:
+    description: Says how bad an incident is, whom it affects and which service levels are broken. Read-only.
+    prompt: triage
+    tools:
+      opsdata: [get_service_health]
+      kagent-tool-server: [k8s_get_resources, k8s_get_events]
+  rca-agent:
+    description: Finds the root cause of an incident and returns an RCAReport as JSON. Read-only.
+    prompt: rca
+    tools:
+      opsdata: [get_topology, get_recent_changes, search_logs, get_trace_exemplars]
+      rag: [similar_incidents]
