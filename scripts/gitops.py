@@ -271,6 +271,8 @@ def _ensure_agent_secrets(kubectl: list[str]) -> None:
     _replace_secret(kubectl, lambda _: model)
     action = database_secret("action-mcp-database", "opspilot", "action_mcp", roles["action_mcp"])
     _replace_secret(kubectl, lambda _: action)
+    rag = database_secret("rag-mcp-database", "opspilot", "rag_mcp", roles["rag_mcp"])
+    _replace_secret(kubectl, lambda _: rag)
 
 
 def _wait_healthy(kubectl: list[str], chain: Sequence[str], sha: str | None, timeout: int) -> bool:

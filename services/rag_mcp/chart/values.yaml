@@ -1,0 +1,6 @@
+replicas: 1
+resources:
+  requests: {cpu: 20m, memory: 256Mi}
+  limits: {memory: 512Mi}
+env:   # RAG_* settings are in services/rag_mcp/__main__.py
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4318

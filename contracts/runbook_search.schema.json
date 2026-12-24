@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RunbookSearch",
+  "description": "Answer of search_runbook.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "runbooks"
+  ],
+  "properties": {
+    "runbooks": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "Best first",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "doc_id",
+          "title",
+          "score",
+          "text"
+        ],
+        "properties": {
+          "doc_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "File name in docs/runbooks, without .md"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Its heading"
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Higher is more alike; comparable between questions"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The whole runbook, Markdown"
+          }
+        }
+      }
+    }
+  }
+}

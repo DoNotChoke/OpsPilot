@@ -3,5 +3,6 @@
 !pyproject.toml
 !uv.lock
 !services
+!docs/runbooks
 **/__pycache__
 **/chart

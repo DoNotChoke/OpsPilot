@@ -57,6 +57,25 @@ spec:
       - name: action
         static: {host: action-mcp.opspilot, port: 8000, protocol: StreamableHTTP}
 ---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: mcp-rag}
+spec:
+  parentRefs: [{name: gateway}]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /mcp/rag}}]
+      backendRefs: [{group: agentgateway.dev, kind: AgentgatewayBackend, name: mcp-rag}]
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata: {name: mcp-rag}
+spec:
+  mcp:
+    sessionRouting: Stateless
+    targets:
+      - name: rag
+        static: {host: rag-mcp.opspilot, port: 8000, protocol: StreamableHTTP}
+---
 # Everything else under /mcp, and the agents until P1-09: 503.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

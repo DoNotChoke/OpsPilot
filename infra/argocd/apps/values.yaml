@@ -107,6 +107,9 @@ components:
     - name: action-mcp
       namespace: opspilot
       path: services/action_mcp/chart
+    - name: rag-mcp
+      namespace: opspilot
+      path: services/rag_mcp/chart
     - name: agent-tools
       namespace: kagent
       path: agents/tools

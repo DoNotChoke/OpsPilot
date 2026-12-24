@@ -1,0 +1,11 @@
+# rag-mcp as the agents see it: through the gateway, with kagent's key.
+apiVersion: kagent.dev/v1alpha2
+kind: RemoteMCPServer
+metadata: {name: rag}
+spec:
+  description: Runbooks and closed incidents
+  protocol: STREAMABLE_HTTP
+  url: http://gateway.agentgateway:8080/mcp/rag
+  headersFrom:
+    - name: Authorization
+      valueFrom: {type: Secret, name: kagent-model, key: authorization}   # from make up

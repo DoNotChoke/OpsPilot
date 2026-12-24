@@ -7,12 +7,17 @@ COPY pyproject.toml uv.lock ./
 COPY services services
 ARG SERVICE
 RUN uv sync --locked --no-dev --package "$(echo "$SERVICE" | tr _ -)"
+# Files that a service needs besides its code, such as a model.
+COPY docs/runbooks docs/runbooks
+RUN mkdir assets && if [ -f services/$SERVICE/assets.py ]; then \
+    .venv/bin/python -m services.$SERVICE.assets assets; fi
 
 FROM python:3.12.16-slim-trixie
 ARG SERVICE
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 SERVICE=$SERVICE
 WORKDIR /app
 COPY --from=build /app/.venv .venv
+COPY --from=build /app/assets assets
 COPY services/common services/common
 COPY services/$SERVICE services/$SERVICE
 USER 65532

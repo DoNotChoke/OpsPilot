@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SimilarIncidents",
+  "description": "Answer of similar_incidents. Empty if no incident has been recorded.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "incidents"
+  ],
+  "properties": {
+    "incidents": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "Best first",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "incident_id",
+          "summary",
+          "root_cause",
+          "action",
+          "score"
+        ],
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "As in the alert"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What was seen"
+          },
+          "root_cause": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the diagnosis found"
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What was done about it"
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Higher is more alike; comparable between questions"
+          }
+        }
+      }
+    }
+  }
+}
