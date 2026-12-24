@@ -17,6 +17,7 @@ spec:
     metadata: {labels: {{ toJson $labels }}}
     spec:
       serviceAccountName: {{ .Chart.Name }}
+      enableServiceLinks: false   # Kubernetes would set ALERT_BRIDGE_PORT, which is a setting
       securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: {{ .Chart.Name }}

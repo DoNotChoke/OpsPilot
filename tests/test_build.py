@@ -118,6 +118,7 @@ def test_alert_bridge_runs_once_and_gets_alerts_only_from_alertmanager() -> None
     objects = rendered("alert_bridge")
     deployment = objects["Deployment"]["spec"]
     assert (deployment["replicas"], deployment["strategy"]) == (1, {"type": "Recreate"})
+    assert deployment["template"]["spec"]["enableServiceLinks"] is False
     [rule] = objects["NetworkPolicy"]["spec"]["ingress"]
     [source] = rule["from"]
     names = {"kubernetes.io/metadata.name": "observability"}
