@@ -271,6 +271,13 @@ def test_a_memory_leak(expect: Any) -> None:
     expect(shop, {3: set()})
 
 
+def test_a_leak_that_ends_in_a_restart_within_a_minute(expect: Any) -> None:
+    """A JVM hides a leak in its heap; the container then fills up in one minute (S07)."""
+    shop = Shop()
+    shop.gauge("container_memory_working_set_bytes", after(36 * MIB, 85 * MIB, end=at(1)))
+    expect(shop, {0: set(), 0.5: {"ShopMemorySaturated"}, 1: set()})
+
+
 def test_alerts_say_which_service_and_nothing_about_the_test() -> None:
     """The commander reads them. A name of a scenario or of the tool would be the answer."""
     for name, rule in ALERTS.items():

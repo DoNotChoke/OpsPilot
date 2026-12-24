@@ -107,10 +107,11 @@ spec:
           labels: {signal: cpu, severity: warning, namespace: shop}
           annotations:
             summary: "{{ $labels.service }}: uses {{ $value | humanizePercentage }} of its CPU limit"
-        # Some services always use 85 %. The second part sees a leak before it reaches the limit.
+        # Some services always use 85 %. The second part sees a leak before it reaches the limit;
+        # a JVM can go from normal to killed in one minute.
         - alert: ShopMemorySaturated
           expr: shop:memory:saturation > 0.95 or (shop:memory:saturation > 0.7 and shop:memory:saturation > 1.5 * shop:memory:usual)
-          for: 1m
+          for: 30s
           labels: {signal: memory, severity: warning, namespace: shop}
           annotations:
             summary: "{{ $labels.service }}: uses {{ $value | humanizePercentage }} of its memory limit"

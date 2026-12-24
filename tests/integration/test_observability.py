@@ -7,13 +7,17 @@ import time
 import urllib.parse
 from collections.abc import Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from tests.integration.support import eventually, http, kubectl_json, port_forward, prom
 
 pytestmark = pytest.mark.integration
+
+ROOT = Path(__file__).parents[2]
 
 SERVICES = {
     "otel-collector": 4318,
@@ -97,6 +101,12 @@ def smoke(urls: dict[str, str]) -> Smoke:
     return ids
 
 
+def shop_rule_names() -> set[str]:
+    """Names of the alerts and recorded series in git."""
+    spec = yaml.safe_load((ROOT / "observability/rules/shop.yaml").read_text())["spec"]
+    return {r.get("alert") or r["record"] for g in spec["groups"] for r in g["rules"]}
+
+
 def test_metric_reaches_prometheus(urls: dict[str, str], smoke: Smoke) -> None:
     """The OTLP metric is queryable with its service as the job label."""
     result = eventually(lambda: prom(urls, f'opspilot_smoke{{run_id="{smoke.run_id}"}}'))
@@ -130,6 +140,14 @@ def test_cluster_dashboard_metrics_exist(urls: dict[str, str]) -> None:
     rule = "node_namespace_pod_container:container_memory_working_set_bytes"
     result = eventually(lambda: prom(urls, f"sum by (namespace) ({rule})"))
     assert {"argocd", "observability"} <= {r["metric"]["namespace"] for r in result}
+
+
+def test_shop_alert_rules_run_without_errors(urls: dict[str, str]) -> None:
+    """Prometheus has loaded every rule of the shop and can evaluate it."""
+    groups = http(f"{urls['kps-prometheus']}/api/v1/rules")["data"]["groups"]
+    rules = [r for g in groups if g["name"].startswith("shop-") for r in g["rules"]]
+    assert {r["name"] for r in rules} == shop_rule_names()
+    assert {r["name"]: r.get("lastError") for r in rules if r["health"] != "ok"} == {}
 
 
 @pytest.mark.parametrize(
