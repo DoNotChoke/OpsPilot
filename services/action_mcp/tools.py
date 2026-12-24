@@ -290,9 +290,9 @@ def build_server(
     ) -> SloResult:
         """Wait until a service has recovered, and say whether it did.
 
-        Returns as soon as its pods run the current version and its requests have been fast and
-        without errors for a minute. After a fix this takes one to four minutes, because metrics
-        cover the last minute and flags need up to a minute to arrive. If recovered is
+        Returns as soon as its pods have run the current version for a minute and its requests of
+        the last two minutes were fast and without errors. After a fix this takes one to four
+        minutes, because flags need up to a minute to arrive. If recovered is
         false after the wait, problems says what is still wrong.
         """
         asked = {"service": service, "wait": wait}

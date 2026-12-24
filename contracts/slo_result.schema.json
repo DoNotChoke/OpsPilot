@@ -18,7 +18,7 @@
     },
     "recovered": {
       "type": "boolean",
-      "description": "Rollout finished and all metrics within their limits for a minute"
+      "description": "Rollout finished for a minute and all metrics within their limits"
     },
     "waited_s": {
       "type": "integer",
@@ -109,7 +109,7 @@
           "description": "Share of the limit"
         }
       },
-      "description": "Of the last minute; null means there is no data"
+      "description": "Requests of the last 2 minutes, pods of the last minute; null means there is no data"
     }
   },
   "if": {

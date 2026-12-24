@@ -195,7 +195,8 @@ async def test_only_the_remediation_agent_reaches_the_apply_tool(gateway: str, c
     """The others can propose, but neither see nor call apply_remediation."""
     key = gateway_key(client)
     assert (await propose(gateway, action("delete", "currency"), key))["allowed"] is False
-    with pytest.raises(MCPError, match="unknown resource"):
+    denied = pytest.RaisesExc(MCPError, match="unknown resource")
+    with pytest.RaisesGroup(denied, flatten_subgroups=True):  # the client wraps its errors
         await request(gateway, "apply_remediation", key, proposal_id="x")
     headers = {"Authorization": f"Bearer {key}"}
     async with (
@@ -223,6 +224,13 @@ def test_pods_cannot_go_around_the_gateway() -> None:
     assert blocked.returncode != 0 and "timed out" in blocked.stderr
 
 
+def payment_fails() -> bool:
+    """Whether payment has just refused a charge."""
+    command = [*KUBECTL, "-n", "shop", "logs", "deploy/payment", "--since=15s"]
+    logs = subprocess.run(command, capture_output=True, text=True, check=True).stdout
+    return "fail" in logs.lower()
+
+
 async def heal(gateway: str, scenario: str, asked: dict[str, Any], directory: Path) -> None:
     """Inject a fault, repair it through the tools with the agent's key, and verify."""
     if TruthStore().active.exists():
@@ -233,6 +241,8 @@ async def heal(gateway: str, scenario: str, asked: dict[str, Any], directory: Pa
     async def repair() -> None:
         """What remediation-agent will do after an approval."""
         where = {"incident_id": INCIDENT, "service": fault.target_service}
+        if scenario == "S06":  # payment asks flagd a while later; from then on it must be seen
+            await asyncio.to_thread(eventually, payment_fails)
         sick = await use(gateway, "verify_slo", key, **where, wait="1m")
         assert not sick["recovered"], sick
         proposal = await propose(gateway, asked, key)

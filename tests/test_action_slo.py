@@ -8,7 +8,7 @@ import pytest
 
 from services.action_mcp.slo import queries, rollout_problems, verify
 from services.common.http import BackendError
-from tests.action_shop import FakeCluster, FakeMetrics, deployment, template
+from tests.action_shop import APPS, FakeCluster, FakeMetrics, deployment, template
 
 
 class Changing(FakeMetrics):
@@ -37,20 +37,39 @@ OK, BAD = FakeMetrics(), FakeMetrics(errors=1.0)
 @pytest.mark.parametrize(
     ("states", "wait", "recovered", "waited"),
     [
-        ([OK], 300, True, 60),
+        ([OK], 300, True, 60),  # never earlier: the first numbers are about the time before
         ([BAD], 60, False, 60),
-        ([BAD, BAD, OK], 300, True, 80),
-        ([OK, OK, BAD, OK], 300, True, 90),  # a short calm does not count
-        ([BAD, None, OK], 300, True, 80),  # nor does one lost answer end it
-        ([BAD, BAD, BAD, BAD, BAD, OK], 60, False, 60),  # healthy too late
+        ([BAD] * 9 + [OK], 300, True, 90),
+        ([OK, BAD, BAD, BAD, BAD, BAD, BAD, OK], 300, True, 70),
+        ([OK] * 6 + [None, OK], 300, True, 70),  # one lost answer does not end it
     ],
 )
-async def test_recovered_means_healthy_for_a_minute(
+async def test_the_requests_decide_after_a_minute(
     states: Sequence[FakeMetrics | None], wait: int, recovered: bool, waited: int
 ) -> None:
     """One look every ten seconds."""
     metrics = Changing(*states)
     seen = await verify(FakeCluster(), metrics, "currency", wait, metrics.sleep)
+    assert (seen.recovered, seen.waited_s) == (recovered, waited)
+    assert bool(seen.problems) is not recovered
+
+
+@pytest.mark.parametrize(("wait", "recovered", "waited"), [(300, True, 80), (60, False, 60)])
+async def test_new_pods_must_have_served_for_a_minute(
+    wait: int, recovered: bool, waited: int
+) -> None:
+    """The rollout ends after 20 s; until then the old pods made the good numbers."""
+    cluster, metrics = FakeCluster(), Changing(OK)
+    status = cluster.objects[f"{APPS}/deployments/currency"]["status"]
+    status["updatedReplicas"] = 0
+
+    async def sleep(_: float) -> None:
+        """Ten seconds pass."""
+        metrics.now += 1
+        if metrics.now == 2:
+            status["updatedReplicas"] = 2
+
+    seen = await verify(cluster, metrics, "currency", wait, sleep)
     assert (seen.recovered, seen.waited_s) == (recovered, waited)
     assert bool(seen.problems) is not recovered
 
@@ -106,8 +125,9 @@ def test_the_rollout_must_be_finished() -> None:
     assert rollout_problems(good | {"status": {}})
 
 
-def test_the_queries_look_at_the_last_minute_of_one_service() -> None:
-    """Only the usual traffic looks further back."""
+def test_requests_are_judged_over_two_minutes() -> None:
+    """In one minute of light traffic, the first errors of a fault can get lost."""
     asked = queries("currency")
     assert all("currency" in promql for promql in asked.values())
-    assert [name for name, promql in asked.items() if "[3h:5m]" in promql] == ["usual_rate"]
+    assert all("[2m]" in asked[name] for name in ("rate", "errors", "p99_ms"))
+    assert "[3h:5m]" in asked["usual_rate"]
