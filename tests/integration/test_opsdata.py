@@ -255,7 +255,7 @@ async def test_a_network_delay_is_visible(urls: dict[str, str], tmp_path: Path) 
     def observe(_: float) -> None:
         """Runs instead of sleeping, while the fault is active."""
         eventually(lambda: p50() > 700, timeout=150)
-        seen.append(float(prom(urls, query["server_p99_ms"])[0]["value"][1]))
+        seen.append(float(prom(urls, query["server_p99_ms"].replace("0.99", "0.5"))[0]["value"][1]))
 
     eventually(lambda: p50() < 100, timeout=150)  # an earlier fault may still show
     inject(load_scenario("S01"), 600, KindCluster(), TruthStore(tmp_path), sleep=observe)

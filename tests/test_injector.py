@@ -487,3 +487,14 @@ def test_same_flag_scenario_twice_says_it_is_active(store: TruthStore) -> None:
         injector.inject(s06, 60, cluster, store, clock, clock.sleep)
     with pytest.raises(InjectorError, match="still active"):
         injector.inject(s06, 60, cluster, store, clock, clock.sleep)
+
+
+def test_services_with_flag_faults_do_not_miss_a_change() -> None:
+    """After a missed change, a fault stays although its flag is off, and a right repair fails."""
+    values = yaml.safe_load((ROOT / "target/values/otel-demo.yaml").read_text())["components"]
+    scenarios = [injector.load_scenario(path.stem) for path in SCENARIOS.glob("S*.yaml")]
+    services = {s.target_service for s in scenarios if s.flag}
+    assert services == {"payment", "ad", "recommendation"}
+    for service in services:
+        env = {e["name"]: e["value"] for e in values[service].get("envOverrides", [])}
+        assert int(env.get("FLAGD_STREAM_DEADLINE_MS", 0)) >= 3_600_000, service

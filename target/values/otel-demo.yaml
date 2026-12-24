@@ -71,17 +71,19 @@ components:
         resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
     resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 64Mi}}
 
+  # The flag client reconnects when its stream is this old, by default every 10 minutes. A flag that
+  # changes in those 5 seconds is missed, and the old value stays cached. 0 is ignored, so: a day.
   # The CPU limit gives adHighCpu (4 busy threads) something to saturate, and protects the laptop.
-  ad: {resources: {requests: {cpu: 20m, memory: 224Mi}, limits: {cpu: "1", memory: 300Mi}}}
+  ad: {envOverrides: &flags [{name: FLAGD_STREAM_DEADLINE_MS, value: "86400000"}], resources: {requests: {cpu: 20m, memory: 224Mi}, limits: {cpu: "1", memory: 300Mi}}}
   currency: {resources: {requests: {cpu: 5m, memory: 12Mi}, limits: {memory: 32Mi}}}
   email: {resources: {requests: {cpu: 5m, memory: 72Mi}, limits: {memory: 128Mi}}}
   frontend: {resources: {requests: {cpu: 30m, memory: 160Mi}, limits: {memory: 300Mi}}}
   frontend-proxy: {resources: {requests: {cpu: 10m, memory: 48Mi}, limits: {memory: 90Mi}}}
   image-provider: {resources: {requests: {cpu: 5m, memory: 24Mi}, limits: {memory: 50Mi}}}
-  payment: {resources: {requests: {cpu: 10m, memory: 96Mi}, limits: {memory: 160Mi}}}
+  payment: {envOverrides: *flags, resources: {requests: {cpu: 10m, memory: 96Mi}, limits: {memory: 160Mi}}}
   quote: {resources: {requests: {cpu: 5m, memory: 32Mi}, limits: {memory: 64Mi}}}
   # High memory limit on purpose: recommendationCacheFailure leaks memory. The CPU limit is for S04.
-  recommendation: {resources: {requests: {cpu: 20m, memory: 208Mi}, limits: {cpu: "1", memory: 500Mi}}}
+  recommendation: {envOverrides: *flags, resources: {requests: {cpu: 20m, memory: 208Mi}, limits: {cpu: "1", memory: 500Mi}}}
   shipping:
     securityContext: {readOnlyRootFilesystem: false}   # DNSChaos (S10) rewrites /etc/resolv.conf
     initContainers:                   # same check as the chart, with a pinned image and limits

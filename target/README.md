@@ -108,7 +108,7 @@ If the shop already has the fault, the injection is refused, because there is no
 
 **Reading a network delay.** `payment`'s own spans do not get slower, because the delay is outside the process. Use what the caller sees: `traces_service_graph_request_client_seconds_*{server="payment"}`.
 
-**Normal noise.** Clients reconnect their `EventStream` to flagd about every 10 minutes, and each reconnect counts as an error in `flagd`, `payment` or `ad`. Order errors in a healthy shop are zero.
+**Normal noise.** Clients reconnect their `EventStream` to flagd about every 10 minutes, and each reconnect counts as an error in `flagd` or the client. A flag that changes in the 5 seconds of a reconnect is missed, and the service keeps the old value until the next change. It happened once: `payment` went on failing after its flag was off. So `payment`, `ad` and `recommendation`, the targets of flag faults, reconnect only once a day (`FLAGD_STREAM_DEADLINE_MS`). Order errors in a healthy shop are zero.
 
 ## Scenario mapping (PROJECT §8.1)
 All ten scenarios have a real target in this version.
