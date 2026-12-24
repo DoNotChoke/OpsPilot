@@ -123,6 +123,20 @@
 
 > Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.
 
+## P1-06 rag-mcp — 2026-12-24 (T24, T25)
+**Plan:**
+- The 20 questions and 12 runbooks first, in their own commit, before any search code.
+- Runbooks describe kinds of faults. A test keeps scenario ids, services and flags of the shop out of them.
+- Embed on the CPU inside the server; the model and the runbooks are part of the image, so nothing is downloaded at run time.
+- Hybrid search in Postgres: full text and pgvector, joined by rank, then a simple rerank.
+- Ingest at every start by comparing hashes, so that repeating it changes nothing.
+- One index for runbooks and incidents. The incident part stays empty until Phase 4.
+- Share the Postgres connection of `action-mcp` in `services/common`.
+
+**Result:** recall@3 is 0.95 on the 20 questions (required 0.80), and the right runbook is first for 17. "bad image tag" finds `bad-deploy` first. A restart indexes nothing again, and three servers at once make no duplicates. An empty incident store answers with an empty list. A search takes about 20 ms. Profile `agent` requests 6.15 of 11 GiB. 468 unit and 138 integration tests.
+**Evidence:** docs/evidence/P1-06/
+**Notes / tech debt:** search by meaning alone found one question more in the top 3 than the hybrid; too small a difference to change the plan. The one miss is "half of the requests fail but pods are healthy". Questions and runbooks have the same author, so real questions will do worse. The image has 695 MB. S08 failed in the full run: `ad` had ignored flags since OrbStack was restarted. It passes with a new pod (limitation L10).
+
 ## P1-05 action-mcp — 2026-12-24 (T22, T23)
 **Plan:**
 - ADR 0005 first: which targets and values are allowed, and why.

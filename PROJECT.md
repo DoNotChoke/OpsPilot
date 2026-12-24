@@ -204,8 +204,8 @@ opsdata-mcp
   run_readonly_sql(query_name: str, params: dict) -> rows   # only runs whitelisted named queries
 
 rag-mcp
-  search_runbook(query: str, k: int = 5) -> [{doc_id, title, chunk, score}]
-  similar_incidents(description: str, k: int = 3) -> [{incident_id, summary, root_cause, action, score}]
+  search_runbook(query: str, k: int = 3) -> {runbooks: [{doc_id, title, score, text}]}   # text is the whole runbook, they are short
+  similar_incidents(description: str, k: int = 3) -> {incidents: [{incident_id, summary, root_cause, action, score}]}   # empty if none are recorded
 
 action-mcp
   propose_remediation(incident_id: str, action: Action) -> {allowed: bool, reason, proposal_id, expires_at, risk, dry_run_diff}   # null after `reason` if refused

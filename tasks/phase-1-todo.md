@@ -231,13 +231,13 @@
 **Description:** Write about 12 short runbooks covering the fault types. Chunk and embed them with a small CPU model, then search with full text plus vectors and a simple rerank.
 
 **Acceptance criteria:**
-- [ ] `search_runbook("bad image tag")` returns the bad-deploy runbook first
-- [ ] Ingestion can be repeated without duplicates
-- [ ] Runbooks describe symptoms and fixes, not scenario IDs or expected answers
+- [x] `search_runbook("bad image tag")` returns the bad-deploy runbook first
+- [x] Ingestion can be repeated without duplicates
+- [x] Runbooks describe symptoms and fixes, not scenario IDs or expected answers
 
 **Verification:**
-- [ ] Unit tests for chunking and rank fusion
-- [ ] Integration test against the real pgvector
+- [x] Unit tests for chunking and rank fusion
+- [x] Integration test against the real pgvector
 
 **Depends on:** T19; T18 for the shared Postgres
 **Files:** `docs/runbooks/*.md`, `services/rag_mcp/`, chart, tests
@@ -249,11 +249,11 @@
 **Description:** Add the second tool and a 20-question set, written before tuning the search.
 
 **Acceptance criteria:**
-- [ ] recall@3 ≥ 0.8 on the 20 questions
-- [ ] An empty incident store returns an empty list, not an error
+- [x] recall@3 ≥ 0.8 on the 20 questions
+- [x] An empty incident store returns an empty list, not an error
 
 **Verification:**
-- [ ] Recall test in `make test-int`, result in `docs/evidence/P1-06/`
+- [x] Recall test in `make test-int`, result in `docs/evidence/P1-06/`
 
 **Depends on:** T24
 **Files:** `services/rag_mcp/`, `evals/rag_questions.yaml`, `docs/rag-mcp.md`, tests

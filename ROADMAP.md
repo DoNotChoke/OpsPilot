@@ -128,7 +128,7 @@ gantt
 - **Work:** `propose_remediation` (validate allowlist, server-side dry-run, return diff, store proposal with TTL), `apply_remediation`, `verify_slo`, `get_incident_timeline`, `write_postmortem` (writes to S3 object storage — SeaweedFS, or a temp directory if not available yet); ServiceAccount + Role scoped to `shop` only; JSON audit log.
 - **Acceptance:** property-based tests prove that no input can slip through the allowlist to produce a delete/exec command or touch another namespace; integration test: rolling back deployment `currency` succeeds on kind; RBAC: the server's SA is denied `get` in `kube-system`.
 
-### [ ] P1-06 `rag-mcp` v0
+### [x] P1-06 `rag-mcp` v0
 - **Goal:** search runbooks and postmortems.
 - **Depends on:** P1-03
 - **Work:** pgvector; `docs/runbooks/` with about 12 runbooks covering the fault_types (self-written, short); chunk + embed script (small embedding model on CPU, or an embedding endpoint on the GPU machine); hybrid search (BM25 + vector) + simple rerank; tools `search_runbook`, `similar_incidents`.

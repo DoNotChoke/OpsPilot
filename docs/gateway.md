@@ -7,7 +7,8 @@ One entry point for model, tool and agent traffic. Part of profile `agent`, name
 | `/v1` | The model, OpenAI chat completions | Stub model until the GPU machine is there (P1-01) |
 | `/mcp/opsdata` | `opsdata-mcp` | Works, see `docs/opsdata-mcp.md` |
 | `/mcp/action` | `action-mcp` | Works, see `docs/action-mcp.md` |
-| `/mcp/...` | Other MCP servers | Reserved, answers 503 (P1-06) |
+| `/mcp/rag` | `rag-mcp` | Works, see `docs/rag-mcp.md` |
+| `/mcp/...` | Anything else | Answers 503 |
 | `/a2a` | Agents | Reserved, answers 503 (P1-09) |
 
 ## How it works

@@ -22,6 +22,7 @@ from services.rag_mcp.assets import download
 from services.rag_mcp.documents import incident, runbooks
 from services.rag_mcp.embedding import LocalModel
 from services.rag_mcp.index import Index
+from services.rag_mcp.ingest import ingest
 from tests.integration.support import gateway_key, kubectl_json, port_forward
 
 pytestmark = pytest.mark.integration
@@ -148,14 +149,14 @@ async def test_an_agent_reaches_both_tools_through_the_gateway() -> None:
 
 
 async def test_ingestion_can_be_repeated(empty: str, model: LocalModel) -> None:
-    """No duplicates, not even by two servers at once; only changes are embedded again."""
+    """No duplicates, not even by three servers at once; only changes are embedded again."""
     documents = runbooks(ROOT / "docs/runbooks")
     index = Index(empty, model)
-    assert await index.put(documents) == len(documents)
+    servers = [Index(empty, model) for _ in range(3)]
+    await asyncio.gather(*(ingest(server, documents, retry=0.1) for server in servers))
     before = count(empty)
-    assert before[0] == len(documents)
+    assert before == (len(documents), sum(len(document.pieces) for document in documents))
     assert await index.put(documents) == 0
-    await asyncio.gather(*(Index(empty, model).put(documents) for _ in range(3)))
     assert count(empty) == before
 
     changed = replace(documents[0], text="new", pieces=("only one piece now",))
