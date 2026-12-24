@@ -8,6 +8,7 @@ SCENARIO ?=
 DURATION ?= 10m
 SCENARIOS ?=
 RUNS ?= 1
+CALLS ?= 1
 
 CLUSTER := opspilot
 KUBE_CONTEXT := kind-$(CLUSTER)
@@ -31,9 +32,10 @@ fmt: ## Auto-format code with ruff
 	uv run ruff format .
 	uv run ruff check --fix .
 
-lint: ## ruff format --check + ruff check
+lint: ## ruff format --check + ruff check + shellcheck
 	uv run ruff format --check .
 	uv run ruff check .
+	shellcheck $$(git ls-files '*.sh')
 
 typecheck: ## mypy --strict
 	uv run mypy .
@@ -80,8 +82,8 @@ grafana-password: ## Print the generated Grafana admin password
 	@kubectl --context $(KUBE_CONTEXT) -n observability get secret grafana-admin \
 		-o go-template='{{index .data "admin-password" | base64decode}}{{"\n"}}'
 
-llm-smoke: ## Check the vLLM endpoint: chat + tool call
-	$(call todo,llm-smoke,P1-01)
+llm-smoke: ## Check the vLLM endpoint: chat + tool call (CALLS=10)
+	uv run python -m llm.smoke --calls $(CALLS)
 
 build: ## Build a service for arm64 + amd64 and load it into kind (SVC=<name>)
 	uv run python scripts/build.py $(SVC) --cluster $(CLUSTER)

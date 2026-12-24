@@ -26,7 +26,7 @@ if out=$(git -C "$wt" commit -q -m "test: should be blocked" 2>&1); then
   exit 1
 fi
 echo "$out" | grep -E 'Detect hardcoded secrets|leaks found|RuleID|File:'
-if echo "$out" | grep -qi 'leaks found'; then
+if grep -qi 'leaks found' <<<"$out"; then
   echo "OK: gitleaks blocked the commit containing a fake secret"
 else
   echo "FAIL: commit was blocked, but not by gitleaks"
