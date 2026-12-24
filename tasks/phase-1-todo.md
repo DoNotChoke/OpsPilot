@@ -364,13 +364,13 @@
 **Description:** Add the last three agents. The commander calls the others as `Agent` tools.
 
 **Acceptance criteria:**
-- [ ] With `paymentFailure` on: valid RCAReport → pause at approval → approve → flag off → `verify_slo` reports recovery
-- [ ] Reject leaves the cluster unchanged
-- [ ] `requireApproval: [apply_remediation]` is enforced by a test on the rendered chart
+- [x] With `paymentFailure` on: valid RCAReport → pause at approval → approve → flag off → `verify_slo` reports recovery
+- [x] Reject leaves the cluster unchanged
+- [x] `requireApproval: [apply_remediation]` is enforced by a test on the rendered chart
 
 **Verification:**
-- [ ] Full incident by hand
-- [ ] Screenshots of approval required and approved, and the A2A trace tree
+- [x] Full incident by hand
+- [x] Screenshots of approval required and approved, and the A2A trace tree
 
 **Depends on:** T23, T28
 **Files:** `agents/prompts/{commander,remediation,postmortem}.md`, `agents/chart/values.yaml`, `docs/agents.md`, tests
@@ -379,7 +379,7 @@
 ---
 
 ## Checkpoint D
-- [ ] One incident handled by hand from flag to recovery
+- [x] One incident handled by hand from flag to recovery
 - [ ] User review
 
 ---

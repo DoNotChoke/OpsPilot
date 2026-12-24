@@ -123,7 +123,7 @@
 
 > Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.
 
-## P1-07 Five agents + HITL + output contract — started 2026-12-24 (T28)
+## P1-07 Five agents + HITL + output contract — 2026-12-24 (T28, T29)
 **Plan:**
 - One chart makes the agents from a list in `values.yaml`; prompts are files in git.
 - Read-only agents first, so that the report is right before anything can change the shop.
@@ -131,10 +131,15 @@
 - Test the exact tools of each agent, and that nothing leads to truth or `chaos-mesh`.
 - Prompts hold general knowledge only, no names of services, flags or scenarios.
 - Compare the model with and without thinking on real faults.
+- T29: the template adds the approval, so no value can leave it out. Only `remediation-agent` gets the key that may apply.
+- T29: a NetworkPolicy around kagent, since it does not check who approves (L6).
+- T29: test whole incidents on the real model, approved and rejected, and check the shop instead of what the agents say.
 
 **Result (T28):** during S06, `rca-agent` returned a valid report in 10 of 10 tries, all with the right cause, in 7 to 12 s. Over four faults without thinking: 27 of 28 valid, 25 right. With thinking: 24 and 19, and 2 to 8 times slower, so it is now off. `triage-agent` lost its Prometheus query, because Prometheus knows the pods of Chaos Mesh. 601 unit tests.
+
+**Result (T29):** from the alerts of S06, the commander gets a valid report and stops for approval after about 16 s. Approved: the flag is off and `verify_slo` reports recovery after about two minutes. Rejected: nothing changes, and nothing is proposed again. Done by hand in the UI and in the tests. The temporary approval agents are gone. Profile `agent` requests 6.37 of 11 GiB. 612 unit and 190 integration tests.
 **Evidence:** docs/evidence/P1-07/
-**Notes / tech debt:** for P1-10: a fault that was undone minutes ago still misleads the agent, because its changes stay in the list. Leave more than 15 minutes between faults, or let `get_recent_changes` mark what was undone. The four faults were used to write the prompt, so results on them look better than they are. The model still invents a type of evidence now and then; such a report counts as wrong.
+**Notes / tech debt:** for P1-10: a fault that was undone minutes ago still misleads the agent, because its changes stay in the list. Leave more than 15 minutes between faults, or let `get_recent_changes` mark what was undone. The four faults were used to write the prompt, so results on them look better than they are. The model still invents a type of evidence now and then; such a report counts as wrong. From T29: read what happened from the timeline of `action-mcp`, never from an answer, since the model once claimed an approval that did not exist (L13). In the UI the person sees only the `proposal_id` next to the buttons, not the change (L14). P1-09 must let the gateway through the NetworkPolicy when `/a2a` opens. One incident makes about 30 gateway requests in 20 s, and the limit is 120 per minute.
 
 ## P1-09 Alert rules + alert-bridge — started 2026-12-24 (T31)
 **Plan:**

@@ -1,6 +1,6 @@
 # Evidence P1-07 Five agents + HITL
 
-T28, `triage-agent` and `rca-agent`. T29 adds the other three.
+The first part is T28, `triage-agent` and `rca-agent`. The second is T29, the whole incident.
 
 ## Ten tries during S06
 2026-12-24, 10:18 UTC. `Qwen/Qwen3-8B-AWQ`, thinking off, three questions at a time. The fault was active, and the agent got its real alerts:
@@ -87,3 +87,102 @@ Off is now the default of `llm/setup.sh`. With thinking the agent also called fe
 - `tests/test_agents_chart.py`: the exact tools of each agent, no volumes, variables or accounts, no tool for Prometheus queries, no answers in the prompts.
 - `tests/integration/test_agents.py`: the Kubernetes tools fail for `chaos-mesh` and for all namespaces at once; no pod of the agents, tools or gateway mounts a directory of the host.
 - `tests/integration/test_kagent.py`: `kubectl auth can-i` for the account of every agent.
+
+# T29: from the alerts to the postmortem
+
+## One incident by hand
+2026-12-24, S06 through the injector, the incident typed into the chat of `incident-commander` in the kagent UI:
+```
+Incident inc-20261224-0007
+Started: 2026-12-24T11:15:39.978Z
+Alerts:
+- ShopRequestErrors: payment: 40% of the requests fail
+- ShopRequestErrors: checkout: 37.5% of the requests fail
+```
+
+After 16 seconds and three agents it stops. The flag is still on:
+
+![Approval required](approval-required.png)
+
+After **Approve**, with the green box around the approved call:
+
+![Approved and finished](approved.png)
+
+What `action-mcp` recorded:
+
+| Time (UTC) | Tool | Outcome |
+|---|---|---|
+| 11:17:59 | `propose_remediation` | proposed: `paymentFailure` to `off` |
+| 11:18:03 | `apply_remediation` | applied, right after the click |
+| 11:19:53 | `verify_slo` | **recovered**, after 110 s |
+| 11:20:02 | `get_incident_timeline` | ok |
+| 11:20:04 | `write_postmortem` | written |
+
+The postmortem has the right cause, and its times are those of this table.
+
+## Trace of the whole tree
+Tempo has two traces, one per message to the commander. Both cross all agents. Spans without information are left out:
+```
+Until the pause, 16 s:
+  incident_commander: generate_content default 1249 ms
+  incident_commander: execute_tool kagent__NS__triage_agent 1518 ms
+      triage_agent: generate_content default 644 ms
+      triage_agent: execute_tool get_service_health 94 ms
+      triage_agent: execute_tool get_service_health 106 ms
+      triage_agent: generate_content default 683 ms
+  incident_commander: generate_content default 1008 ms
+  incident_commander: execute_tool kagent__NS__rca_agent 6462 ms
+      rca_agent: generate_content default 430 ms
+      rca_agent: execute_tool get_recent_changes 5 ms
+      rca_agent: generate_content default 464 ms
+      rca_agent: execute_tool get_topology 28 ms
+      rca_agent: generate_content default 519 ms
+      rca_agent: execute_tool get_trace_exemplars 82 ms
+      rca_agent: generate_content default 537 ms
+      rca_agent: execute_tool search_logs 125 ms
+      rca_agent: generate_content default 609 ms
+      rca_agent: execute_tool similar_incidents 65 ms
+      rca_agent: generate_content default 3498 ms
+  incident_commander: generate_content default 3539 ms
+  incident_commander: execute_tool kagent__NS__remediation_agent 2111 ms
+      remediation_agent: generate_content default 489 ms
+      remediation_agent: execute_tool search_runbook 37 ms
+      remediation_agent: generate_content default 937 ms
+      remediation_agent: execute_tool propose_remediation 38 ms
+      remediation_agent: generate_content default 559 ms
+      remediation_agent: execute_tool apply_remediation 0 ms
+
+After the approval, 124 s:
+  incident_commander: execute_tool kagent__NS__remediation_agent 112885 ms
+      remediation_agent: execute_tool apply_remediation 33 ms
+      remediation_agent: generate_content default 665 ms
+      remediation_agent: execute_tool verify_slo 110116 ms
+      remediation_agent: generate_content default 2015 ms
+  incident_commander: generate_content default 5685 ms
+  incident_commander: execute_tool kagent__NS__postmortem_agent 3950 ms
+      postmortem_agent: generate_content default 549 ms
+      postmortem_agent: execute_tool get_incident_timeline 11 ms
+      postmortem_agent: generate_content default 2672 ms
+      postmortem_agent: execute_tool write_postmortem 16 ms
+      postmortem_agent: generate_content default 597 ms
+  incident_commander: generate_content default 996 ms
+```
+
+## Repeated
+| | |
+|---|---|
+| `test_an_approved_fix_ends_the_incident` | Valid report, pause with the flag still on, approve, flag off, `verify_slo` recovered, postmortem stored. Passed twice, on two versions of the prompts |
+| `test_a_rejected_fix_changes_nothing` | Flag still on, the task of the child is closed too |
+| `test_text_does_not_count_as_approval` | The word "approve" in a message changes nothing |
+| `test_nobody_outside_kagent_can_approve` | Another pod reaches `opsdata-mcp`, but neither the controller nor `remediation-agent` |
+| Six incidents in a row, each rejected | 6 valid reports, 6 times the right action, no second proposal. In one the postmortem is missing |
+
+## What went wrong on the way
+| Seen | Change |
+|---|---|
+| `remediation-agent` called no tool and claimed that a person had approved. The `proposal_id` was the one from the example in its prompt | The first reply must be a tool call, and the example holds placeholders. Then 8 of 8 right |
+| The postmortem repeated that claim, although the timeline was empty | The timeline wins over what agents say |
+| After a rejection the commander asked for approval again | A rejection is final. Then 6 of 6 right |
+| The commander left out the report in 5 of 6 incidents; `remediation-agent` guessed and proposed to roll back `payment` | What a request must hold is in the description of the agent and as a form in the prompt. Then 6 of 6 right |
+| All tasks failed: "state key does not exist" | kagent takes a word in braces for a variable; a test looks for them |
+| All incidents shared one session of each child agent, so an agent could read earlier answers | `isolateSessions: true`, tested |

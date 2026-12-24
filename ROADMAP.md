@@ -134,7 +134,7 @@ gantt
 - **Work:** pgvector; `docs/runbooks/` with about 12 runbooks covering the fault_types (self-written, short); chunk + embed script (small embedding model on CPU, or an embedding endpoint on the GPU machine); hybrid search (BM25 + vector) + simple rerank; tools `search_runbook`, `similar_incidents`.
 - **Acceptance:** a set of 20 test questions (`evals/rag_questions.yaml`) reaches recall@3 ≥ 0.8; tests pass.
 
-### [ ] P1-07 Five agents + HITL + output contract
+### [x] P1-07 Five agents + HITL + output contract
 - **Goal:** all 5 agents from PROJECT §6.1, with HITL.
 - **Depends on:** P1-04, P1-05, P1-06
 - **Work:** Helm chart `agents/` generates `Agent` CRDs; prompts live in `agents/prompts/*.md` (versioned); `requireApproval: [apply_remediation]`; rca-agent and remediation-agent must return JSON per `contracts/rca_report.schema.json` and `remediation_proposal.schema.json`; commander calls sub-agents via `Agent`-type tools.

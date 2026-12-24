@@ -99,7 +99,7 @@ After T19, the three MCP servers are independent and can be built in parallel.
 ### Phase D — Real model and agents (GPU)
 - [x] T27: real vLLM endpoint → closes **P1-01, P1-02, P1-03** (S)
 - [x] T28: triage and RCA agents return a valid RCAReport (M)
-- [ ] T29: remediation, postmortem, commander, HITL → closes **P1-07** (M)
+- [x] T29: remediation, postmortem, commander, HITL → closes **P1-07** (M)
 
 ### Checkpoint D
 - [ ] One incident handled by hand from flag to recovery, with approval
