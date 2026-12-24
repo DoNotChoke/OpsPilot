@@ -1,0 +1,22 @@
+# Questions for search_runbook, as an agent would ask them. Written before the search was tuned;
+# do not change them to improve the result. `expect` is the runbook that must be found.
+- {question: "bad image tag", expect: bad-deploy}
+- {question: "new pod stays in ImagePullBackOff while the old one still serves", expect: bad-deploy}
+- {question: "problems started right after a new version was released", expect: bad-deploy}
+- {question: "container restarts again and again with exit code 1", expect: crash-loop}
+- {question: "pod is in back-off after repeated failures to start", expect: crash-loop}
+- {question: "OOMKilled", expect: out-of-memory}
+- {question: "memory usage close to its limit, process gets killed", expect: out-of-memory}
+- {question: "callers wait one second but the service itself answers in 3 ms", expect: network-latency}
+- {question: "client p99 is much higher than server p99", expect: network-latency}
+- {question: "the service itself has become slow, no errors", expect: slow-service}
+- {question: "half of the requests fail but pods are healthy", expect: high-error-rate}
+- {question: "error ratio jumped to 50 percent and logs show an exception", expect: high-error-rate}
+- {question: "a feature flag was switched on just before the errors", expect: faulty-feature-flag}
+- {question: "CPU usage at 100 percent of the limit, throttling", expect: cpu-saturation}
+- {question: "requests to a downstream service time out, it receives no traffic at all", expect: dependency-down}
+- {question: "connection refused when calling another service", expect: dependency-down}
+- {question: "no such host, name resolution fails", expect: dns-failure}
+- {question: "every request goes to the database because nothing is found in Redis", expect: cache-failure}
+- {question: "consumer group is falling behind, messages pile up", expect: kafka-lag}
+- {question: "orders are processed minutes late although the topic receives them in time", expect: kafka-lag}
