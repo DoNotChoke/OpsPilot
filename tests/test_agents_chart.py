@@ -114,6 +114,15 @@ def test_the_example_in_the_rca_prompt_is_a_valid_report() -> None:
         assert f"`{kind}`" in text, kind
 
 
+def test_the_rca_prompt_gives_each_tool_a_type_of_evidence() -> None:
+    """Without it, the model invents types such as `topology`, and the report is invalid."""
+    text = (ROOT / "agents/prompts/rca.md").read_text()
+    pairs = dict(re.findall(r"^\| `(\w+)` \| `(\w+)` \|$", text, re.MULTILINE))
+    assert set(pairs) == set().union(*TOOLS["rca-agent"].values())
+    kinds = SCHEMA["properties"]["evidence"]["items"]["properties"]["type"]["enum"]
+    assert set(pairs.values()) <= set(kinds)
+
+
 @pytest.mark.parametrize("name", ["triage", "rca"])
 def test_prompts_do_not_give_answers_away(name: str) -> None:
     """The evals measure whether an agent finds the cause, not whether it can read it."""

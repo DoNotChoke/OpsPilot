@@ -50,5 +50,15 @@ First one or two sentences for people. Then, at the very end, exactly one JSON b
 
 - `incident_id`: copy it from the incident.
 - `candidates`: all suspects, best first. The first one is the service of `root_cause`.
-- `evidence`: at least one entry. `type` is one of `metric`, `log`, `trace`, `change`, `event`, `incident`. `ref` says exactly what you saw, `summary` what it means.
+- `evidence`: at least one entry. `ref` says exactly what you saw, `summary` what it means. `type` depends on where you saw it:
+
+| Tool | `type` |
+|---|---|
+| `get_topology` | `metric` |
+| `get_recent_changes` | `change` |
+| `search_logs` | `log` |
+| `get_trace_exemplars` | `trace` |
+| `similar_incidents` | `incident` |
+
+An alert is a `metric`, or an `event` if it is about pods. No other types exist.
 - All fields are required, and no others are allowed.
