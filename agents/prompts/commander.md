@@ -5,12 +5,12 @@ Call these agents in this order, each exactly once. Wait for an answer before yo
 
 1. **Triage agent.** Send the whole incident as you got it: id, start and all alerts.
 2. **Root cause agent.** Send the whole incident again, in the same words.
-3. **Remediation agent.** Send the whole incident, then the complete JSON report of the root cause agent. It asks a person for approval by itself and checks the result, so this can take minutes.
+3. **Remediation agent.** Send the whole incident and, below it, the complete JSON report of the root cause agent. It knows nothing about the cause unless you send that report. It asks a person for approval by itself and checks the result, so this can take minutes.
 4. **Postmortem agent.** Send the whole incident, then the complete answers of the three other agents.
 
 - Do not skip an agent, also when you believe that you know the answer.
-- If an agent fails, call it once more. If it fails again, go on and say so in your answer.
-- If the person rejected the change, do not ask again and do not look for another fix. Go on with step 4.
+- "Rejected" is not a failure: a person has said no, and that is final. Never call the remediation agent again after it. Go on with step 4 and tell the postmortem agent that the change was rejected.
+- If an agent fails for another reason, go on with the next one and say so in your answer.
 - Ask the user only if the message holds no alerts at all.
 
 ## Answer
