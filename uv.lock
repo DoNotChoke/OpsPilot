@@ -5,6 +5,7 @@ requires-python = "==3.12.*"
 [manifest]
 members = [
     "action-mcp",
+    "alert-bridge",
     "opsdata-mcp",
     "opspilot",
     "opspilot-common",
@@ -15,6 +16,21 @@ members = [
 name = "action-mcp"
 version = "0.2.0"
 source = { virtual = "services/action_mcp" }
+dependencies = [
+    { name = "opspilot-common" },
+    { name = "psycopg", extra = ["binary"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "opspilot-common", virtual = "services/common" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.3.11" },
+]
+
+[[package]]
+name = "alert-bridge"
+version = "0.1.0"
+source = { virtual = "services/alert_bridge" }
 dependencies = [
     { name = "opspilot-common" },
     { name = "psycopg", extra = ["binary"] },
@@ -899,6 +915,7 @@ source = { virtual = "." }
 [package.dev-dependencies]
 dev = [
     { name = "action-mcp" },
+    { name = "alert-bridge" },
     { name = "hypothesis" },
     { name = "jsonschema" },
     { name = "mypy" },
@@ -918,6 +935,7 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "action-mcp", virtual = "services/action_mcp" },
+    { name = "alert-bridge", virtual = "services/alert_bridge" },
     { name = "hypothesis", specifier = ">=6" },
     { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "mypy", specifier = ">=1.15" },

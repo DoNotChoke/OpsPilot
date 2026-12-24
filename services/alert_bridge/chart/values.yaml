@@ -1,0 +1,5 @@
+resources:
+  requests: {cpu: 20m, memory: 128Mi}
+  limits: {memory: 256Mi}
+env:   # ALERT_BRIDGE_* settings are in services/alert_bridge/__main__.py
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4318

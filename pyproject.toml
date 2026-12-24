@@ -8,6 +8,7 @@ dependencies = []
 [dependency-groups]
 dev = [
     "action-mcp",
+    "alert-bridge",
     "hypothesis>=6",
     "jsonschema>=4.26.0",
     "mypy>=1.15",
@@ -27,11 +28,18 @@ package = false
 
 [tool.uv.sources]
 action-mcp = { workspace = true }
+alert-bridge = { workspace = true }
 opsdata-mcp = { workspace = true }
 rag-mcp = { workspace = true }
 
 [tool.uv.workspace]
-members = ["services/action_mcp", "services/common", "services/opsdata_mcp", "services/rag_mcp"]
+members = [
+    "services/action_mcp",
+    "services/alert_bridge",
+    "services/common",
+    "services/opsdata_mcp",
+    "services/rag_mcp",
+]
 
 [tool.ruff]
 line-length = 100

@@ -1,5 +1,6 @@
 """scripts/build.py and the layout every service in services/ shares."""
 
+import re
 import subprocess
 import tomllib
 from pathlib import Path
@@ -110,3 +111,30 @@ def test_action_mcp_is_reached_only_through_the_gateway() -> None:
     ]
     assert sources == ["agentgateway", "observability"]
     assert all(source["podSelector"]["matchLabels"] for source in rule["from"])
+
+
+def test_alert_bridge_runs_once_and_gets_alerts_only_from_alertmanager() -> None:
+    """Two pods could send an incident twice, and an alert starts the commander."""
+    objects = rendered("alert_bridge")
+    deployment = objects["Deployment"]["spec"]
+    assert (deployment["replicas"], deployment["strategy"]) == (1, {"type": "Recreate"})
+    [rule] = objects["NetworkPolicy"]["spec"]["ingress"]
+    [source] = rule["from"]
+    names = {"kubernetes.io/metadata.name": "observability"}
+    assert source["namespaceSelector"]["matchLabels"] == names
+    [who] = source["podSelector"]["matchExpressions"]
+    assert who["values"] == ["alertmanager", "prometheus"]
+
+
+def test_alertmanager_sends_the_alerts_of_the_shop() -> None:
+    """The operator only matches alerts with the namespace of the object."""
+    found = rendered("alert_bridge")["AlertmanagerConfig"]
+    assert found["metadata"]["namespace"] == "shop"
+    rules = yaml.safe_load((ROOT / "observability/rules/shop.yaml").read_text())["spec"]["groups"]
+    alerts = [rule for group in rules for rule in group["rules"] if "alert" in rule]
+    [matcher] = found["spec"]["route"]["matchers"]
+    assert matcher["name"] == "alertname" and matcher["matchType"] == "=~"
+    assert all(re.fullmatch(matcher["value"], rule["alert"]) for rule in alerts)
+    assert all(rule["labels"]["namespace"] == "shop" for rule in alerts)
+    [receiver] = found["spec"]["receivers"]
+    assert receiver["webhookConfigs"][0]["sendResolved"]

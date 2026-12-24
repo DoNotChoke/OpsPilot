@@ -89,7 +89,29 @@ spec:
       - name: rag
         static: {host: rag-mcp.opspilot, port: 8000, protocol: StreamableHTTP}
 ---
-# Everything else under /mcp, and the agents until P1-09: 503.
+# Agents. Only the commander, not the rest of the controller's API; for whom, see policies.yaml.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: a2a-commander}
+spec:
+  parentRefs: [{name: gateway}]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /a2a/incident-commander}}]
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /api/a2a/kagent/incident-commander
+      backendRefs: [{group: agentgateway.dev, kind: AgentgatewayBackend, name: kagent}]
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata: {name: kagent}
+spec:
+  static: {host: kagent-controller.kagent, port: 8083}
+---
+# Everything else under /mcp and /a2a: 503.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata: {name: reserved}
@@ -106,4 +128,4 @@ metadata: {name: reserved}
 spec:
   targetRefs: [{group: gateway.networking.k8s.io, kind: HTTPRoute, name: reserved}]
   traffic:
-    directResponse: {status: 503, body: "no backend yet\n"}
+    directResponse: {status: 503, body: "no such backend\n"}

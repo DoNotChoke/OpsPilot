@@ -293,6 +293,16 @@ def remediation_secret(gateway_client: str) -> dict[str, Any]:
     }
 
 
+def alert_bridge_secret(gateway_client: str) -> dict[str, Any]:
+    """Build the Secret with the gateway key that may start the commander."""
+    return {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": "alert-bridge-key", "namespace": "opspilot"},
+        "stringData": {"key": json.loads(gateway_client)["key"]},
+    }
+
+
 def _replace_secret(
     kubectl: list[str], build: Callable[[Mapping[str, str]], dict[str, Any]]
 ) -> dict[str, str]:
@@ -328,6 +338,11 @@ def _ensure_agent_secrets(kubectl: list[str]) -> None:
     _replace_secret(kubectl, lambda _: action)
     rag = database_secret("rag-mcp-database", "opspilot", "rag_mcp", roles["rag_mcp"])
     _replace_secret(kubectl, lambda _: rag)
+    role = roles["alert_bridge"]
+    bridge = database_secret("alert-bridge-database", "opspilot", "alert_bridge", role)
+    _replace_secret(kubectl, lambda _: bridge)
+    bridge_key = alert_bridge_secret(clients["alert-bridge"])
+    _replace_secret(kubectl, lambda _: bridge_key)
 
 
 def _connect_model(kubectl: list[str], settings: Settings) -> None:

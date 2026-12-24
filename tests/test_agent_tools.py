@@ -43,12 +43,24 @@ def test_the_server_for_remediation_waits_longer_than_verify_slo() -> None:
     assert (spec["timeout"], spec["sseReadTimeout"]) == ("11m", "11m")
 
 
-def test_only_the_namespace_itself_reaches_agents_and_controller() -> None:
+def test_only_the_gateway_reaches_kagent_from_outside() -> None:
     """kagent does not check who approves a call, so nobody else may get there (L6)."""
-    [policy] = [d for d in DOCS if d["kind"] == "NetworkPolicy"]
-    assert policy["metadata"]["namespace"] == "kagent"
-    assert policy["spec"] == {
+    policies = {d["metadata"]["name"]: d for d in DOCS if d["kind"] == "NetworkPolicy"}
+    assert {policy["metadata"]["namespace"] for policy in policies.values()} == {"kagent"}
+    assert policies.pop("kagent-only")["spec"] == {
         "podSelector": {},
         "policyTypes": ["Ingress"],
         "ingress": [{"from": [{"podSelector": {}}]}],
+    }
+    [policy] = policies.values()
+    controller = {"app.kubernetes.io/name": "kagent", "app.kubernetes.io/component": "controller"}
+    assert policy["spec"]["podSelector"] == {"matchLabels": controller}
+    [rule] = policy["spec"]["ingress"]
+    assert rule["ports"] == [{"port": 8083}]
+    [source] = rule["from"]
+    assert source["namespaceSelector"]["matchLabels"] == {
+        "kubernetes.io/metadata.name": "agentgateway"
+    }
+    assert source["podSelector"]["matchLabels"] == {
+        "gateway.networking.k8s.io/gateway-name": "gateway"
     }

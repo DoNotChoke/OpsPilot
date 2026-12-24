@@ -1,0 +1,71 @@
+{{- $labels := dict "app.kubernetes.io/name" .Chart.Name }}
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: {{ .Chart.Name }}}
+automountServiceAccountToken: false   # it does not use the Kubernetes API
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}
+  labels: {{ toJson $labels }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}   # two at once could both send an incident
+  selector: {matchLabels: {{ toJson $labels }}}
+  template:
+    metadata: {labels: {{ toJson $labels }}}
+    spec:
+      serviceAccountName: {{ .Chart.Name }}
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: {{ .Chart.Name }}
+          image: {{ .Chart.Name }}:{{ .Chart.AppVersion }}
+          imagePullPolicy: Never   # loaded by `make build`; there is no registry
+          ports: [{name: http, containerPort: 8000}]
+          env:
+            - {name: OTEL_SERVICE_NAME, value: {{ .Chart.Name }}}
+            # Both Secrets are from `make up`.
+            - name: ALERT_BRIDGE_DATABASE_URL
+              valueFrom: {secretKeyRef: {name: alert-bridge-database, key: url}}
+            - name: ALERT_BRIDGE_GATEWAY_KEY
+              valueFrom: {secretKeyRef: {name: alert-bridge-key, key: key}}
+            {{- range $name, $value := .Values.env }}
+            - {name: {{ $name }}, value: {{ $value | quote }}}
+            {{- end }}
+          readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 20}
+          resources: {{ toJson .Values.resources }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+# Whoever sends an alert here starts the commander. Prometheus scrapes.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: {{ .Chart.Name }}}
+spec:
+  podSelector: {matchLabels: {{ toJson $labels }}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: observability}}
+          podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [alertmanager, prometheus]}
+      ports: [{port: http}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: {{ .Chart.Name }}}
+spec:
+  selector: {{ toJson $labels }}
+  ports: [{name: http, port: 8000}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: {{ .Chart.Name }}}
+spec:
+  selector: {matchLabels: {{ toJson $labels }}}
+  podMetricsEndpoints: [{port: http, path: /metrics, interval: 30s}]

@@ -1,0 +1,19 @@
+# How Alertmanager finds this service. The operator adds the matcher namespace="shop", because the
+# object lives there, and all alerts of the shop have that label.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata: {name: {{ .Chart.Name }}, namespace: shop}
+spec:
+  route:
+    receiver: {{ .Chart.Name }}
+    matchers: [{name: alertname, matchType: "=~", value: Shop.+}]
+    # One message holds all alerts that fire, so a lost one is repeated by the next.
+    groupBy: [namespace]
+    groupWait: 5s
+    groupInterval: 15s
+    repeatInterval: 5m
+  receivers:
+    - name: {{ .Chart.Name }}
+      webhookConfigs:
+        - url: http://{{ .Chart.Name }}.{{ .Release.Namespace }}:8000/alerts
+          sendResolved: true

@@ -153,6 +153,16 @@
 **Evidence:** docs/evidence/P1-09/
 **Notes / tech debt:** for T32: one fault gives up to 13 alerts on 11 services, and for S03 the last comes 151 s after the first, longer than the planned window of 2 minutes. Alerts name the services by `service` and the kind of symptom by `signal`. Usual values need an hour of history to be good, and an hour with a fault most of the time spoils them; the eval harness (T33) should leave pauses.
 
+**Plan for `alert-bridge` (T32):**
+- Replay the alerts of today's 45 injections first, to choose the grouping rule by what really happened.
+- Pure grouping: two alerts belong together if one service calls the other (or is the same) and they are less than 2 minutes apart. Everything that is linked is one incident, in any order.
+- Postgres keeps alerts and incidents. An alert is known by its fingerprint and start, so a repeated webhook changes nothing.
+- Wait until no alert came for 45 s, at most 2 minutes, then start one task of the commander at a time. Later alerts still join the incident.
+- The A2A context id is made from the incident id. Before sending, ask kagent whether that context already has a task: a restart neither loses nor repeats an incident.
+- `/a2a/incident-commander` on the gateway, only for the key of `alert-bridge`; the NetworkPolicy lets the gateway reach the controller.
+- An `AlertmanagerConfig` in `shop` sends the alerts, so the route comes and goes with the profile `agent`.
+- Test restarts and repeats with real Postgres and kagent and the stub agent, then S06 with the real one.
+
 ## P1-01 LLM endpoint — 2026-12-24 (T26, T27)
 **Plan:**
 - Check every vLLM flag against the documentation and source of v0.35.0, since there is no GPU to try them.

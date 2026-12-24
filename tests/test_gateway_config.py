@@ -46,7 +46,8 @@ def test_the_three_entry_points_exist() -> None:
         for rule in route["rules"]
         for match in rule["matches"]
     }
-    assert paths == {"/v1", "/stub/v1", "/mcp", "/mcp/opsdata", "/mcp/action", "/mcp/rag", "/a2a"}
+    tools = {"/mcp", "/mcp/opsdata", "/mcp/action", "/mcp/rag"}
+    assert paths == {"/v1", "/stub/v1", *tools, "/a2a", "/a2a/incident-commander"}
 
 
 @pytest.mark.parametrize(
@@ -129,3 +130,17 @@ def test_the_gateway_waits_as_long_as_verify_slo() -> None:
     """The longest wait is 10 minutes; without this rule the gateway gives up after 10 seconds."""
     policy = resources("AgentgatewayPolicy")["action-tools"]
     assert policy["backend"]["http"]["requestTimeout"] == "11m"
+
+
+def test_only_alert_bridge_may_start_the_commander() -> None:
+    """Whoever sends to an agent can also approve. The route shows nothing else of kagent."""
+    policy = resources("AgentgatewayPolicy")["a2a-clients"]
+    assert [ref["name"] for ref in policy["targetRefs"]] == ["a2a-commander"]
+    assert policy["traffic"]["authorization"] == {
+        "action": "Allow",
+        "policy": {"matchExpressions": ['apiKey.client == "alert-bridge"']},
+    }
+    [rule] = resources("HTTPRoute")["a2a-commander"]["rules"]
+    [rewrite] = rule["filters"]
+    path = rewrite["urlRewrite"]["path"]["replacePrefixMatch"]
+    assert path == "/api/a2a/kagent/incident-commander"

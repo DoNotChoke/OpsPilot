@@ -1,0 +1,6 @@
+apiVersion: v2
+name: alert-bridge
+description: Groups alerts into incidents and starts the commander
+type: application
+version: 0.1.0
+appVersion: 0.1.0   # the image tag, same as in pyproject.toml

@@ -67,3 +67,14 @@ spec:
           matchExpressions:
             - 'mcp.tool.name in ["propose_remediation", "verify_slo", "get_incident_timeline", "write_postmortem"]'
             - 'apiKey.client == "remediation-agent"'
+---
+# Whoever may send to an agent can also approve its calls, so agents (client kagent) must not.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata: {name: a2a-clients}
+spec:
+  targetRefs: [{group: gateway.networking.k8s.io, kind: HTTPRoute, name: a2a-commander}]
+  traffic:
+    authorization:
+      action: Allow
+      policy: {matchExpressions: ['apiKey.client == "alert-bridge"']}

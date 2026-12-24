@@ -1,0 +1,12 @@
+[project]
+name = "alert-bridge"
+version = "0.1.0"   # the image tag; `make build` reads it
+description = "Groups alerts into incidents and starts the commander"
+requires-python = ">=3.12,<3.13"
+dependencies = ["opspilot-common", "psycopg[binary]>=3.3.11"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+opspilot-common = { workspace = true }

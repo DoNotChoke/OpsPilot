@@ -113,6 +113,9 @@ components:
     - name: rag-mcp
       namespace: opspilot
       path: services/rag_mcp/chart
+    - name: alert-bridge
+      namespace: opspilot
+      path: services/alert_bridge/chart
     - name: agent-tools
       namespace: kagent
       path: agents/tools

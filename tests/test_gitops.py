@@ -12,6 +12,7 @@ from scripts.gitops import (
     GATEWAY_CLIENTS,
     POSTGRES_ROLES,
     REPO_URL,
+    alert_bridge_secret,
     branch_push_problem,
     database_secret,
     gateway_clients_secret,
@@ -347,6 +348,13 @@ def test_the_remediation_agent_calls_its_tools_with_its_own_key() -> None:
     secret = remediation_secret(json.dumps({"key": "k2", "metadata": {}}))
     assert secret["metadata"] == {"name": "remediation-key", "namespace": "kagent"}
     assert secret["stringData"] == {"authorization": "Bearer k2"}
+
+
+def test_alert_bridge_gets_its_own_gateway_key() -> None:
+    """The only one that may start the commander."""
+    secret = alert_bridge_secret(json.dumps({"key": "k3", "metadata": {}}))
+    assert secret["metadata"] == {"name": "alert-bridge-key", "namespace": "opspilot"}
+    assert secret["stringData"] == {"key": "k3"}
 
 
 def test_action_mcp_gets_the_url_of_its_own_database() -> None:

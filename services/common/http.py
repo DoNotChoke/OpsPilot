@@ -29,16 +29,21 @@ class HttpSource:
         verify: Any = True,
         headers: Callable[[], Mapping[str, str]] = dict,
         parallel: int = 100,
+        transport: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
         """Connect to a backend; `headers` is asked again for every request."""
         self._name, self._headers = name, headers
         self._free = asyncio.Semaphore(parallel)
-        self._http = httpx2.AsyncClient(base_url=url, timeout=5, verify=verify)
+        self._http = httpx2.AsyncClient(base_url=url, timeout=5, verify=verify, transport=transport)
 
     async def get(self, path: str, params: Mapping[str, str | int] | None = None) -> Any:
         """Decoded answer of a GET request."""
         text = str((params or {}).get("query") or (params or {}).get("q") or path)
         return await self._send("GET", path, params, {"db.query.text": text})
+
+    async def post(self, path: str, body: Any) -> Any:
+        """Decoded answer of a POST request."""
+        return await self._send("POST", path, None, {"url.path": path}, body)
 
     async def patch(
         self, path: str, body: Any, content_type: str, params: Mapping[str, str | int]
