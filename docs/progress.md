@@ -165,7 +165,7 @@
 
 **Result (T32):** alerts now start the commander by themselves. In both runs of S06 with the real agents there was exactly one incident and one session in the kagent UI, although the bridge was killed twice in each. The ten alerts of S03 became one incident too, and so would the alerts of each of the 43 faults of 2026-12-24. An incident reaches the commander 45 s to 2 minutes after its first alert. 39 new unit tests, among them 4 property tests, and 8 integration tests, one of them with a crash while sending.
 **Evidence:** docs/evidence/P1-09/
-**Notes / tech debt:** every injected fault now starts the agents; `docs/alert-bridge.md` tells how to silence that, and the tests that need no agents do it. For T33: wait until all alerts have ended for more than 2 minutes before the next fault, or it joins the last incident (L15); find the incident and its task through `GET /incidents`; reject until nothing waits (L16); `evals` needs access to `/a2a` or a port-forward to approve. An incident that failed because the model was away is not tried again.
+**Notes / tech debt:** every injected fault now starts the agents; `docs/alert-bridge.md` tells how to silence that, and the tests that need no agents do it. For T33: wait until all alerts have ended for more than 2 minutes before the next fault, or it joins the last incident (L15); find the incident and its task through `GET /incidents`; reject until nothing waits (L16); `evals` needs access to `/a2a` or a port-forward to approve. An incident that failed because the model was away is not tried again. `rca-agent` once copied the incident id wrongly (L13), so T33 must take the id from `alert-bridge`.
 
 ## P1-01 LLM endpoint — 2026-12-24 (T26, T27)
 **Plan:**

@@ -148,7 +148,7 @@ gantt
 - **Acceptance:** run each scenario and observe its impact in Grafana; record in limitations which scenarios cannot run on kind, along with replacement scenarios.
 - **Evidence:** table of the 10 scenarios with impact screenshots.
 
-### [ ] P1-09 Alert rules + `alert-bridge` (MVP, no Kafka yet)
+### [x] P1-09 Alert rules + `alert-bridge` (MVP, no Kafka yet)
 - **Goal:** alerts automatically open incidents for commander.
 - **Depends on:** P1-07, P1-08
 - **Work:** PrometheusRules for RED (error ratio, p99 vs. baseline, restarts, CPU/mem saturation); `alert-bridge` receives Alertmanager webhooks, computes fingerprints, groups alerts within a 2-minute window by topology (same subgraph → one incident), creates an `incident_id`, calls commander over A2A through gateway `/a2a`, and stores state in Postgres or SQLite.

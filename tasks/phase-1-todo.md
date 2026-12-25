@@ -388,13 +388,13 @@
 **Description:** Receive Alertmanager webhooks, compute fingerprints, group alerts by topology within 2 minutes, store the incident and call the commander through `/a2a`.
 
 **Acceptance criteria:**
-- [ ] S06 produces exactly 1 incident and 1 commander session in the kagent UI
-- [ ] Property tests: grouping ignores arrival order, and duplicates never create a second incident
-- [ ] A restart neither loses nor repeats an incident
+- [x] S06 produces exactly 1 incident and 1 commander session in the kagent UI
+- [x] Property tests: grouping ignores arrival order, and duplicates never create a second incident
+- [x] A restart neither loses nor repeats an incident
 
 **Verification:**
-- [ ] `make test test-int`
-- [ ] `docs/evidence/P1-09/`
+- [x] `make test test-int`
+- [x] `docs/evidence/P1-09/`
 
 **Depends on:** T20, T29, T31
 **Files:** `services/alert_bridge/`, chart, Alertmanager route, `docs/alert-bridge.md`, tests
