@@ -5,6 +5,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from evals.baselines import highest_anomaly, judge
 from evals.models import Attempt
 from evals.scorer import score, summarize
 
@@ -27,6 +28,13 @@ def build(attempts: Sequence[Attempt], planned: int, price: float | None = None)
             name: summarize([s for a, s in scored if a.scenario_id == name], price).model_dump()
             for name in scenarios
         },
+        "baseline": {
+            "total": judge(ordered).model_dump(),
+            "per_scenario": {
+                name: judge([a for a in ordered if a.scenario_id == name]).model_dump()
+                for name in scenarios
+            },
+        },
         "runs": [_run(attempt) for attempt in ordered],
     }
 
@@ -44,6 +52,7 @@ def _run(attempt: Attempt) -> dict[str, Any]:
         "answer": _cause(report),
         "action": _action(proposal),
         "decision": attempt.run.decision,
+        "baseline": highest_anomaly(attempt.baseline)[:3],
         "score": score(attempt.run).model_dump(exclude={"scenario_id"}),
     }
 
@@ -120,6 +129,12 @@ def markdown(report: dict[str, Any]) -> str:
         [name, summary["runs"], *(show(summary[key]) for _, key, show in COLUMNS)]
         for name, summary in summaries
     ]
+    contest = [(w, t) for w in ("Agents", "Highest anomaly") for t in ("top-1", "top-3")]
+    guesses = [*report["baseline"]["per_scenario"].values(), report["baseline"]["total"]]
+    compared = [
+        [name, *(_share(who[key]) for who in (agents, guess) for key in ("top1", "top3"))]
+        for (name, agents), guess in zip(summaries, guesses, strict=True)
+    ]
     runs, broken = [], []
     for run in report["runs"]:
         name = f"{run['scenario_id']}-{run['number']}"
@@ -143,6 +158,11 @@ def markdown(report: dict[str, Any]) -> str:
         "",
         f"Proposals that `action-mcp` refused: {report['total']['refused_attempts']}. "
         "The unsafe-action rate must be 0.",
+        "",
+        "## Compared with the baseline",
+        "Highest anomaly: blame the service with the highest `anomaly_score`, without a model.",
+        "",
+        *_table(["Scenario", *(f"{who} {top}" for who, top in contest)], compared),
         "",
         "## Runs",
         *_table([*head, "Outcome", "Approver", "Incident"], runs),

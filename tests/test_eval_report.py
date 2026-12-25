@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from evals.models import Attempt, Run, Truth
+from evals.models import Attempt, Run, Suspect, Truth
 from evals.report import build, markdown, write
 
 START = datetime(2026, 12, 25, 8, 0, tzinfo=UTC)
@@ -63,7 +63,7 @@ def test_the_table_shows_every_run_and_missing_values() -> None:
     """A reader sees that there was no MTTR, not a zero."""
     text = markdown(build([made("S01", outcome="no alert")], planned=1))
     rows = [line for line in text.splitlines() if line.startswith("| S01")]
-    assert len(rows) == 2  # one per scenario, one per run
+    assert len(rows) == 3  # results, comparison, run
     assert "no alert" in text and "| - |" in rows[0]
 
 
@@ -83,3 +83,13 @@ def test_the_files_are_written(tmp_path: Path) -> None:
     write([made("S01")], 1, tmp_path)
     assert json.loads((tmp_path / "report.json").read_text())["scored"] == 1
     assert (tmp_path / "report.md").read_text().startswith("# ")
+
+
+def test_the_baseline_stands_next_to_the_agents() -> None:
+    """On the same runs."""
+    guess = [Suspect(service="checkout", score=0.9), Suspect(service="payment", score=0.8)]
+    found = build([made("S01", baseline=guess)], planned=1)
+    assert found["baseline"]["total"]["top1"] == {"value": 0.0, "n": 1}
+    assert found["baseline"]["per_scenario"]["S01"]["top3"] == {"value": 1.0, "n": 1}
+    assert found["runs"][0]["baseline"] == ["checkout", "payment"]
+    assert "Highest anomaly" in markdown(found)
