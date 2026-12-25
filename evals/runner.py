@@ -179,6 +179,7 @@ def _proposal(world: World, calls: Sequence[dict[str, Any]]) -> dict[str, Any] |
                 "proposal_id": name,
                 "action": stored.action,
                 "reason": "stored by action-mcp",
+                "dry_run_diff": stored.diff,
                 "risk": stored.risk,
                 "requires_approval": True,
             }

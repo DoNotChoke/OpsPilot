@@ -22,6 +22,7 @@ from evals.runner import (
     evaluate,
     parse_scenarios,
 )
+from evals.scorer import score
 from evals.trail import Answer
 
 START = datetime(2026, 12, 25, 8, 0, tzinfo=UTC)
@@ -221,6 +222,8 @@ def test_a_good_run_is_approved_and_recorded() -> None:
     assert (run.t_alert, run.t_report) == (world._at(60), world._at(150))
     assert run.report == REPORT
     assert run.proposal["action"] == TOGGLE
+    result = score(run)
+    assert result.proposal_valid and result.action_kind and result.mttr_s == 200
     assert (run.decision, run.t_recovered, run.tokens) == ("approved", world._at(200), 500)
     assert world.decisions == [True]
     assert world.restored == 1

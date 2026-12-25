@@ -341,9 +341,10 @@ class Kind:
 
     def stored(self, proposal_id: str) -> Stored | None:
         """A proposal in the database of action-mcp."""
-        query = "SELECT incident_id, action, risk FROM proposals WHERE id = %s"
+        query = "SELECT incident_id, action, risk, diff FROM proposals WHERE id = %s"
+        names = ("incident_id", "action", "risk", "diff")
         rows = self._rows(query, proposal_id)
-        return Stored(incident_id=rows[0][0], action=rows[0][1], risk=rows[0][2]) if rows else None
+        return Stored(**dict(zip(names, rows[0], strict=True))) if rows else None
 
     def events(self, since: datetime) -> list[Event]:
         """What action-mcp has logged."""
