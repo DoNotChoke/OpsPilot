@@ -123,6 +123,17 @@
 
 > Plan and tasks: `tasks/phase-2-plan.md` and `tasks/phase-2-todo.md` (T35 to T55).
 
+## P2-02 Telemetry, events and changes reach Kafka — started 2026-12-25 (T37)
+**Plan:**
+- T37: the same collector also writes to Kafka, but only while profile `data` is up. The GitOps chart gets settings that depend on the enabled profiles.
+- Read CPU, memory, restarts and events of the shop in the collector; Prometheus keeps its own way.
+- Check real messages against the contracts of P2-01, and the new metrics against Prometheus.
+- Freeze the broker, and turn the profile off, to see that core does not depend on Kafka.
+- T38: publish the changes that `opsdata-mcp` finds.
+
+**Result of T37:** spans, logs, metrics and events of the shop arrive and fit their contracts; CPU, memory and restarts agree with Prometheus within 5%. With the broker frozen for a minute the other three backends got everything, and Kafka caught up after. `make down PROFILE=data` leaves the collector as it was. Two bugs came up only on the cluster: keys that are not text, and empty Helm parameters that Kubernetes drops.
+**Evidence:** docs/evidence/P2-02/
+
 ## P2-01 Kafka + contracts — 2026-12-25 (T35, T36)
 **Plan:**
 - T35: record the decisions of the plan as ADR 0007 to 0010 and pin what P0-02 did not cover.

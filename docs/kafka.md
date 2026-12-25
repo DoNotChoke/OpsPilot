@@ -33,7 +33,10 @@ While profile `data` is up, the collector gets `observability/values/otel-collec
 | `otel.metrics` | The OTLP metrics, and for the shop's containers CPU and memory (`kubelet_stats`) and restarts and limits (`k8s_cluster`). These extra metrics go only to Kafka, since Prometheus has them already |
 | `k8s.events` | New events of the namespace `shop` (`k8s_objects`) |
 
-If Kafka is away, its messages wait for up to 5 minutes or 30 MB and are dropped after that. Prometheus, Loki and Tempo have queues of their own.
+- The keys of logs and metrics are 16 raw bytes, not text. Read them as bytes.
+- If Kafka is away, its messages wait for up to 5 minutes or 30 MB per signal and are dropped after that. Prometheus, Loki and Tempo have queues of their own and notice nothing.
+- A message can come twice, because the collector sends again when an answer is missing. Whoever reads must remove duplicates.
+- The shop fills about 65 MB per hour, compressed. So `otel.spans` keeps about a day and a half.
 
 The collector gets a ClusterRole for this: read only, without secrets and config maps.
 

@@ -54,14 +54,14 @@
 **Description:** Add the Kafka exporter to the collector, for the data profiles only. Add the receivers that profile `core` lacks: container CPU, memory and restarts of the shop (`kubeletstats`, `k8s_cluster`) and its events (`k8sobjects`).
 
 **Acceptance criteria:**
-- [ ] `otel.spans` is keyed by trace id; the four topics carry data that fits their contracts
-- [ ] CPU, memory and restarts of `shop` are in `otel.metrics` and match Prometheus within 5%
-- [ ] Events come only from the namespace `shop`; nothing about `chaos-mesh` appears
-- [ ] Without Kafka (profiles `core` and `agent`) the collector works as before and drops nothing
+- [x] `otel.spans` is keyed by trace id; the four topics carry data that fits their contracts
+- [x] CPU, memory and restarts of `shop` are in `otel.metrics` and match Prometheus within 5%
+- [x] Events come only from the namespace `shop`; nothing about `chaos-mesh` appears
+- [x] Without Kafka (profiles `core` and `agent`) the collector works as before and drops nothing
 
 **Verification:**
-- [ ] Integration test per topic
-- [ ] Stop the broker for a minute: Prometheus, Loki and Tempo keep getting data
+- [x] Integration test per topic
+- [x] Stop the broker for a minute: Prometheus, Loki and Tempo keep getting data
 
 **Depends on:** T36
 **Files:** `observability/values/otel-collector.yaml`, a second values file for the data profiles, tests

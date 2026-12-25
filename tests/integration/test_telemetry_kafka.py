@@ -26,8 +26,8 @@ def arriving(topic: str, count: int, wait_ms: int = 40000) -> list[Message]:
     limits = ["--max-messages", str(count), "--timeout-ms", str(wait_ms)]
     options = ["--formatter-property", "print.key=true"]
     lines = kafka("kafka-console-consumer", "--topic", topic, *options, *limits).splitlines()
-    pairs = [line.partition("\t") for line in lines]
-    return [(key, json.loads(value)) for key, _, value in pairs if value]
+    pairs = [line.partition("\t{") for line in lines]  # a key can be any bytes, also a line break
+    return [(key, json.loads("{" + value)) for key, _, value in pairs if value]
 
 
 def attributes(found: list[dict[str, Any]]) -> dict[str, Any]:

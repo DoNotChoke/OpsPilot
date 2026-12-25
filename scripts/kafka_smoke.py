@@ -21,7 +21,9 @@ Sent = Mapping[str, tuple[str, Any]]
 
 def run(command: list[str], stdin: str = "") -> str:
     """Run a command and return its output; raise with its error text if it fails."""
-    result = subprocess.run(command, input=stdin, capture_output=True, text=True, check=False)
+    result = subprocess.run(
+        command, input=stdin, capture_output=True, encoding="utf-8", errors="replace", check=False
+    )
     if result.returncode != 0:
         raise RuntimeError(f"{' '.join(command[:9])}: {result.stderr.strip()[-600:]}")
     return result.stdout

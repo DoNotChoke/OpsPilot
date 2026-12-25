@@ -115,6 +115,18 @@ def test_a_profile_that_goes_down_is_no_longer_named_to_the_others() -> None:
     }
 
 
+def test_a_root_from_the_cluster_has_no_empty_values() -> None:
+    """Kubernetes leaves out `value` when it is empty."""
+    root = root_application("core", "main", enabled=["core", "data"])
+    parameters = root["spec"]["source"]["helm"]["parameters"]
+    root["spec"]["source"]["helm"]["parameters"] = [
+        {name: value for name, value in p.items() if value} for p in parameters
+    ]
+    [patched] = without_profile([root], "data")
+    params = {p["name"]: p["value"] for p in patched["spec"]["source"]["helm"]["parameters"]}
+    assert (params["without"], params["enabled"]) == ("", "core")
+
+
 @pytest.mark.skipif(shutil.which("helm") is None, reason="helm not installed; chart not rendered")
 @pytest.mark.parametrize(
     ("enabled", "files"),

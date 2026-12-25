@@ -110,7 +110,8 @@ def without_profile(roots: Sequence[App], profile: str) -> list[App]:
     """The root applications that name a profile as enabled, changed so that they do not."""
     changed = []
     for root in roots:
-        found = {p["name"]: p["value"] for p in root["spec"]["source"]["helm"]["parameters"]}
+        parameters = root["spec"]["source"]["helm"]["parameters"]
+        found = {p["name"]: p.get("value", "") for p in parameters}
         enabled = found.get("enabled", "").split()
         if profile not in enabled or found["profile"] == profile:
             continue
