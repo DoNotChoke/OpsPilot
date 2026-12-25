@@ -74,11 +74,15 @@ def profile_chain(profile: str, includes: Mapping[str, Sequence[str]]) -> list[s
 
 
 def root_application(
-    profile: str, revision: str, repo_url: str = REPO_URL, without: Sequence[str] = ()
+    profile: str,
+    revision: str,
+    repo_url: str = REPO_URL,
+    without: Sequence[str] = (),
+    enabled: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Build the root Application that renders a profile's child apps from infra/argocd/apps."""
     params = {"profile": profile, "revision": revision, "repoURL": repo_url}
-    params["without"] = " ".join(without)
+    params |= {"without": " ".join(without), "enabled": " ".join(enabled)}
     return {
         "apiVersion": "argoproj.io/v1alpha1",
         "kind": "Application",
@@ -100,6 +104,23 @@ def root_application(
             "syncPolicy": {"automated": {"prune": True, "selfHeal": True}},
         },
     }
+
+
+def without_profile(roots: Sequence[App], profile: str) -> list[App]:
+    """The root applications that name a profile as enabled, changed so that they do not."""
+    changed = []
+    for root in roots:
+        found = {p["name"]: p["value"] for p in root["spec"]["source"]["helm"]["parameters"]}
+        enabled = found.get("enabled", "").split()
+        if profile not in enabled or found["profile"] == profile:
+            continue
+        found["enabled"] = " ".join(name for name in enabled if name != profile)
+        copy = json.loads(json.dumps(root))
+        copy["spec"]["source"]["helm"]["parameters"] = [
+            {"name": name, "value": value} for name, value in found.items()
+        ]
+        changed.append(copy)
+    return changed
 
 
 def branch_push_problem(branch: str, local_sha: str, remote_sha: str | None) -> str | None:
@@ -408,14 +429,19 @@ def _wait_healthy(kubectl: list[str], chain: Sequence[str], sha: str | None, tim
         time.sleep(5)
 
 
-def _enabled(kubectl: list[str]) -> list[str]:
-    """Profiles whose root Application exists; none before ArgoCD is installed."""
+def _roots(kubectl: list[str]) -> list[App]:
+    """The root Applications that exist; none before ArgoCD is installed."""
     crd = [*kubectl, "get", "crd", "applications.argoproj.io", "--ignore-not-found", "-o", "name"]
     if not _run(crd, quiet=True).strip():
         return []
     get = [*kubectl, "-n", NAMESPACE, "get", "applications", "-l", "opspilot.io/root=true"]
-    items = json.loads(_run([*get, "-o", "json"], quiet=True))["items"]
-    return [item["metadata"]["labels"]["opspilot.io/profile"] for item in items]
+    roots: list[App] = json.loads(_run([*get, "-o", "json"], quiet=True))["items"]
+    return roots
+
+
+def _enabled(kubectl: list[str]) -> list[str]:
+    """Profiles whose root Application exists."""
+    return [root["metadata"]["labels"]["opspilot.io/profile"] for root in _roots(kubectl)]
 
 
 def up(
@@ -433,8 +459,10 @@ def up(
     if "agent" in chain:
         _ensure_agent_secrets(kubectl)
         _run([sys.executable, str(ROOT / "scripts/build.py"), "--missing"])
+    others = [name for name in _enabled(kubectl) if name not in chain]
+    enabled = [*chain, *sorted(others)]
     for profile in chain:
-        manifest = json.dumps(root_application(profile, revision, without=without))
+        manifest = json.dumps(root_application(profile, revision, without=without, enabled=enabled))
         _run([*kubectl, "apply", "-f", "-"], stdin=manifest)
         selector = f"opspilot.io/profile={profile}"
         refresh = "argocd.argoproj.io/refresh=normal"
@@ -457,8 +485,15 @@ def up(
 
 
 def down(kubectl: list[str], profile: str, timeout: int) -> int:
-    """Delete the profile's root app and wait for its child apps (and their resources) to go."""
+    """Delete the profile's root app and wait for its child apps (and their resources) to go.
+
+    First the others learn that it is gone, so that nothing keeps sending to it.
+    """
     ns = [*kubectl, "-n", NAMESPACE]
+    for root in without_profile(_roots(kubectl), profile):
+        change = {"spec": {"source": {"helm": root["spec"]["source"]["helm"]}}}
+        patch = ["--type=merge", "-p", json.dumps(change)]
+        _run([*ns, "patch", "application", root["metadata"]["name"], *patch])
     wait = f"--timeout={timeout}s"
     _run([*ns, "delete", "application", f"root-{profile}", "--ignore-not-found", "--wait", wait])
     selector = f"opspilot.io/profile={profile}"

@@ -3,11 +3,13 @@ profile: core
 revision: main
 repoURL: https://github.com/DoNotChoke/OpsPilot.git
 without: ""   # names of components to leave out, separated by spaces
+enabled: ""   # names of all profiles that are up
 
 # Components per profile, one of two kinds:
 #   path                                   directory in this repo, synced as plain manifests
 #   chartRepo + chart + version + valuesFile   upstream Helm chart with values from this repo;
 #                                          an OCI registry is written without oci://
+# Optional `valuesWith: {<profile>: <file>}` adds a values file while that profile is up.
 # Optional `autoSync: false` keeps manual changes on the cluster until the next `make up`.
 # Optional `ignoreDifferences` lists fields that ArgoCD neither compares nor overwrites.
 components:
@@ -36,6 +38,7 @@ components:
       chart: opentelemetry-collector
       version: 0.185.0
       valuesFile: observability/values/otel-collector.yaml
+      valuesWith: {data: observability/values/otel-collector-kafka.yaml}
     - name: dashboards
       namespace: observability
       path: observability/dashboards

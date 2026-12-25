@@ -29,6 +29,7 @@ from scripts.gitops import (
     root_application,
     sync_operation,
     unsynced_manual_apps,
+    without_profile,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,6 +93,48 @@ def test_the_root_application_names_what_is_left_out() -> None:
     assert found["without"] == "otel-demo x"
 
 
+def test_the_root_application_names_the_profiles_that_are_up() -> None:
+    """A component of core can then have other settings while profile data is up."""
+    root = root_application("core", "main", enabled=["core", "data"])
+    params = {p["name"]: p["value"] for p in root["spec"]["source"]["helm"]["parameters"]}
+    assert params["enabled"] == "core data"
+
+
+def test_a_profile_that_goes_down_is_no_longer_named_to_the_others() -> None:
+    """Only the list of profiles changes; revision and left out components stay."""
+    root = root_application("core", "feat/x", without=["shop"], enabled=["core", "data"])
+    [patched] = without_profile([root, root_application("ml", "main", enabled=["ml"])], "data")
+    assert patched["metadata"]["name"] == "root-core"
+    params = {p["name"]: p["value"] for p in patched["spec"]["source"]["helm"]["parameters"]}
+    assert params == {
+        "profile": "core",
+        "revision": "feat/x",
+        "repoURL": REPO_URL,
+        "without": "shop",
+        "enabled": "core",
+    }
+
+
+@pytest.mark.skipif(shutil.which("helm") is None, reason="helm not installed; chart not rendered")
+@pytest.mark.parametrize(
+    ("enabled", "files"),
+    [
+        ("core", ["otel-collector.yaml"]),
+        ("core agent", ["otel-collector.yaml"]),
+        ("core data", ["otel-collector.yaml", "otel-collector-kafka.yaml"]),
+        ("core data data-batch", ["otel-collector.yaml", "otel-collector-kafka.yaml"]),
+        ("core data-old", ["otel-collector.yaml"]),
+    ],
+)
+def test_the_collector_writes_to_kafka_only_while_kafka_is_there(
+    enabled: str, files: list[str]
+) -> None:
+    """Without profile data its settings are those of core, so nothing waits for a broker."""
+    apps = {a["metadata"]["name"]: a for a in render_chart("core", enabled=enabled)}
+    values = apps["otel-collector"]["spec"]["sources"][0]["helm"]["valueFiles"]
+    assert values == [f"$values/observability/values/{name}" for name in files]
+
+
 INCLUDES = {
     "core": [],
     "agent": ["core"],
@@ -131,7 +174,8 @@ def test_root_application_targets_the_apps_chart() -> None:
     assert source["targetRevision"] == "feat/x"
     assert source["path"] == "infra/argocd/apps"
     params = {p["name"]: p["value"] for p in source["helm"]["parameters"]}
-    expected = {"profile": "agent", "revision": "feat/x", "repoURL": REPO_URL, "without": ""}
+    expected = {"profile": "agent", "revision": "feat/x", "repoURL": REPO_URL}
+    expected |= {"without": "", "enabled": ""}
     assert params == expected
 
 
@@ -215,9 +259,10 @@ def test_pending_lists_children_a_root_declares_but_are_missing() -> None:
     assert pending_apps([root, app("nginx-smoke", "Synced", "Healthy")], "abc") == []
 
 
-def render_chart(profile: str, without: str = "") -> list[dict[str, Any]]:
+def render_chart(profile: str, without: str = "", enabled: str = "") -> list[dict[str, Any]]:
     """Render the apps chart for one profile and parse the manifests."""
     settings = ["--set", f"profile={profile}", "--set", f"without={without}"]
+    settings += ["--set", f"enabled={enabled}"]
     out = subprocess.run(
         ["helm", "template", "root", str(CHART), *settings],
         capture_output=True,
@@ -249,7 +294,7 @@ def test_only_the_named_components_are_left_out() -> None:
     assert {a["metadata"]["name"] for a in render_chart("core", "otel")} == everything
 
 
-def all_components() -> list[dict[str, str]]:
+def all_components() -> list[dict[str, Any]]:
     """Every component from the chart values, across profiles."""
     values = yaml.safe_load((CHART / "values.yaml").read_text())
     return [c for components in values["components"].values() for c in components or []]
@@ -259,7 +304,8 @@ def test_component_files_exist_in_repo() -> None:
     """Repo paths and chart values files named by components are real."""
     for component in all_components():
         if "chart" in component:
-            assert (ROOT / component["valuesFile"]).is_file(), component["name"]
+            files = [component["valuesFile"], *component.get("valuesWith", {}).values()]
+            assert all((ROOT / file).is_file() for file in files), component["name"]
         else:
             assert any((ROOT / component["path"]).glob("*.yaml")), component["name"]
 

@@ -1,5 +1,6 @@
 {{- $components := index .Values.components .Values.profile | default list }}
 {{- $without := splitList " " .Values.without }}
+{{- $enabled := splitList " " .Values.enabled }}
 {{- range $components }}
 {{- if not (has .name $without) }}
 ---
@@ -23,6 +24,11 @@ spec:
         releaseName: {{ .name }}
         valueFiles:
           - $values/{{ .valuesFile }}
+          {{- range $profile, $file := .valuesWith }}
+          {{- if has $profile $enabled }}
+          - $values/{{ $file }}
+          {{- end }}
+          {{- end }}
     - repoURL: {{ $.Values.repoURL }}
       targetRevision: {{ $.Values.revision }}
       ref: values

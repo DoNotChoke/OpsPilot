@@ -2,8 +2,6 @@
 
 Kafka carries telemetry, changes and alerts from the cluster to Flink and Spark. It is part of the data profiles (ADR 0009). It only transports: what must stay is written to the lakehouse.
 
-> Not yet run on the cluster. The manifests are checked against the schemas of Strimzi 1.4.0 and by unit tests; the rest of P2-01 follows after the evals of Phase 1.
-
 ```bash
 make up PROFILE=data    # Strimzi, one broker, all topics
 make kafka-smoke        # write one message per topic and read it back
@@ -25,6 +23,19 @@ Address inside the cluster: `events-kafka-bootstrap.kafka:9092`, without TLS or 
 - `itsm.public.*` gets its topics with Debezium (P2-09), `features.service_window` its contract with Flink (P2-07).
 
 To add a topic: schema, example and registry entry, then the `KafkaTopic` and its `.dlq` in `infra/k8s/kafka/topics.yaml`, and a row in PROJECT §7.1. `tests/test_topics.py` fails if one is missing.
+
+## Who writes
+While profile `data` is up, the collector gets `observability/values/otel-collector-kafka.yaml` on top of its normal values. Without it nothing refers to Kafka.
+
+| Topic | From |
+|---|---|
+| `otel.spans`, `otel.logs` | Everything the shop sends by OTLP, the same that Tempo and Loki get. One message per trace, or per set of resource attributes |
+| `otel.metrics` | The OTLP metrics, and for the shop's containers CPU and memory (`kubelet_stats`) and restarts and limits (`k8s_cluster`). These extra metrics go only to Kafka, since Prometheus has them already |
+| `k8s.events` | New events of the namespace `shop` (`k8s_objects`) |
+
+If Kafka is away, its messages wait for up to 5 minutes or 30 MB and are dropped after that. Prometheus, Loki and Tempo have queues of their own.
+
+The collector gets a ClusterRole for this: read only, without secrets and config maps.
 
 ## Settings
 | Setting | Local | EKS |

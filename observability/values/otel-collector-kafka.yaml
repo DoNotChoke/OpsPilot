@@ -1,0 +1,74 @@
+# Added to otel-collector.yaml while profile `data` is up (docs/kafka.md): everything also goes to
+# Kafka, and the collector reads what core gets from other exporters or not at all.
+config:
+  receivers:
+    kubelet_stats:             # CPU and memory of containers
+      auth_type: serviceAccount
+      endpoint: https://${env:NODE_NAME}:10250   # one node; with more, this needs a DaemonSet
+      insecure_skip_verify: true                 # the kubelet of kind signs its own certificate
+      collection_interval: 15s
+      metric_groups: [container]
+    k8s_cluster:               # restarts, limits, replicas
+      namespaces: [shop]
+      collection_interval: 15s
+    k8s_objects:
+      objects:
+        - name: events
+          mode: watch
+          namespaces: [shop]   # the names of faults are in other namespaces
+          field_selector: involvedObject.kind!=PodNetworkChaos
+          exclude_watch_type: [DELETED]   # an event that expired after an hour is no news
+  processors:
+    filter/shop:
+      metrics:
+        metric:
+          - resource.attributes["k8s.namespace.name"] != "shop"
+  exporters:
+    kafka:
+      brokers: [events-kafka-bootstrap.kafka:9092]
+      protocol_version: 4.1.0
+      traces: {topic: otel.spans, encoding: otlp_json}
+      logs: {topic: otel.logs, encoding: otlp_json}
+      metrics: {topic: otel.metrics, encoding: otlp_json}
+      partition_traces_by_id: true
+      partition_logs_by_resource_attributes: true
+      partition_metrics_by_resource_attributes: true
+      producer: {compression: zstd, allow_auto_topic_creation: false}
+      # Without a broker it keeps 5 minutes or 30 MB, then drops. The other exporters go on.
+      sending_queue: {sizer: bytes, queue_size: 30000000, batch: {flush_timeout: 1s}}
+    kafka/events:
+      brokers: [events-kafka-bootstrap.kafka:9092]
+      protocol_version: 4.1.0
+      logs: {topic: k8s.events, encoding: otlp_json}
+      partition_logs_by_resource_attributes: true
+      producer: {compression: zstd, allow_auto_topic_creation: false}
+  service:
+    pipelines:
+      metrics: {exporters: [otlp_http/prometheus, kafka]}
+      logs: {exporters: [otlp_http/loki, kafka]}
+      traces: {exporters: [otlp_grpc/tempo, kafka]}
+      metrics/shop:
+        receivers: [kubelet_stats, k8s_cluster]
+        processors: [memory_limiter, filter/shop]
+        exporters: [kafka]
+      logs/events:
+        receivers: [k8s_objects]
+        processors: [memory_limiter]
+        exporters: [kafka/events]
+
+extraEnvs:
+  - name: NODE_NAME
+    valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+
+clusterRole:   # read only, and no secrets or config maps
+  create: true
+  rules:
+    - {apiGroups: [""], resources: [nodes/stats], verbs: [get]}
+    - apiGroups: [""]
+      resources: [events, pods, replicationcontrollers, resourcequotas, services]
+      verbs: [get, list, watch]
+    - apiGroups: [apps]
+      resources: [daemonsets, deployments, replicasets, statefulsets]
+      verbs: [get, list, watch]
+    - {apiGroups: [batch], resources: [jobs, cronjobs], verbs: [get, list, watch]}
+    - {apiGroups: [autoscaling], resources: [horizontalpodautoscalers], verbs: [get, list, watch]}

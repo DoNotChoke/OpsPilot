@@ -39,6 +39,7 @@ Exit code is `0` on success and `1` on any error: an unknown profile, the wrong 
 |---|---|---|
 | Profile includes | `infra/profiles.toml` (`includes = [...]`) | `agent` and `data` include `core`; `ml` stands alone. Cycles and unknown names are rejected. |
 | Left out | `infra/profiles.toml` (`without = [...]`) | Components of the included profiles that are not deployed, for example the shop in `data-batch`. |
+| Settings per profile | `infra/argocd/apps/values.yaml` (`valuesWith: {data: <file>}`) | A component of `core` gets one more values file while that profile is up. `make up` passes the enabled profiles to all roots, and `make down` takes the profile out before it deletes it. |
 | Components per profile | `infra/argocd/apps/values.yaml` (`components.<profile>`) | Either a repo `path`, or `chartRepo` + `chart` + `version` + `valuesFile`. Tests check that files exist and charts are pinned and allowlisted. Optional: `autoSync: false` keeps manual changes until the next `make up`; `ignoreDifferences` lists fields ArgoCD neither compares nor overwrites (Chaos Mesh certificates). |
 | ArgoCD install and requests/limits | `infra/argocd/install/kustomization.yaml` | Remote base pinned to the v3.6.7 tag. About 656 Mi of requests in total. |
 | AppProject | `infra/argocd/install/appproject.yaml` | `opspilot`. The core install has no `default` project. |
