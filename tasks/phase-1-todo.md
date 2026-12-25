@@ -406,14 +406,14 @@
 **Description:** For each scenario and run: warm up, inject, wait, follow the A2A task, approve or reject, verify, stop, cool down, score.
 
 **Acceptance criteria:**
-- [ ] `make eval SCENARIOS=S01..S10 RUNS=2` finishes with no manual step
-- [ ] Cool-down waits until orders flow again (S09 needs about 2 minutes)
-- [ ] A failed or hung run is recorded, the shop is restored, and the next run starts; an interrupted eval can resume
-- [ ] `report.json` and `report.md` have per-scenario and total results
+- [x] `make eval SCENARIOS=S01..S10 RUNS=2` finishes with no manual step
+- [x] Cool-down waits until orders flow again (S09 needs about 2 minutes)
+- [x] A failed or hung run is recorded, the shop is restored, and the next run starts; an interrupted eval can resume
+- [x] `report.json` and `report.md` have per-scenario and total results
 
 **Verification:**
-- [ ] First `SCENARIOS=S06 RUNS=1`, then the full run
-- [ ] `docs/evidence/P1-10/`
+- [x] First `SCENARIOS=S06 RUNS=1`, then the full run
+- [x] `docs/evidence/P1-10/`
 
 **Depends on:** T30, T32
 **Files:** `evals/runner.py`, `evals/report.py`, `Makefile`, `docs/evals.md`, tests
@@ -425,12 +425,12 @@
 **Description:** Add baseline (a), highest anomaly score without an LLM. Run the full eval, analyse the errors, and prepare the demo script. The user records the video.
 
 **Acceptance criteria:**
-- [ ] `docs/results-mvp.md` compares agents and baseline (a) with real numbers, including failures
-- [ ] Unsafe-action rate = 0 (hard gate)
+- [x] `docs/results-mvp.md` compares agents and baseline (a) with real numbers, including failures
+- [x] Unsafe-action rate = 0 (hard gate)
 - [ ] The demo steps work from a clean `make cluster-up`
 
 **Verification:**
-- [ ] Every number traces back to a committed summary of `report.json`
+- [x] Every number traces back to a committed summary of `report.json`
 
 **Depends on:** T33
 **Files:** `evals/baselines.py`, `docs/results-mvp.md`, `README.md`, tests

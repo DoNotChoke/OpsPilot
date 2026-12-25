@@ -154,7 +154,7 @@ gantt
 - **Work:** PrometheusRules for RED (error ratio, p99 vs. baseline, restarts, CPU/mem saturation); `alert-bridge` receives Alertmanager webhooks, computes fingerprints, groups alerts within a 2-minute window by topology (same subgraph → one incident), creates an `incident_id`, calls commander over A2A through gateway `/a2a`, and stores state in Postgres or SQLite.
 - **Acceptance:** injecting S06 produces exactly 1 incident (not N incidents); property test for the grouping function; kagent UI shows a session created by alert-bridge.
 
-### [ ] P1-10 Eval harness
+### [x] P1-10 Eval harness
 - **Goal:** fully automated end-to-end scoring.
 - **Depends on:** P1-09
 - **Work:** `evals/runner.py`: for each scenario × run: warm-up → inject → wait for incident → follow the session (A2A) → capture RCAReport and Proposal → **approver** per PROJECT §8.3 → wait for verify → stop chaos → cool-down; `evals/scorer.py` computes every metric in PROJECT §8.2; outputs `evals/reports/<ts>/report.json` + `report.md` (per-scenario table + totals); optionally pushes to a Langfuse dataset/experiment; `make eval`.

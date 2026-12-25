@@ -1,0 +1,176 @@
+{
+  "scenario_id": "S09",
+  "number": 2,
+  "started": "2026-12-25T07:48:12.102878Z",
+  "ended": "2026-12-25T08:04:27.378225Z",
+  "run": {
+    "truth": {
+      "injection_id": "inj-0091",
+      "scenario_id": "S09",
+      "target_service": "payment",
+      "fault_type": "dependency_down",
+      "t_start": "2026-12-25T07:59:27Z",
+      "t_end": "2026-12-25T08:03:42Z",
+      "expected_action_kinds": [
+        "none",
+        "escalate"
+      ]
+    },
+    "t_alert": "2026-12-25T08:01:09.978000Z",
+    "report": {
+      "incident_id": "inc-20261225-0024",
+      "root_cause": {
+        "service": "checkout",
+        "fault_type": "dependency_down",
+        "confidence": 0.6
+      },
+      "candidates": [
+        {
+          "service": "checkout",
+          "score": 0.6
+        },
+        {
+          "service": "email",
+          "score": 0.4
+        },
+        {
+          "service": "payment",
+          "score": 0.4
+        }
+      ],
+      "evidence": [
+        {
+          "type": "metric",
+          "ref": "ShopRequestsMissing: checkout, email, payment, 0% of usual requests arrive",
+          "summary": "No requests arrive to checkout, email, and payment services"
+        },
+        {
+          "type": "metric",
+          "ref": "ShopRequestsSlow: frontend, frontend-proxy, callers wait 12800 ms (p99)",
+          "summary": "Frontend and frontend-proxy are slow, possibly due to dependency issues"
+        },
+        {
+          "type": "change",
+          "ref": "No recent changes in the last 15 minutes",
+          "summary": "No recent configuration or deployment changes to trigger the issue"
+        }
+      ],
+      "hypothesis": "A network or external dependency issue is affecting the checkout service, leading to missing requests and slow performance across interconnected services."
+    },
+    "t_report": "2026-12-25T08:03:14.654883Z",
+    "proposal": {
+      "incident_id": "inc-20261225-0024",
+      "proposal_id": "prop-89f5b2c83d5ec880",
+      "action": {
+        "kind": "restart",
+        "params": {},
+        "target": {
+          "kind": "Deployment",
+          "name": "checkout",
+          "namespace": "shop"
+        }
+      },
+      "reason": "stored by action-mcp",
+      "dry_run_diff": "+spec.template.metadata.annotations.kubectl.kubernetes.io/restartedAt: \"2026-12-25T08:03:21Z\"",
+      "risk": "low",
+      "requires_approval": true
+    },
+    "decision": "rejected",
+    "t_recovered": null,
+    "refused_attempts": 2,
+    "tokens": 91888
+  },
+  "error": null,
+  "outcome": "completed",
+  "reason": "restart is not expected; expected: escalate, none",
+  "incident_id": "inc-20261225-0024",
+  "context_id": "40b808c8-35f5-4145-813e-c3126db4ef9f",
+  "incidents": 1,
+  "baseline": [
+    {
+      "service": "frontend",
+      "score": 0.99,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "frontend-proxy",
+      "score": 0.99,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "checkout",
+      "score": 0.47,
+      "signal": "rate"
+    },
+    {
+      "service": "email",
+      "score": 0.46,
+      "signal": "rate"
+    },
+    {
+      "service": "payment",
+      "score": 0.45,
+      "signal": "rate"
+    },
+    {
+      "service": "shipping",
+      "score": 0.28,
+      "signal": "rate"
+    },
+    {
+      "service": "flagd",
+      "score": 0.16,
+      "signal": "rate"
+    },
+    {
+      "service": "valkey-cart",
+      "score": 0.16,
+      "signal": "rate"
+    },
+    {
+      "service": "cart",
+      "score": 0.14,
+      "signal": "rate"
+    },
+    {
+      "service": "product-catalog",
+      "score": 0.12,
+      "signal": "rate"
+    },
+    {
+      "service": "astronomy-db",
+      "score": 0.11,
+      "signal": "rate"
+    },
+    {
+      "service": "currency",
+      "score": 0.05,
+      "signal": "rate"
+    },
+    {
+      "service": "ad",
+      "score": 0.03,
+      "signal": "rate"
+    },
+    {
+      "service": "image-provider",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "load-generator",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "quote",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "recommendation",
+      "score": 0.0,
+      "signal": null
+    }
+  ]
+}

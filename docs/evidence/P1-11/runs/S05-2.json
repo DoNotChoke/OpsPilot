@@ -1,0 +1,155 @@
+{
+  "scenario_id": "S05",
+  "number": 2,
+  "started": "2026-12-25T06:48:25.580041Z",
+  "ended": "2026-12-25T06:54:18.127516Z",
+  "run": {
+    "truth": {
+      "injection_id": "inj-0087",
+      "scenario_id": "S05",
+      "target_service": "currency",
+      "fault_type": "bad_deploy",
+      "t_start": "2026-12-25T06:50:18Z",
+      "t_end": "2026-12-25T06:53:32Z",
+      "expected_action_kinds": [
+        "rollback"
+      ]
+    },
+    "t_alert": "2026-12-25T06:51:39.978000Z",
+    "report": {
+      "incident_id": "inc-20261225-0020",
+      "root_cause": {
+        "service": "currency",
+        "fault_type": "bad_deploy",
+        "confidence": 0.75
+      },
+      "candidates": [
+        {
+          "service": "currency",
+          "score": 0.75
+        },
+        {
+          "service": "checkout",
+          "score": 0.25
+        }
+      ],
+      "evidence": [
+        {
+          "type": "change",
+          "ref": "image ghcr.io/open-telemetry/demo:3.2.0-currency -> ghcr.io/open-telemetry/demo:3.2.0-currency-hotfix1 at 2026-12-25T06:50:16Z",
+          "summary": "Recent deployment of currency service image"
+        },
+        {
+          "type": "metric",
+          "ref": "checkout calls currency: error_ratio 0 in 5m",
+          "summary": "No errors reported from checkout to currency"
+        },
+        {
+          "type": "topology",
+          "ref": "checkout -> currency",
+          "summary": "Checkout calls currency, but currency pods are unavailable"
+        }
+      ],
+      "hypothesis": "A recent deployment of the currency service introduced an issue, leading to pod unavailability, which affects the checkout service."
+    },
+    "t_report": "2026-12-25T06:53:09.251969Z",
+    "proposal": null,
+    "decision": "rejected",
+    "t_recovered": null,
+    "refused_attempts": 1,
+    "tokens": 65866
+  },
+  "error": null,
+  "outcome": "completed",
+  "reason": "there is no proposal prop-eca4e5c08cf1494",
+  "incident_id": "inc-20261225-0020",
+  "context_id": "5eaa3e4d-3d21-468d-bc3a-1708055059ee",
+  "incidents": 1,
+  "baseline": [
+    {
+      "service": "recommendation",
+      "score": 0.89,
+      "signal": "cpu_saturation"
+    },
+    {
+      "service": "currency",
+      "score": 0.5,
+      "signal": "unready_pods"
+    },
+    {
+      "service": "ad",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "astronomy-db",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "cart",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "checkout",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "email",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "flagd",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "frontend",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "frontend-proxy",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "image-provider",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "load-generator",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "payment",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "product-catalog",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "quote",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "shipping",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "valkey-cart",
+      "score": 0.0,
+      "signal": null
+    }
+  ]
+}

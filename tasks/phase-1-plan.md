@@ -107,7 +107,7 @@ After T19, the three MCP servers are independent and can be built in parallel.
 
 ### Phase E — Automation and M1 (GPU)
 - [x] T32: `alert-bridge` → closes **P1-09** (M)
-- [ ] T33: `make eval` runs unattended → closes **P1-10** (M)
+- [x] T33: `make eval` runs unattended → closes **P1-10** (M)
 - [ ] T34: baseline report and demo → closes **P1-11** (M)
 
 ### Checkpoint E — M1

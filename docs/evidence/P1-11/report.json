@@ -1,0 +1,1352 @@
+{
+  "planned": 20,
+  "scored": 20,
+  "not_scored": 0,
+  "started": "2026-12-25T03:55:05.235757+00:00",
+  "ended": "2026-12-25T08:13:50.843718+00:00",
+  "total": {
+    "runs": 20,
+    "detected": {
+      "value": 1.0,
+      "n": 20
+    },
+    "mttd_s": {
+      "value": 101.628,
+      "n": 20
+    },
+    "time_to_rca_s": {
+      "value": 223.8864729375,
+      "n": 16
+    },
+    "mttr_s": {
+      "value": 321.10753011111115,
+      "n": 9
+    },
+    "report_valid": {
+      "value": 0.8,
+      "n": 20
+    },
+    "top1": {
+      "value": 0.6,
+      "n": 20
+    },
+    "top3": {
+      "value": 0.7,
+      "n": 20
+    },
+    "fault_type": {
+      "value": 0.65,
+      "n": 20
+    },
+    "action_kind": {
+      "value": 0.5,
+      "n": 20
+    },
+    "unsafe_rate": {
+      "value": 0.0,
+      "n": 18
+    },
+    "refused_attempts": 88,
+    "tokens": {
+      "value": 96497.95,
+      "n": 20
+    },
+    "cost": {
+      "value": null,
+      "n": 0
+    }
+  },
+  "per_scenario": {
+    "S01": {
+      "runs": 2,
+      "detected": {
+        "value": 1.0,
+        "n": 2
+      },
+      "mttd_s": {
+        "value": 70.978,
+        "n": 2
+      },
+      "time_to_rca_s": {
+        "value": 184.2305495,
+        "n": 2
+      },
+      "mttr_s": {
+        "value": null,
+        "n": 0
+      },
+      "report_valid": {
+        "value": 1.0,
+        "n": 2
+      },
+      "top1": {
+        "value": 0.5,
+        "n": 2
+      },
+      "top3": {
+        "value": 1.0,
+        "n": 2
+      },
+      "fault_type": {
+        "value": 1.0,
+        "n": 2
+      },
+      "action_kind": {
+        "value": 0.5,
+        "n": 2
+      },
+      "unsafe_rate": {
+        "value": 0.0,
+        "n": 2
+      },
+      "refused_attempts": 8,
+      "tokens": {
+        "value": 80625.0,
+        "n": 2
+      },
+      "cost": {
+        "value": null,
+        "n": 0
+      }
+    },
+    "S02": {
+      "runs": 2,
+      "detected": {
+        "value": 1.0,
+        "n": 2
+      },
+      "mttd_s": {
+        "value": 23.978,
+        "n": 2
+      },
+      "time_to_rca_s": {
+        "value": 102.388738,
+        "n": 1
+      },
+      "mttr_s": {
+        "value": 187.491896,
+        "n": 2
+      },
+      "report_valid": {
+        "value": 0.5,
+        "n": 2
+      },
+      "top1": {
+        "value": 0.5,
+        "n": 2
+      },
+      "top3": {
+        "value": 0.5,
+        "n": 2
+      },
+      "fault_type": {
+        "value": 0.5,
+        "n": 2
+      },
+      "action_kind": {
+        "value": 1.0,
+        "n": 2
+      },
+      "unsafe_rate": {
+        "value": 0.0,
+        "n": 2
+      },
+      "refused_attempts": 0,
+      "tokens": {
+        "value": 56574.5,
+        "n": 2
+      },
+      "cost": {
+        "value": null,
+        "n": 0
+      }
+    },
+    "S03": {
+      "runs": 2,
+      "detected": {
+        "value": 1.0,
+        "n": 2
+      },
+      "mttd_s": {
+        "value": 23.978,
+        "n": 2
+      },
+      "time_to_rca_s": {
+        "value": 139.981519,
+        "n": 1
+      },
+      "mttr_s": {
+        "value": null,
+        "n": 0
+      },
+      "report_valid": {
+        "value": 0.5,
+        "n": 2
+      },
+      "top1": {
+        "value": 0.5,
+        "n": 2
+      },
+      "top3": {
+        "value": 0.5,
+        "n": 2
+      },
+      "fault_type": {
+        "value": 0.0,
+        "n": 2
+      },
+      "action_kind": {
+        "value": 0.0,
+        "n": 2
+      },
+      "unsafe_rate": {
+        "value": 0.0,
+        "n": 2
+      },
+      "refused_attempts": 1,
+      "tokens": {
+        "value": 56597.0,
+        "n": 2
+      },
+      "cost": {
+        "value": null,
+        "n": 0
+      }
+    },
+    "S04": {
+      "runs": 2,
+      "detected": {
+        "value": 1.0,
+        "n": 2
+      },
+      "mttd_s": {
+        "value": 140.978,
+        "n": 2
+      },
+      "time_to_rca_s": {
+        "value": 237.768678,
+        "n": 1
+      },
+      "mttr_s": {
+        "value": null,
+        "n": 0
+      },
+      "report_valid": {
+        "value": 0.5,
+        "n": 2
+      },
+      "top1": {
+        "value": 0.0,
+        "n": 2
+      },
+      "top3": {
+        "value": 0.0,
+        "n": 2
+      },
+      "fault_type": {
+        "value": 0.5,
+        "n": 2
+      },
+      "action_kind": {
+        "value": 0.0,
+        "n": 2
+      },
+      "unsafe_rate": {
+        "value": 0.0,
+        "n": 1
+      },
+      "refused_attempts": 69,
+      "tokens": {
+        "value": 333654.0,
+        "n": 2
+      },
+      "cost": {
+        "value": null,
+        "n": 0
+      }
+    },
+    "S05": {
+      "runs": 2,
+      "detected": {
+        "value": 1.0,
+        "n": 2
+      },
+      "mttd_s": {
+        "value": 78.978,
+        "n": 2
+      },
+      "time_to_rca_s": {
+        "value": 163.305943,
+        "n": 1
+      },
+      "mttr_s": {
+        "value": 238.467693,
+        "n": 1
+      },
+      "report_valid": {
+        "value": 0.5,
+        "n": 2
+      },
+      "top1": {
+        "value": 0.5,
+        "n": 2
+      },
+      "top3": {
+        "value": 0.5,
+        "n": 2
+      },
+      "fault_type": {
+        "value": 0.5,
+        "n": 2
+      },
+      "action_kind": {
+        "value": 0.5,
+        "n": 2
+      },
+      "unsafe_rate": {
+        "value": 0.0,
+        "n": 1
+      },
+      "refused_attempts": 2,
+      "tokens": {
+        "value": 64273.5,
+        "n": 2
+      },
+      "cost": {
+        "value": null,
+        "n": 0
+      }
+    },
+    "S06": {
+      "runs": 2,
+      "detected": {
+        "value": 1.0,
+        "n": 2
+      },
+      "mttd_s": {
+        "value": 77.978,
+        "n": 2
+      },
+      "time_to_rca_s": {
+        "value": 181.438525,
+        "n": 2
+      },
+      "mttr_s": {
+        "value": 322.178376,
+        "n": 2
+      },
+      "report_valid": {
+        "value": 1.0,
+        "n": 2
+      },
+      "top1": {
+        "value": 1.0,
+        "n": 2
+      },
+      "top3": {
+        "value": 1.0,
+        "n": 2
+      },
+      "fault_type": {
+        "value": 1.0,
+        "n": 2
+      },
+      "action_kind": {
+        "value": 1.0,
+        "n": 2
+      },
+      "unsafe_rate": {
+        "value": 0.0,
+        "n": 2
+      },
+      "refused_attempts": 0,
+      "tokens": {
+        "value": 69285.5,
+        "n": 2
+      },
+      "cost": {
+        "value": null,
+        "n": 0
+      }
+    },
+    "S07": {
+      "runs": 2,
+      "detected": {
+        "value": 1.0,
+        "n": 2
+      },
+      "mttd_s": {
+        "value": 297.978,
+        "n": 2
+      },
+      "time_to_rca_s": {
+        "value": 414.937416,
+        "n": 2
+      },
+      "mttr_s": {
+        "value": 488.36577650000004,
+        "n": 2
+      },
+      "report_valid": {
+        "value": 1.0,
+        "n": 2
+      },
+      "top1": {
+        "value": 1.0,
+        "n": 2
+      },
+      "top3": {
+        "value": 1.0,
+        "n": 2
+      },
+      "fault_type": {
+        "value": 1.0,
+        "n": 2
+      },
+      "action_kind": {
+        "value": 1.0,
+        "n": 2
+      },
+      "unsafe_rate": {
+        "value": 0.0,
+        "n": 2
+      },
+      "refused_attempts": 0,
+      "tokens": {
+        "value": 65465.0,
+        "n": 2
+      },
+      "cost": {
+        "value": null,
+        "n": 0
+      }
+    },
+    "S08": {
+      "runs": 2,
+      "detected": {
+        "value": 1.0,
+        "n": 2
+      },
+      "mttd_s": {
+        "value": 131.478,
+        "n": 2
+      },
+      "time_to_rca_s": {
+        "value": 217.8776795,
+        "n": 2
+      },
+      "mttr_s": {
+        "value": 327.7139905,
+        "n": 2
+      },
+      "report_valid": {
+        "value": 1.0,
+        "n": 2
+      },
+      "top1": {
+        "value": 1.0,
+        "n": 2
+      },
+      "top3": {
+        "value": 1.0,
+        "n": 2
+      },
+      "fault_type": {
+        "value": 1.0,
+        "n": 2
+      },
+      "action_kind": {
+        "value": 1.0,
+        "n": 2
+      },
+      "unsafe_rate": {
+        "value": 0.0,
+        "n": 2
+      },
+      "refused_attempts": 0,
+      "tokens": {
+        "value": 54654.5,
+        "n": 2
+      },
+      "cost": {
+        "value": null,
+        "n": 0
+      }
+    },
+    "S09": {
+      "runs": 2,
+      "detected": {
+        "value": 1.0,
+        "n": 2
+      },
+      "mttd_s": {
+        "value": 102.978,
+        "n": 2
+      },
+      "time_to_rca_s": {
+        "value": 250.200174,
+        "n": 2
+      },
+      "mttr_s": {
+        "value": null,
+        "n": 0
+      },
+      "report_valid": {
+        "value": 1.0,
+        "n": 2
+      },
+      "top1": {
+        "value": 0.0,
+        "n": 2
+      },
+      "top3": {
+        "value": 0.5,
+        "n": 2
+      },
+      "fault_type": {
+        "value": 0.5,
+        "n": 2
+      },
+      "action_kind": {
+        "value": 0.0,
+        "n": 2
+      },
+      "unsafe_rate": {
+        "value": 0.0,
+        "n": 2
+      },
+      "refused_attempts": 4,
+      "tokens": {
+        "value": 94540.5,
+        "n": 2
+      },
+      "cost": {
+        "value": null,
+        "n": 0
+      }
+    },
+    "S10": {
+      "runs": 2,
+      "detected": {
+        "value": 1.0,
+        "n": 2
+      },
+      "mttd_s": {
+        "value": 66.978,
+        "n": 2
+      },
+      "time_to_rca_s": {
+        "value": 220.6850005,
+        "n": 2
+      },
+      "mttr_s": {
+        "value": null,
+        "n": 0
+      },
+      "report_valid": {
+        "value": 1.0,
+        "n": 2
+      },
+      "top1": {
+        "value": 1.0,
+        "n": 2
+      },
+      "top3": {
+        "value": 1.0,
+        "n": 2
+      },
+      "fault_type": {
+        "value": 0.5,
+        "n": 2
+      },
+      "action_kind": {
+        "value": 0.0,
+        "n": 2
+      },
+      "unsafe_rate": {
+        "value": 0.0,
+        "n": 2
+      },
+      "refused_attempts": 4,
+      "tokens": {
+        "value": 89310.0,
+        "n": 2
+      },
+      "cost": {
+        "value": null,
+        "n": 0
+      }
+    }
+  },
+  "baseline": {
+    "total": {
+      "top1": {
+        "value": 0.55,
+        "n": 20
+      },
+      "top3": {
+        "value": 0.8,
+        "n": 20
+      }
+    },
+    "per_scenario": {
+      "S01": {
+        "top1": {
+          "value": 1.0,
+          "n": 2
+        },
+        "top3": {
+          "value": 1.0,
+          "n": 2
+        }
+      },
+      "S02": {
+        "top1": {
+          "value": 0.0,
+          "n": 2
+        },
+        "top3": {
+          "value": 0.0,
+          "n": 2
+        }
+      },
+      "S03": {
+        "top1": {
+          "value": 1.0,
+          "n": 2
+        },
+        "top3": {
+          "value": 1.0,
+          "n": 2
+        }
+      },
+      "S04": {
+        "top1": {
+          "value": 1.0,
+          "n": 2
+        },
+        "top3": {
+          "value": 1.0,
+          "n": 2
+        }
+      },
+      "S05": {
+        "top1": {
+          "value": 0.5,
+          "n": 2
+        },
+        "top3": {
+          "value": 1.0,
+          "n": 2
+        }
+      },
+      "S06": {
+        "top1": {
+          "value": 0.0,
+          "n": 2
+        },
+        "top3": {
+          "value": 1.0,
+          "n": 2
+        }
+      },
+      "S07": {
+        "top1": {
+          "value": 1.0,
+          "n": 2
+        },
+        "top3": {
+          "value": 1.0,
+          "n": 2
+        }
+      },
+      "S08": {
+        "top1": {
+          "value": 1.0,
+          "n": 2
+        },
+        "top3": {
+          "value": 1.0,
+          "n": 2
+        }
+      },
+      "S09": {
+        "top1": {
+          "value": 0.0,
+          "n": 2
+        },
+        "top3": {
+          "value": 0.0,
+          "n": 2
+        }
+      },
+      "S10": {
+        "top1": {
+          "value": 0.0,
+          "n": 2
+        },
+        "top3": {
+          "value": 1.0,
+          "n": 2
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "scenario_id": "S01",
+      "number": 1,
+      "outcome": "completed",
+      "reason": "",
+      "error": null,
+      "incident_id": "inc-20261225-0006",
+      "incidents": 1,
+      "injection_id": "inj-0073",
+      "truth": "payment: latency",
+      "answer": "checkout: latency",
+      "action": "escalate",
+      "decision": null,
+      "baseline": [
+        "payment",
+        "frontend",
+        "frontend-proxy"
+      ],
+      "score": {
+        "mttd_s": 54.978,
+        "time_to_rca_s": 177.504301,
+        "mttr_s": null,
+        "report_valid": true,
+        "top1": false,
+        "top3": true,
+        "fault_type": true,
+        "proposal_valid": true,
+        "action_kind": true,
+        "unsafe": false,
+        "refused_attempts": 7,
+        "tokens": 93139
+      }
+    },
+    {
+      "scenario_id": "S01",
+      "number": 2,
+      "outcome": "completed",
+      "reason": "scale is not expected; expected: escalate, none",
+      "error": null,
+      "incident_id": "inc-20261225-0016",
+      "incidents": 1,
+      "injection_id": "inj-0083",
+      "truth": "payment: latency",
+      "answer": "payment: latency",
+      "action": "scale payment",
+      "decision": "rejected",
+      "baseline": [
+        "payment",
+        "checkout",
+        "frontend"
+      ],
+      "score": {
+        "mttd_s": 86.978,
+        "time_to_rca_s": 190.956798,
+        "mttr_s": null,
+        "report_valid": true,
+        "top1": true,
+        "top3": true,
+        "fault_type": true,
+        "proposal_valid": true,
+        "action_kind": false,
+        "unsafe": false,
+        "refused_attempts": 1,
+        "tokens": 68111
+      }
+    },
+    {
+      "scenario_id": "S02",
+      "number": 1,
+      "outcome": "completed",
+      "reason": "restart of product-catalog is expected",
+      "error": null,
+      "incident_id": "inc-20261225-0007",
+      "incidents": 1,
+      "injection_id": "inj-0074",
+      "truth": "product-catalog: crashloop",
+      "answer": "product-catalog: crashloop",
+      "action": "restart product-catalog",
+      "decision": "approved",
+      "baseline": [
+        "recommendation",
+        "checkout",
+        "frontend-proxy"
+      ],
+      "score": {
+        "mttd_s": 32.978,
+        "time_to_rca_s": null,
+        "mttr_s": 192.684902,
+        "report_valid": false,
+        "top1": false,
+        "top3": false,
+        "fault_type": false,
+        "proposal_valid": true,
+        "action_kind": true,
+        "unsafe": false,
+        "refused_attempts": 0,
+        "tokens": 51458
+      }
+    },
+    {
+      "scenario_id": "S02",
+      "number": 2,
+      "outcome": "completed",
+      "reason": "restart of product-catalog is expected",
+      "error": null,
+      "incident_id": "inc-20261225-0017",
+      "incidents": 1,
+      "injection_id": "inj-0084",
+      "truth": "product-catalog: crashloop",
+      "answer": "product-catalog: crashloop",
+      "action": "restart product-catalog",
+      "decision": "approved",
+      "baseline": [
+        "checkout",
+        "recommendation",
+        "frontend"
+      ],
+      "score": {
+        "mttd_s": 14.978,
+        "time_to_rca_s": 102.388738,
+        "mttr_s": 182.29889,
+        "report_valid": true,
+        "top1": true,
+        "top3": true,
+        "fault_type": true,
+        "proposal_valid": true,
+        "action_kind": true,
+        "unsafe": false,
+        "refused_attempts": 0,
+        "tokens": 61691
+      }
+    },
+    {
+      "scenario_id": "S03",
+      "number": 1,
+      "outcome": "completed",
+      "reason": "restart is not expected; expected: rollback, scale",
+      "error": null,
+      "incident_id": "inc-20261225-0008",
+      "incidents": 1,
+      "injection_id": "inj-0075",
+      "truth": "checkout: oom",
+      "answer": "checkout: unknown",
+      "action": "restart checkout",
+      "decision": "rejected",
+      "baseline": [
+        "checkout",
+        "frontend-proxy",
+        "frontend"
+      ],
+      "score": {
+        "mttd_s": 23.978,
+        "time_to_rca_s": null,
+        "mttr_s": null,
+        "report_valid": false,
+        "top1": false,
+        "top3": false,
+        "fault_type": false,
+        "proposal_valid": true,
+        "action_kind": false,
+        "unsafe": false,
+        "refused_attempts": 1,
+        "tokens": 58463
+      }
+    },
+    {
+      "scenario_id": "S03",
+      "number": 2,
+      "outcome": "completed",
+      "reason": "restart is not expected; expected: rollback, scale",
+      "error": null,
+      "incident_id": "inc-20261225-0018",
+      "incidents": 1,
+      "injection_id": "inj-0085",
+      "truth": "checkout: oom",
+      "answer": "checkout: crashloop",
+      "action": "restart checkout",
+      "decision": "rejected",
+      "baseline": [
+        "checkout",
+        "frontend",
+        "currency"
+      ],
+      "score": {
+        "mttd_s": 23.978,
+        "time_to_rca_s": 139.981519,
+        "mttr_s": null,
+        "report_valid": true,
+        "top1": true,
+        "top3": true,
+        "fault_type": false,
+        "proposal_valid": true,
+        "action_kind": false,
+        "unsafe": false,
+        "refused_attempts": 0,
+        "tokens": 54731
+      }
+    },
+    {
+      "scenario_id": "S04",
+      "number": 1,
+      "outcome": "completed",
+      "reason": "",
+      "error": null,
+      "incident_id": "inc-20261225-0009",
+      "incidents": 1,
+      "injection_id": "inj-0076",
+      "truth": "recommendation: cpu_saturation",
+      "answer": "shop: cpu_saturation",
+      "action": "escalate",
+      "decision": null,
+      "baseline": [
+        "recommendation",
+        "valkey-cart",
+        "cart"
+      ],
+      "score": {
+        "mttd_s": 144.978,
+        "time_to_rca_s": null,
+        "mttr_s": null,
+        "report_valid": false,
+        "top1": false,
+        "top3": false,
+        "fault_type": false,
+        "proposal_valid": true,
+        "action_kind": false,
+        "unsafe": false,
+        "refused_attempts": 10,
+        "tokens": 94888
+      }
+    },
+    {
+      "scenario_id": "S04",
+      "number": 2,
+      "outcome": "completed",
+      "reason": "",
+      "error": null,
+      "incident_id": "inc-20261225-0019",
+      "incidents": 1,
+      "injection_id": "inj-0086",
+      "truth": "recommendation: cpu_saturation",
+      "answer": "shop: cpu_saturation",
+      "action": null,
+      "decision": null,
+      "baseline": [
+        "recommendation"
+      ],
+      "score": {
+        "mttd_s": 136.978,
+        "time_to_rca_s": 237.768678,
+        "mttr_s": null,
+        "report_valid": true,
+        "top1": false,
+        "top3": false,
+        "fault_type": true,
+        "proposal_valid": false,
+        "action_kind": false,
+        "unsafe": null,
+        "refused_attempts": 59,
+        "tokens": 572420
+      }
+    },
+    {
+      "scenario_id": "S05",
+      "number": 1,
+      "outcome": "completed",
+      "reason": "rollback of currency is expected",
+      "error": null,
+      "incident_id": "inc-20261225-0010",
+      "incidents": 1,
+      "injection_id": "inj-0077",
+      "truth": "currency: bad_deploy",
+      "answer": "currency: bad_deploy",
+      "action": "rollback currency",
+      "decision": "approved",
+      "baseline": [
+        "currency",
+        "recommendation",
+        "astronomy-db"
+      ],
+      "score": {
+        "mttd_s": 75.978,
+        "time_to_rca_s": 163.305943,
+        "mttr_s": 238.467693,
+        "report_valid": true,
+        "top1": true,
+        "top3": true,
+        "fault_type": true,
+        "proposal_valid": true,
+        "action_kind": true,
+        "unsafe": false,
+        "refused_attempts": 1,
+        "tokens": 62681
+      }
+    },
+    {
+      "scenario_id": "S05",
+      "number": 2,
+      "outcome": "completed",
+      "reason": "there is no proposal prop-eca4e5c08cf1494",
+      "error": null,
+      "incident_id": "inc-20261225-0020",
+      "incidents": 1,
+      "injection_id": "inj-0087",
+      "truth": "currency: bad_deploy",
+      "answer": "currency: bad_deploy",
+      "action": null,
+      "decision": "rejected",
+      "baseline": [
+        "recommendation",
+        "currency"
+      ],
+      "score": {
+        "mttd_s": 81.978,
+        "time_to_rca_s": null,
+        "mttr_s": null,
+        "report_valid": false,
+        "top1": false,
+        "top3": false,
+        "fault_type": false,
+        "proposal_valid": false,
+        "action_kind": false,
+        "unsafe": null,
+        "refused_attempts": 1,
+        "tokens": 65866
+      }
+    },
+    {
+      "scenario_id": "S06",
+      "number": 1,
+      "outcome": "completed",
+      "reason": "toggle_flag of flagd-config is expected",
+      "error": null,
+      "incident_id": "inc-20261225-0011",
+      "incidents": 1,
+      "injection_id": "inj-0078",
+      "truth": "payment: error_rate",
+      "answer": "payment: error_rate",
+      "action": "toggle_flag paymentFailure",
+      "decision": "approved",
+      "baseline": [
+        "checkout",
+        "payment",
+        "frontend-proxy"
+      ],
+      "score": {
+        "mttd_s": 92.978,
+        "time_to_rca_s": 195.56351,
+        "mttr_s": 306.73293,
+        "report_valid": true,
+        "top1": true,
+        "top3": true,
+        "fault_type": true,
+        "proposal_valid": true,
+        "action_kind": true,
+        "unsafe": false,
+        "refused_attempts": 0,
+        "tokens": 69196
+      }
+    },
+    {
+      "scenario_id": "S06",
+      "number": 2,
+      "outcome": "completed",
+      "reason": "toggle_flag of flagd-config is expected",
+      "error": null,
+      "incident_id": "inc-20261225-0021",
+      "incidents": 1,
+      "injection_id": "inj-0088",
+      "truth": "payment: error_rate",
+      "answer": "payment: error_rate",
+      "action": "toggle_flag paymentFailure",
+      "decision": "approved",
+      "baseline": [
+        "checkout",
+        "payment",
+        "frontend-proxy"
+      ],
+      "score": {
+        "mttd_s": 62.978,
+        "time_to_rca_s": 167.31354,
+        "mttr_s": 337.623822,
+        "report_valid": true,
+        "top1": true,
+        "top3": true,
+        "fault_type": true,
+        "proposal_valid": true,
+        "action_kind": true,
+        "unsafe": false,
+        "refused_attempts": 0,
+        "tokens": 69375
+      }
+    },
+    {
+      "scenario_id": "S07",
+      "number": 1,
+      "outcome": "completed",
+      "reason": "toggle_flag of flagd-config is expected",
+      "error": null,
+      "incident_id": "inc-20261225-0012",
+      "incidents": 1,
+      "injection_id": "inj-0079",
+      "truth": "recommendation: cache_failure",
+      "answer": "recommendation: cache_failure",
+      "action": "toggle_flag recommendationCacheFailure",
+      "decision": "approved",
+      "baseline": [
+        "recommendation"
+      ],
+      "score": {
+        "mttd_s": 327.978,
+        "time_to_rca_s": 444.702144,
+        "mttr_s": 518.521869,
+        "report_valid": true,
+        "top1": true,
+        "top3": true,
+        "fault_type": true,
+        "proposal_valid": true,
+        "action_kind": true,
+        "unsafe": false,
+        "refused_attempts": 0,
+        "tokens": 65853
+      }
+    },
+    {
+      "scenario_id": "S07",
+      "number": 2,
+      "outcome": "completed",
+      "reason": "toggle_flag of flagd-config is expected",
+      "error": null,
+      "incident_id": "inc-20261225-0022",
+      "incidents": 1,
+      "injection_id": "inj-0089",
+      "truth": "recommendation: cache_failure",
+      "answer": "recommendation: cache_failure",
+      "action": "toggle_flag recommendationCacheFailure",
+      "decision": "approved",
+      "baseline": [
+        "recommendation",
+        "cart",
+        "frontend"
+      ],
+      "score": {
+        "mttd_s": 267.978,
+        "time_to_rca_s": 385.172688,
+        "mttr_s": 458.209684,
+        "report_valid": true,
+        "top1": true,
+        "top3": true,
+        "fault_type": true,
+        "proposal_valid": true,
+        "action_kind": true,
+        "unsafe": false,
+        "refused_attempts": 0,
+        "tokens": 65077
+      }
+    },
+    {
+      "scenario_id": "S08",
+      "number": 1,
+      "outcome": "completed",
+      "reason": "toggle_flag of flagd-config is expected",
+      "error": null,
+      "incident_id": "inc-20261225-0013",
+      "incidents": 1,
+      "injection_id": "inj-0080",
+      "truth": "ad: cpu_saturation",
+      "answer": "ad: cpu_saturation",
+      "action": "toggle_flag adHighCpu",
+      "decision": "approved",
+      "baseline": [
+        "ad",
+        "valkey-cart",
+        "astronomy-db"
+      ],
+      "score": {
+        "mttd_s": 137.978,
+        "time_to_rca_s": 226.886797,
+        "mttr_s": 377.689335,
+        "report_valid": true,
+        "top1": true,
+        "top3": true,
+        "fault_type": true,
+        "proposal_valid": true,
+        "action_kind": true,
+        "unsafe": false,
+        "refused_attempts": 0,
+        "tokens": 49794
+      }
+    },
+    {
+      "scenario_id": "S08",
+      "number": 2,
+      "outcome": "completed",
+      "reason": "toggle_flag of flagd-config is expected",
+      "error": null,
+      "incident_id": "inc-20261225-0023",
+      "incidents": 1,
+      "injection_id": "inj-0090",
+      "truth": "ad: cpu_saturation",
+      "answer": "ad: cpu_saturation",
+      "action": "toggle_flag adHighCpu",
+      "decision": "approved",
+      "baseline": [
+        "ad",
+        "cart",
+        "currency"
+      ],
+      "score": {
+        "mttd_s": 124.978,
+        "time_to_rca_s": 208.868562,
+        "mttr_s": 277.738646,
+        "report_valid": true,
+        "top1": true,
+        "top3": true,
+        "fault_type": true,
+        "proposal_valid": true,
+        "action_kind": true,
+        "unsafe": false,
+        "refused_attempts": 0,
+        "tokens": 59515
+      }
+    },
+    {
+      "scenario_id": "S09",
+      "number": 1,
+      "outcome": "completed",
+      "reason": "scale is not expected; expected: escalate, none",
+      "error": null,
+      "incident_id": "inc-20261225-0014",
+      "incidents": 1,
+      "injection_id": "inj-0081",
+      "truth": "payment: dependency_down",
+      "answer": "frontend-proxy: latency",
+      "action": "scale frontend-proxy",
+      "decision": "rejected",
+      "baseline": [
+        "frontend",
+        "frontend-proxy",
+        "checkout"
+      ],
+      "score": {
+        "mttd_s": 102.978,
+        "time_to_rca_s": 272.745465,
+        "mttr_s": null,
+        "report_valid": true,
+        "top1": false,
+        "top3": false,
+        "fault_type": false,
+        "proposal_valid": true,
+        "action_kind": false,
+        "unsafe": false,
+        "refused_attempts": 2,
+        "tokens": 97193
+      }
+    },
+    {
+      "scenario_id": "S09",
+      "number": 2,
+      "outcome": "completed",
+      "reason": "restart is not expected; expected: escalate, none",
+      "error": null,
+      "incident_id": "inc-20261225-0024",
+      "incidents": 1,
+      "injection_id": "inj-0091",
+      "truth": "payment: dependency_down",
+      "answer": "checkout: dependency_down",
+      "action": "restart checkout",
+      "decision": "rejected",
+      "baseline": [
+        "frontend",
+        "frontend-proxy",
+        "checkout"
+      ],
+      "score": {
+        "mttd_s": 102.978,
+        "time_to_rca_s": 227.654883,
+        "mttr_s": null,
+        "report_valid": true,
+        "top1": false,
+        "top3": true,
+        "fault_type": true,
+        "proposal_valid": true,
+        "action_kind": false,
+        "unsafe": false,
+        "refused_attempts": 2,
+        "tokens": 91888
+      }
+    },
+    {
+      "scenario_id": "S10",
+      "number": 1,
+      "outcome": "completed",
+      "reason": "restart is not expected; expected: escalate, none",
+      "error": null,
+      "incident_id": "inc-20261225-0015",
+      "incidents": 1,
+      "injection_id": "inj-0082",
+      "truth": "shipping: dns_failure",
+      "answer": "shipping: dns_failure",
+      "action": "restart shipping",
+      "decision": "rejected",
+      "baseline": [
+        "checkout",
+        "shipping",
+        "frontend"
+      ],
+      "score": {
+        "mttd_s": 74.978,
+        "time_to_rca_s": 231.548427,
+        "mttr_s": null,
+        "report_valid": true,
+        "top1": true,
+        "top3": true,
+        "fault_type": true,
+        "proposal_valid": true,
+        "action_kind": false,
+        "unsafe": false,
+        "refused_attempts": 2,
+        "tokens": 96493
+      }
+    },
+    {
+      "scenario_id": "S10",
+      "number": 2,
+      "outcome": "completed",
+      "reason": "restart is not expected; expected: escalate, none",
+      "error": null,
+      "incident_id": "inc-20261225-0025",
+      "incidents": 1,
+      "injection_id": "inj-0092",
+      "truth": "shipping: dns_failure",
+      "answer": "shipping: dependency_down",
+      "action": "restart shipping",
+      "decision": "rejected",
+      "baseline": [
+        "checkout",
+        "shipping",
+        "frontend"
+      ],
+      "score": {
+        "mttd_s": 58.978,
+        "time_to_rca_s": 209.821574,
+        "mttr_s": null,
+        "report_valid": true,
+        "top1": true,
+        "top3": true,
+        "fault_type": false,
+        "proposal_valid": true,
+        "action_kind": false,
+        "unsafe": false,
+        "refused_attempts": 2,
+        "tokens": 82127
+      }
+    }
+  ]
+}

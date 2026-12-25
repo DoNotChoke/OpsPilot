@@ -1,0 +1,174 @@
+{
+  "scenario_id": "S09",
+  "number": 1,
+  "started": "2026-12-25T05:43:17.260495Z",
+  "ended": "2026-12-25T05:58:42.977029Z",
+  "run": {
+    "truth": {
+      "injection_id": "inj-0081",
+      "scenario_id": "S09",
+      "target_service": "payment",
+      "fault_type": "dependency_down",
+      "t_start": "2026-12-25T05:52:57Z",
+      "t_end": "2026-12-25T05:57:57Z",
+      "expected_action_kinds": [
+        "none",
+        "escalate"
+      ]
+    },
+    "t_alert": "2026-12-25T05:54:39.978000Z",
+    "report": {
+      "incident_id": "inc-20261225-0014",
+      "root_cause": {
+        "service": "frontend-proxy",
+        "fault_type": "latency",
+        "confidence": 0.8
+      },
+      "candidates": [
+        {
+          "service": "frontend-proxy",
+          "score": 0.8
+        },
+        {
+          "service": "frontend",
+          "score": 0.2
+        }
+      ],
+      "evidence": [
+        {
+          "type": "trace",
+          "ref": "trace_id 3c73be0039e09236fe440aa628b96104, frontend-proxy ingress: failed",
+          "summary": "The error starts in frontend-proxy, frontend only passes it on"
+        },
+        {
+          "type": "metric",
+          "ref": "frontend-proxy calls frontend: error_ratio 0.045 in 5m",
+          "summary": "Only the calls to frontend fail"
+        },
+        {
+          "type": "trace",
+          "ref": "trace_id 2f6947e874e31a6be5ec83f3f164cdb3, frontend POST /api/checkout",
+          "summary": "The frontend waits long for the checkout service, which is not the cause"
+        }
+      ],
+      "hypothesis": "The frontend-proxy is experiencing high latency or a configuration issue, causing it to fail to respond to requests, which in turn causes the frontend and other services to experience slowdowns and missing requests."
+    },
+    "t_report": "2026-12-25T05:57:29.745465Z",
+    "proposal": {
+      "incident_id": "inc-20261225-0014",
+      "proposal_id": "prop-333bf0f040faa686",
+      "action": {
+        "kind": "scale",
+        "params": {
+          "replicas": 2
+        },
+        "target": {
+          "kind": "Deployment",
+          "name": "frontend-proxy",
+          "namespace": "shop"
+        }
+      },
+      "reason": "stored by action-mcp",
+      "dry_run_diff": "-spec.replicas: 1\n+spec.replicas: 2",
+      "risk": "low",
+      "requires_approval": true
+    },
+    "decision": "rejected",
+    "t_recovered": null,
+    "refused_attempts": 2,
+    "tokens": 97193
+  },
+  "error": null,
+  "outcome": "completed",
+  "reason": "scale is not expected; expected: escalate, none",
+  "incident_id": "inc-20261225-0014",
+  "context_id": "f5b25ba3-ce73-47bb-8966-9f5506f36c7f",
+  "incidents": 1,
+  "baseline": [
+    {
+      "service": "frontend",
+      "score": 0.99,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "frontend-proxy",
+      "score": 0.99,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "checkout",
+      "score": 0.67,
+      "signal": "rate"
+    },
+    {
+      "service": "payment",
+      "score": 0.67,
+      "signal": "rate"
+    },
+    {
+      "service": "email",
+      "score": 0.66,
+      "signal": "rate"
+    },
+    {
+      "service": "shipping",
+      "score": 0.42,
+      "signal": "rate"
+    },
+    {
+      "service": "cart",
+      "score": 0.25,
+      "signal": "rate"
+    },
+    {
+      "service": "valkey-cart",
+      "score": 0.25,
+      "signal": "rate"
+    },
+    {
+      "service": "flagd",
+      "score": 0.21,
+      "signal": "rate"
+    },
+    {
+      "service": "astronomy-db",
+      "score": 0.19,
+      "signal": "rate"
+    },
+    {
+      "service": "product-catalog",
+      "score": 0.17,
+      "signal": "rate"
+    },
+    {
+      "service": "currency",
+      "score": 0.13,
+      "signal": "rate"
+    },
+    {
+      "service": "ad",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "image-provider",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "load-generator",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "quote",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "recommendation",
+      "score": 0.0,
+      "signal": null
+    }
+  ]
+}

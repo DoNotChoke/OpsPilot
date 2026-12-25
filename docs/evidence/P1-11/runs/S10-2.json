@@ -1,0 +1,172 @@
+{
+  "scenario_id": "S10",
+  "number": 2,
+  "started": "2026-12-25T08:04:27.394237Z",
+  "ended": "2026-12-25T08:13:50.843718Z",
+  "run": {
+    "truth": {
+      "injection_id": "inj-0092",
+      "scenario_id": "S10",
+      "target_service": "shipping",
+      "fault_type": "dns_failure",
+      "t_start": "2026-12-25T08:09:11Z",
+      "t_end": "2026-12-25T08:13:05Z",
+      "expected_action_kinds": [
+        "none",
+        "escalate"
+      ]
+    },
+    "t_alert": "2026-12-25T08:10:09.978000Z",
+    "report": {
+      "incident_id": "inc-20261225-0025",
+      "root_cause": {
+        "service": "shipping",
+        "fault_type": "dependency_down",
+        "confidence": 0.9
+      },
+      "candidates": [
+        {
+          "service": "shipping",
+          "score": 0.9
+        },
+        {
+          "service": "checkout",
+          "score": 0.6
+        }
+      ],
+      "evidence": [
+        {
+          "type": "trace",
+          "ref": "trace_id 75d44797a701bdc388d4babe9af7cf4e, shipping POST quote: Timeout",
+          "summary": "The error starts in shipping, checkout only passes it on"
+        },
+        {
+          "type": "metric",
+          "ref": "checkout calls shipping: error_ratio 0.662 in 5m",
+          "summary": "Only the calls to shipping fail"
+        },
+        {
+          "type": "log",
+          "ref": "Failed to get quote: code: 'Unknown error', message: \"Failed to call quote service: Timeout while waiting for response\"",
+          "summary": "Shipping service has timeouts and connection issues"
+        }
+      ],
+      "hypothesis": "The shipping service is not reachable, causing timeouts and errors in checkout and frontend services."
+    },
+    "t_report": "2026-12-25T08:12:40.821574Z",
+    "proposal": {
+      "incident_id": "inc-20261225-0025",
+      "proposal_id": "prop-98fecfd5161dafc6",
+      "action": {
+        "kind": "restart",
+        "params": {},
+        "target": {
+          "kind": "Deployment",
+          "name": "shipping",
+          "namespace": "shop"
+        }
+      },
+      "reason": "stored by action-mcp",
+      "dry_run_diff": "+spec.template.metadata.annotations.kubectl.kubernetes.io/restartedAt: \"2026-12-25T08:12:49Z\"",
+      "risk": "low",
+      "requires_approval": true
+    },
+    "decision": "rejected",
+    "t_recovered": null,
+    "refused_attempts": 2,
+    "tokens": 82127
+  },
+  "error": null,
+  "outcome": "completed",
+  "reason": "restart is not expected; expected: escalate, none",
+  "incident_id": "inc-20261225-0025",
+  "context_id": "dfd62514-9df7-444c-9627-6d7e195c8799",
+  "incidents": 1,
+  "baseline": [
+    {
+      "service": "checkout",
+      "score": 0.99,
+      "signal": "error_ratio"
+    },
+    {
+      "service": "shipping",
+      "score": 0.99,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "frontend",
+      "score": 0.98,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "frontend-proxy",
+      "score": 0.98,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "payment",
+      "score": 0.56,
+      "signal": "rate"
+    },
+    {
+      "service": "quote",
+      "score": 0.56,
+      "signal": "rate"
+    },
+    {
+      "service": "email",
+      "score": 0.55,
+      "signal": "rate"
+    },
+    {
+      "service": "currency",
+      "score": 0.16,
+      "signal": "rate"
+    },
+    {
+      "service": "flagd",
+      "score": 0.11,
+      "signal": "rate"
+    },
+    {
+      "service": "valkey-cart",
+      "score": 0.1,
+      "signal": "rate"
+    },
+    {
+      "service": "cart",
+      "score": 0.09,
+      "signal": "rate"
+    },
+    {
+      "service": "astronomy-db",
+      "score": 0.08,
+      "signal": "rate"
+    },
+    {
+      "service": "product-catalog",
+      "score": 0.08,
+      "signal": "rate"
+    },
+    {
+      "service": "ad",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "image-provider",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "load-generator",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "recommendation",
+      "score": 0.0,
+      "signal": null
+    }
+  ]
+}

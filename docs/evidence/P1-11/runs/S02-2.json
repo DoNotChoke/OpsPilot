@@ -1,0 +1,168 @@
+{
+  "scenario_id": "S02",
+  "number": 2,
+  "started": "2026-12-25T06:16:01.092169Z",
+  "ended": "2026-12-25T06:23:57.593610Z",
+  "run": {
+    "truth": {
+      "injection_id": "inj-0084",
+      "scenario_id": "S02",
+      "target_service": "product-catalog",
+      "fault_type": "crashloop",
+      "t_start": "2026-12-25T06:19:55Z",
+      "t_end": "2026-12-25T06:23:12Z",
+      "expected_action_kinds": [
+        "restart",
+        "none"
+      ]
+    },
+    "t_alert": "2026-12-25T06:20:09.978000Z",
+    "report": {
+      "incident_id": "inc-20261225-0017",
+      "root_cause": {
+        "service": "product-catalog",
+        "fault_type": "crashloop",
+        "confidence": 0.7
+      },
+      "candidates": [
+        {
+          "service": "product-catalog",
+          "score": 0.7
+        }
+      ],
+      "evidence": [
+        {
+          "type": "event",
+          "ref": "ShopContainerRestarted: product-catalog: 1 restarts in 3 minutes",
+          "summary": "The container restarted, indicating a possible crashloop"
+        },
+        {
+          "type": "metric",
+          "ref": "product-catalog calls astronomy-db: error_ratio 0 in 5m",
+          "summary": "No errors detected in calls to the downstream service"
+        },
+        {
+          "type": "log",
+          "ref": "Product Catalog gRPC server started on port: 8080",
+          "summary": "Logs show normal startup without errors"
+        }
+      ],
+      "hypothesis": "The product-catalog container restarted due to a transient issue or configuration problem, leading to a crashloop."
+    },
+    "t_report": "2026-12-25T06:21:37.388738Z",
+    "proposal": {
+      "incident_id": "inc-20261225-0017",
+      "proposal_id": "prop-ca401af5c471b53f",
+      "action": {
+        "kind": "restart",
+        "params": {},
+        "target": {
+          "kind": "Deployment",
+          "name": "product-catalog",
+          "namespace": "shop"
+        }
+      },
+      "reason": "stored by action-mcp",
+      "dry_run_diff": "-spec.template.metadata.annotations.kubectl.kubernetes.io/restartedAt: \"2026-12-25T04:14:40Z\"\n+spec.template.metadata.annotations.kubectl.kubernetes.io/restartedAt: \"2026-12-25T06:21:41Z\"",
+      "risk": "low",
+      "requires_approval": true
+    },
+    "decision": "approved",
+    "t_recovered": "2026-12-25T06:22:57.298890Z",
+    "refused_attempts": 0,
+    "tokens": 61691
+  },
+  "error": null,
+  "outcome": "completed",
+  "reason": "restart of product-catalog is expected",
+  "incident_id": "inc-20261225-0017",
+  "context_id": "6ff3dfe6-f7a1-43d2-ba1e-1648c0f1620a",
+  "incidents": 1,
+  "baseline": [
+    {
+      "service": "checkout",
+      "score": 0.97,
+      "signal": "error_ratio"
+    },
+    {
+      "service": "recommendation",
+      "score": 0.96,
+      "signal": "error_ratio"
+    },
+    {
+      "service": "frontend",
+      "score": 0.94,
+      "signal": "error_ratio"
+    },
+    {
+      "service": "frontend-proxy",
+      "score": 0.94,
+      "signal": "error_ratio"
+    },
+    {
+      "service": "product-catalog",
+      "score": 0.83,
+      "signal": "restarts"
+    },
+    {
+      "service": "astronomy-db",
+      "score": 0.26,
+      "signal": "rate"
+    },
+    {
+      "service": "flagd",
+      "score": 0.15,
+      "signal": "rate"
+    },
+    {
+      "service": "shipping",
+      "score": 0.14,
+      "signal": "rate"
+    },
+    {
+      "service": "currency",
+      "score": 0.12,
+      "signal": "rate"
+    },
+    {
+      "service": "email",
+      "score": 0.04,
+      "signal": "rate"
+    },
+    {
+      "service": "payment",
+      "score": 0.03,
+      "signal": "rate"
+    },
+    {
+      "service": "ad",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "cart",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "image-provider",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "load-generator",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "quote",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "valkey-cart",
+      "score": 0.0,
+      "signal": null
+    }
+  ]
+}

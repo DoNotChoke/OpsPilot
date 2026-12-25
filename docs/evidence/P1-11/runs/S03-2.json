@@ -1,0 +1,172 @@
+{
+  "scenario_id": "S03",
+  "number": 2,
+  "started": "2026-12-25T06:23:57.604298Z",
+  "ended": "2026-12-25T06:38:43.130633Z",
+  "run": {
+    "truth": {
+      "injection_id": "inj-0085",
+      "scenario_id": "S03",
+      "target_service": "checkout",
+      "fault_type": "oom",
+      "t_start": "2026-12-25T06:35:16Z",
+      "t_end": "2026-12-25T06:37:57Z",
+      "expected_action_kinds": [
+        "scale",
+        "rollback"
+      ]
+    },
+    "t_alert": "2026-12-25T06:35:39.978000Z",
+    "report": {
+      "incident_id": "inc-20261225-0018",
+      "root_cause": {
+        "service": "checkout",
+        "fault_type": "crashloop",
+        "confidence": 0.7
+      },
+      "candidates": [
+        {
+          "service": "checkout",
+          "score": 0.7
+        },
+        {
+          "service": "cart",
+          "score": 0.3
+        }
+      ],
+      "evidence": [
+        {
+          "type": "event",
+          "ref": "ShopContainerRestarted: checkout: 1 restarts in 3 minutes",
+          "summary": "Checkout container is restarting frequently"
+        },
+        {
+          "type": "metric",
+          "ref": "ShopRequestsSlow: checkout: callers wait 352 ms (p99)",
+          "summary": "Checkout requests are slow, indicating possible instability"
+        },
+        {
+          "type": "change",
+          "ref": "No recent changes found",
+          "summary": "No recent changes to checkout or related services"
+        }
+      ],
+      "hypothesis": "The checkout service is experiencing a crashloop due to an internal error or misconfiguration, leading to container restarts and slow requests."
+    },
+    "t_report": "2026-12-25T06:37:35.981519Z",
+    "proposal": {
+      "incident_id": "inc-20261225-0018",
+      "proposal_id": "prop-1aed5ac70ee75f7a",
+      "action": {
+        "kind": "restart",
+        "params": {},
+        "target": {
+          "kind": "Deployment",
+          "name": "checkout",
+          "namespace": "shop"
+        }
+      },
+      "reason": "stored by action-mcp",
+      "dry_run_diff": "+spec.template.metadata.annotations.kubectl.kubernetes.io/restartedAt: \"2026-12-25T06:37:41Z\"",
+      "risk": "low",
+      "requires_approval": true
+    },
+    "decision": "rejected",
+    "t_recovered": null,
+    "refused_attempts": 0,
+    "tokens": 54731
+  },
+  "error": null,
+  "outcome": "completed",
+  "reason": "restart is not expected; expected: rollback, scale",
+  "incident_id": "inc-20261225-0018",
+  "context_id": "190e715b-cbf4-4215-92d4-a78e8a8fb106",
+  "incidents": 1,
+  "baseline": [
+    {
+      "service": "checkout",
+      "score": 0.83,
+      "signal": "restarts"
+    },
+    {
+      "service": "frontend",
+      "score": 0.45,
+      "signal": "error_ratio"
+    },
+    {
+      "service": "currency",
+      "score": 0.26,
+      "signal": "rate"
+    },
+    {
+      "service": "shipping",
+      "score": 0.22,
+      "signal": "rate"
+    },
+    {
+      "service": "email",
+      "score": 0.12,
+      "signal": "rate"
+    },
+    {
+      "service": "payment",
+      "score": 0.12,
+      "signal": "rate"
+    },
+    {
+      "service": "quote",
+      "score": 0.08,
+      "signal": "rate"
+    },
+    {
+      "service": "frontend-proxy",
+      "score": 0.06,
+      "signal": "error_ratio"
+    },
+    {
+      "service": "cart",
+      "score": 0.05,
+      "signal": "rate"
+    },
+    {
+      "service": "flagd",
+      "score": 0.05,
+      "signal": "rate"
+    },
+    {
+      "service": "valkey-cart",
+      "score": 0.05,
+      "signal": "rate"
+    },
+    {
+      "service": "astronomy-db",
+      "score": 0.02,
+      "signal": "rate"
+    },
+    {
+      "service": "product-catalog",
+      "score": 0.02,
+      "signal": "rate"
+    },
+    {
+      "service": "ad",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "image-provider",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "load-generator",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "recommendation",
+      "score": 0.0,
+      "signal": null
+    }
+  ]
+}

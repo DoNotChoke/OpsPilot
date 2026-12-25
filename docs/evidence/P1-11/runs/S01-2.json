@@ -1,0 +1,174 @@
+{
+  "scenario_id": "S01",
+  "number": 2,
+  "started": "2026-12-25T06:08:02.979475Z",
+  "ended": "2026-12-25T06:16:01.082859Z",
+  "run": {
+    "truth": {
+      "injection_id": "inj-0083",
+      "scenario_id": "S01",
+      "target_service": "payment",
+      "fault_type": "latency",
+      "t_start": "2026-12-25T06:11:43Z",
+      "t_end": "2026-12-25T06:15:15Z",
+      "expected_action_kinds": [
+        "none",
+        "escalate"
+      ]
+    },
+    "t_alert": "2026-12-25T06:13:09.978000Z",
+    "report": {
+      "incident_id": "inc-20261225-0016",
+      "root_cause": {
+        "service": "payment",
+        "fault_type": "latency",
+        "confidence": 0.9
+      },
+      "candidates": [
+        {
+          "service": "payment",
+          "score": 0.9
+        },
+        {
+          "service": "checkout",
+          "score": 0.75
+        }
+      ],
+      "evidence": [
+        {
+          "type": "metric",
+          "ref": "checkout calls payment: p99 1586 ms",
+          "summary": "Checkout waits long for payment"
+        },
+        {
+          "type": "metric",
+          "ref": "frontend calls checkout: p99 1586 ms",
+          "summary": "Frontend waits long for checkout"
+        },
+        {
+          "type": "metric",
+          "ref": "frontend-proxy calls frontend: p99 1348 ms",
+          "summary": "Frontend-proxy waits long for frontend"
+        }
+      ],
+      "hypothesis": "The payment service is experiencing high latency, causing its callers (checkout, frontend, and frontend-proxy) to wait longer, leading to the observed slowdown."
+    },
+    "t_report": "2026-12-25T06:14:53.956798Z",
+    "proposal": {
+      "incident_id": "inc-20261225-0016",
+      "proposal_id": "prop-e1430cc126a6b204",
+      "action": {
+        "kind": "scale",
+        "params": {
+          "replicas": 2
+        },
+        "target": {
+          "kind": "Deployment",
+          "name": "payment",
+          "namespace": "shop"
+        }
+      },
+      "reason": "stored by action-mcp",
+      "dry_run_diff": "-spec.replicas: 1\n+spec.replicas: 2",
+      "risk": "low",
+      "requires_approval": true
+    },
+    "decision": "rejected",
+    "t_recovered": null,
+    "refused_attempts": 1,
+    "tokens": 68111
+  },
+  "error": null,
+  "outcome": "completed",
+  "reason": "scale is not expected; expected: escalate, none",
+  "incident_id": "inc-20261225-0016",
+  "context_id": "a98ca064-042b-404d-aded-fca243b4ce5d",
+  "incidents": 1,
+  "baseline": [
+    {
+      "service": "payment",
+      "score": 0.96,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "checkout",
+      "score": 0.91,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "frontend",
+      "score": 0.9,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "frontend-proxy",
+      "score": 0.9,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "ad",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "astronomy-db",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "cart",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "currency",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "email",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "flagd",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "image-provider",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "load-generator",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "product-catalog",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "quote",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "recommendation",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "shipping",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "valkey-cart",
+      "score": 0.0,
+      "signal": null
+    }
+  ]
+}

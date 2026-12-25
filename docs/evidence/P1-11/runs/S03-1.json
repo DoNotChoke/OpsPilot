@@ -1,0 +1,163 @@
+{
+  "scenario_id": "S03",
+  "number": 1,
+  "started": "2026-12-25T04:16:39.845575Z",
+  "ended": "2026-12-25T04:31:49.990205Z",
+  "run": {
+    "truth": {
+      "injection_id": "inj-0075",
+      "scenario_id": "S03",
+      "target_service": "checkout",
+      "fault_type": "oom",
+      "t_start": "2026-12-25T04:28:16Z",
+      "t_end": "2026-12-25T04:31:04Z",
+      "expected_action_kinds": [
+        "scale",
+        "rollback"
+      ]
+    },
+    "t_alert": "2026-12-25T04:28:39.978000Z",
+    "report": {
+      "incident_id": "inc-20261225-0008",
+      "root_cause": {
+        "service": "checkout",
+        "fault_type": "unknown",
+        "confidence": 0.5
+      },
+      "candidates": [
+        {
+          "service": "checkout",
+          "score": 0.5
+        }
+      ],
+      "evidence": [
+        {
+          "type": "event",
+          "ref": "ShopContainerRestarted: checkout: 1 restarts in 3 minutes",
+          "summary": "The checkout container restarted once in the last 3 minutes"
+        },
+        {
+          "type": "metric",
+          "ref": "ShopRequestsSlow: checkout: callers wait 362 ms (p99)",
+          "summary": "Checkout requests are slow, with callers waiting 362 ms (p99)"
+        }
+      ],
+      "hypothesis": "The checkout service is experiencing container restarts and slow requests, but the root cause is not clear."
+    },
+    "t_report": "2026-12-25T04:30:39.115238Z",
+    "proposal": {
+      "incident_id": "inc-20261225-0008",
+      "proposal_id": "prop-16ed09f54214d3ed",
+      "action": {
+        "kind": "restart",
+        "params": {},
+        "target": {
+          "kind": "Deployment",
+          "name": "checkout",
+          "namespace": "shop"
+        }
+      },
+      "reason": "stored by action-mcp",
+      "dry_run_diff": "+spec.template.metadata.annotations.kubectl.kubernetes.io/restartedAt: \"2026-12-25T04:30:44Z\"",
+      "risk": "low",
+      "requires_approval": true
+    },
+    "decision": "rejected",
+    "t_recovered": null,
+    "refused_attempts": 1,
+    "tokens": 58463
+  },
+  "error": null,
+  "outcome": "completed",
+  "reason": "restart is not expected; expected: rollback, scale",
+  "incident_id": "inc-20261225-0008",
+  "context_id": "4b72918a-3f6c-438f-9c74-b233ed978ab0",
+  "incidents": 1,
+  "baseline": [
+    {
+      "service": "checkout",
+      "score": 0.88,
+      "signal": "restarts"
+    },
+    {
+      "service": "frontend-proxy",
+      "score": 0.37,
+      "signal": "error_ratio"
+    },
+    {
+      "service": "frontend",
+      "score": 0.31,
+      "signal": "error_ratio"
+    },
+    {
+      "service": "currency",
+      "score": 0.25,
+      "signal": "rate"
+    },
+    {
+      "service": "shipping",
+      "score": 0.18,
+      "signal": "rate"
+    },
+    {
+      "service": "astronomy-db",
+      "score": 0.1,
+      "signal": "rate"
+    },
+    {
+      "service": "product-catalog",
+      "score": 0.1,
+      "signal": "rate"
+    },
+    {
+      "service": "recommendation",
+      "score": 0.09,
+      "signal": "rate"
+    },
+    {
+      "service": "payment",
+      "score": 0.07,
+      "signal": "rate"
+    },
+    {
+      "service": "email",
+      "score": 0.05,
+      "signal": "rate"
+    },
+    {
+      "service": "flagd",
+      "score": 0.04,
+      "signal": "rate"
+    },
+    {
+      "service": "cart",
+      "score": 0.01,
+      "signal": "rate"
+    },
+    {
+      "service": "ad",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "image-provider",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "load-generator",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "quote",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "valkey-cart",
+      "score": 0.0,
+      "signal": null
+    }
+  ]
+}

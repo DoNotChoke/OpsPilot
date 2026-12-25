@@ -1,0 +1,174 @@
+{
+  "scenario_id": "S08",
+  "number": 1,
+  "started": "2026-12-25T05:24:50.917933Z",
+  "ended": "2026-12-25T05:42:58.684156Z",
+  "run": {
+    "truth": {
+      "injection_id": "inj-0080",
+      "scenario_id": "S08",
+      "target_service": "ad",
+      "fault_type": "cpu_saturation",
+      "t_start": "2026-12-25T05:35:52Z",
+      "t_end": "2026-12-25T05:42:13Z",
+      "expected_action_kinds": [
+        "toggle_flag"
+      ]
+    },
+    "t_alert": "2026-12-25T05:38:09.978000Z",
+    "report": {
+      "incident_id": "inc-20261225-0013",
+      "root_cause": {
+        "service": "ad",
+        "fault_type": "cpu_saturation",
+        "confidence": 0.95
+      },
+      "candidates": [
+        {
+          "service": "ad",
+          "score": 0.95
+        },
+        {
+          "service": "flagd",
+          "score": 0.05
+        }
+      ],
+      "evidence": [
+        {
+          "type": "change",
+          "ref": "flag adHighCpu off -> on at 2026-12-25T05:35:51Z",
+          "summary": "The flag was set to on shortly before the incident started"
+        },
+        {
+          "type": "metric",
+          "ref": "ShopCpuSaturated: ad: uses 100% of its CPU limit",
+          "summary": "The ad service is using 100% of its CPU limit"
+        },
+        {
+          "type": "change",
+          "ref": "flag adHighCpu off -> on at 2026-12-25T05:35:51Z",
+          "summary": "The flag was set to on shortly before the incident started"
+        }
+      ],
+      "hypothesis": "The recent change to the adHighCpu flag caused the ad service to use 100% of its CPU limit."
+    },
+    "t_report": "2026-12-25T05:39:38.886797Z",
+    "proposal": {
+      "incident_id": "inc-20261225-0013",
+      "proposal_id": "prop-fa3f1ca936469609",
+      "action": {
+        "kind": "toggle_flag",
+        "params": {
+          "flag": "adHighCpu",
+          "value": "off"
+        },
+        "target": {
+          "kind": "ConfigMap",
+          "name": "flagd-config",
+          "namespace": "shop"
+        }
+      },
+      "reason": "stored by action-mcp",
+      "dry_run_diff": "-data.demo.flagd.json.flags.adHighCpu.defaultVariant: \"on\"\n+data.demo.flagd.json.flags.adHighCpu.defaultVariant: \"off\"",
+      "risk": "low",
+      "requires_approval": true
+    },
+    "decision": "approved",
+    "t_recovered": "2026-12-25T05:42:09.689335Z",
+    "refused_attempts": 0,
+    "tokens": 49794
+  },
+  "error": null,
+  "outcome": "completed",
+  "reason": "toggle_flag of flagd-config is expected",
+  "incident_id": "inc-20261225-0013",
+  "context_id": "b6596033-e00a-4029-b6f1-6472f2116661",
+  "incidents": 1,
+  "baseline": [
+    {
+      "service": "ad",
+      "score": 0.9,
+      "signal": "cpu_saturation"
+    },
+    {
+      "service": "valkey-cart",
+      "score": 0.03,
+      "signal": "rate"
+    },
+    {
+      "service": "astronomy-db",
+      "score": 0.02,
+      "signal": "rate"
+    },
+    {
+      "service": "cart",
+      "score": 0.02,
+      "signal": "rate"
+    },
+    {
+      "service": "flagd",
+      "score": 0.02,
+      "signal": "rate"
+    },
+    {
+      "service": "frontend-proxy",
+      "score": 0.02,
+      "signal": "rate"
+    },
+    {
+      "service": "product-catalog",
+      "score": 0.02,
+      "signal": "rate"
+    },
+    {
+      "service": "frontend",
+      "score": 0.01,
+      "signal": "rate"
+    },
+    {
+      "service": "checkout",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "currency",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "email",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "image-provider",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "load-generator",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "payment",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "quote",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "recommendation",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "shipping",
+      "score": 0.0,
+      "signal": null
+    }
+  ]
+}

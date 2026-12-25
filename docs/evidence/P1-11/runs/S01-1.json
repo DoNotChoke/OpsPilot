@@ -1,0 +1,169 @@
+{
+  "scenario_id": "S01",
+  "number": 1,
+  "started": "2026-12-25T03:55:05.235757Z",
+  "ended": "2026-12-25T04:08:26.746452Z",
+  "run": {
+    "truth": {
+      "injection_id": "inj-0073",
+      "scenario_id": "S01",
+      "target_service": "payment",
+      "fault_type": "latency",
+      "t_start": "2026-12-25T04:04:15Z",
+      "t_end": "2026-12-25T04:07:41Z",
+      "expected_action_kinds": [
+        "none",
+        "escalate"
+      ]
+    },
+    "t_alert": "2026-12-25T04:05:09.978000Z",
+    "report": {
+      "incident_id": "inc-20261225-0006",
+      "root_cause": {
+        "service": "checkout",
+        "fault_type": "latency",
+        "confidence": 0.7
+      },
+      "candidates": [
+        {
+          "service": "checkout",
+          "score": 0.7
+        },
+        {
+          "service": "payment",
+          "score": 0.6
+        }
+      ],
+      "evidence": [
+        {
+          "type": "metric",
+          "ref": "ShopRequestsSlow: checkout: callers wait 1574 ms (p99)",
+          "summary": "Checkout is slow and causes slow requests upstream"
+        },
+        {
+          "type": "metric",
+          "ref": "ShopRequestsSlow: payment: callers wait 1574 ms (p99)",
+          "summary": "Payment is slow and is called by checkout"
+        },
+        {
+          "type": "metric",
+          "ref": "ShopRequestsSlow: frontend: callers wait 1326 ms (p99)",
+          "summary": "Frontend is slow due to slow checkout"
+        },
+        {
+          "type": "metric",
+          "ref": "ShopRequestsSlow: frontend-proxy: callers wait 1346 ms (p99)",
+          "summary": "Frontend-proxy is slow due to slow frontend"
+        }
+      ],
+      "hypothesis": "Checkout is experiencing latency, causing slow requests upstream to frontend and frontend-proxy."
+    },
+    "t_report": "2026-12-25T04:07:12.504301Z",
+    "proposal": {
+      "incident_id": "inc-20261225-0006",
+      "action": {
+        "kind": "escalate"
+      },
+      "reason": "The network between checkout and payment is slow, and no allowed action repairs a network",
+      "risk": "low",
+      "requires_approval": false
+    },
+    "decision": null,
+    "t_recovered": null,
+    "refused_attempts": 7,
+    "tokens": 93139
+  },
+  "error": null,
+  "outcome": "completed",
+  "reason": "",
+  "incident_id": "inc-20261225-0006",
+  "context_id": "b0d485b0-3a17-4cb9-91f2-7c921282bc34",
+  "incidents": 1,
+  "baseline": [
+    {
+      "service": "payment",
+      "score": 0.96,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "frontend",
+      "score": 0.92,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "frontend-proxy",
+      "score": 0.92,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "checkout",
+      "score": 0.91,
+      "signal": "p99_ms"
+    },
+    {
+      "service": "currency",
+      "score": 0.14,
+      "signal": "rate"
+    },
+    {
+      "service": "cart",
+      "score": 0.12,
+      "signal": "rate"
+    },
+    {
+      "service": "valkey-cart",
+      "score": 0.12,
+      "signal": "rate"
+    },
+    {
+      "service": "flagd",
+      "score": 0.07,
+      "signal": "rate"
+    },
+    {
+      "service": "product-catalog",
+      "score": 0.04,
+      "signal": "rate"
+    },
+    {
+      "service": "astronomy-db",
+      "score": 0.03,
+      "signal": "rate"
+    },
+    {
+      "service": "shipping",
+      "score": 0.02,
+      "signal": "rate"
+    },
+    {
+      "service": "ad",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "email",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "image-provider",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "load-generator",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "quote",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "recommendation",
+      "score": 0.0,
+      "signal": null
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "scenario_id": "S04",
+  "number": 2,
+  "started": "2026-12-25T06:38:43.141722Z",
+  "ended": "2026-12-25T06:48:25.565528Z",
+  "run": {
+    "truth": {
+      "injection_id": "inj-0086",
+      "scenario_id": "S04",
+      "target_service": "recommendation",
+      "fault_type": "cpu_saturation",
+      "t_start": "2026-12-25T06:42:23Z",
+      "t_end": "2026-12-25T06:47:40Z",
+      "expected_action_kinds": [
+        "scale"
+      ]
+    },
+    "t_alert": "2026-12-25T06:44:39.978000Z",
+    "report": {
+      "incident_id": "inc-20261225-0019",
+      "root_cause": {
+        "service": "shop",
+        "fault_type": "cpu_saturation",
+        "confidence": 0.9
+      },
+      "candidates": [
+        {
+          "service": "shop",
+          "score": 0.9
+        }
+      ],
+      "evidence": [
+        {
+          "type": "metric",
+          "ref": "ShopCpuSaturated: uses 100% of its CPU limit",
+          "summary": "The shop service is using all available CPU resources"
+        }
+      ],
+      "hypothesis": "The shop service is experiencing CPU saturation, likely due to high load or inefficient processing."
+    },
+    "t_report": "2026-12-25T06:46:20.768678Z",
+    "proposal": null,
+    "decision": null,
+    "t_recovered": null,
+    "refused_attempts": 59,
+    "tokens": 572420
+  },
+  "error": null,
+  "outcome": "completed",
+  "reason": "",
+  "incident_id": "inc-20261225-0019",
+  "context_id": "28ebbc64-6811-408b-a715-47be8c81b747",
+  "incidents": 1,
+  "baseline": [
+    {
+      "service": "recommendation",
+      "score": 0.9,
+      "signal": "cpu_saturation"
+    },
+    {
+      "service": "ad",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "astronomy-db",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "cart",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "checkout",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "currency",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "email",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "flagd",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "frontend",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "frontend-proxy",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "image-provider",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "load-generator",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "payment",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "product-catalog",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "quote",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "shipping",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "valkey-cart",
+      "score": 0.0,
+      "signal": null
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "scenario_id": "S04",
+  "number": 1,
+  "started": "2026-12-25T04:31:49.994852Z",
+  "ended": "2026-12-25T04:40:16.495150Z",
+  "run": {
+    "truth": {
+      "injection_id": "inj-0076",
+      "scenario_id": "S04",
+      "target_service": "recommendation",
+      "fault_type": "cpu_saturation",
+      "t_start": "2026-12-25T04:35:15Z",
+      "t_end": "2026-12-25T04:39:31Z",
+      "expected_action_kinds": [
+        "scale"
+      ]
+    },
+    "t_alert": "2026-12-25T04:37:39.978000Z",
+    "report": {
+      "incident_id": "inc-20261225-0009",
+      "root_cause": {
+        "service": "shop",
+        "fault_type": "cpu_saturation",
+        "confidence": 0.7
+      },
+      "candidates": [
+        {
+          "service": "shop",
+          "score": 0.7
+        },
+        {
+          "service": "recommendation",
+          "score": 0.3
+        }
+      ],
+      "evidence": [
+        {
+          "type": "metric",
+          "ref": "ShopCpuSaturated: uses 100% of its CPU limit",
+          "summary": "The shop service is using all its CPU, indicating a possible saturation issue."
+        },
+        {
+          "type": "topology",
+          "ref": "recommendation is called by frontend and calls product-catalog",
+          "summary": "The recommendation service is part of the chain, but no direct evidence of CPU saturation was found."
+        }
+      ],
+      "hypothesis": "The shop service is experiencing high CPU usage due to an unexpected load or a bug in its code, leading to saturation."
+    },
+    "t_report": "2026-12-25T04:39:06.118959Z",
+    "proposal": {
+      "incident_id": "inc-20261225-0009",
+      "action": {
+        "kind": "escalate"
+      },
+      "reason": "The shop service is not on the allowlist for scaling, and no other action fits the root cause",
+      "risk": "low",
+      "requires_approval": false
+    },
+    "decision": null,
+    "t_recovered": null,
+    "refused_attempts": 10,
+    "tokens": 94888
+  },
+  "error": null,
+  "outcome": "completed",
+  "reason": "",
+  "incident_id": "inc-20261225-0009",
+  "context_id": "b27c5262-125f-4475-96ca-9c56938500c7",
+  "incidents": 1,
+  "baseline": [
+    {
+      "service": "recommendation",
+      "score": 0.9,
+      "signal": "cpu_saturation"
+    },
+    {
+      "service": "valkey-cart",
+      "score": 0.1,
+      "signal": "rate"
+    },
+    {
+      "service": "cart",
+      "score": 0.05,
+      "signal": "rate"
+    },
+    {
+      "service": "flagd",
+      "score": 0.03,
+      "signal": "rate"
+    },
+    {
+      "service": "frontend-proxy",
+      "score": 0.03,
+      "signal": "rate"
+    },
+    {
+      "service": "astronomy-db",
+      "score": 0.02,
+      "signal": "rate"
+    },
+    {
+      "service": "frontend",
+      "score": 0.01,
+      "signal": "rate"
+    },
+    {
+      "service": "product-catalog",
+      "score": 0.01,
+      "signal": "rate"
+    },
+    {
+      "service": "ad",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "checkout",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "currency",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "email",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "image-provider",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "load-generator",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "payment",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "quote",
+      "score": 0.0,
+      "signal": null
+    },
+    {
+      "service": "shipping",
+      "score": 0.0,
+      "signal": null
+    }
+  ]
+}

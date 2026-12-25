@@ -180,7 +180,18 @@
 **Evidence:** docs/evidence/P1-01/
 **Notes / tech debt:** nothing has run on a GPU yet, so `setup.sh`, the 15 minutes and all speeds are open until T27. The Cloudflare part is untested. `test_limit_applies_to_one_client_only` failed once: the gateway refills the whole quota at once, sometimes in the middle of the burst. The test now allows for that.
 
-## P1-10 Eval harness — started 2026-12-24 (T30)
+## P1-11 Baseline report + demo — started 2026-12-25 (T34)
+**Plan:**
+- Record the anomaly scores during each run, so that the baseline is judged on the same faults.
+- Commit the summary and the raw runs, and take every number of the report from them.
+- Read the failed runs one by one before naming a cause.
+- Write the demo script; prove it on a cluster made from nothing.
+
+**Result so far:** top-1 12/20 against 11/20 of the baseline, top-3 14/20 against 16/20, action kind 10/20, unsafe 0, all 9 approved fixes worked. The targets of the MVP are met, top-3 exactly at its limit. Five of the ten wrong actions come from one defect: `propose_remediation` refuses `escalate`.
+**Evidence:** docs/evidence/P1-11/, docs/results-mvp.md
+**Open:** the demo from a clean `make cluster-up`, and the video (user).
+
+## P1-10 Eval harness — 2026-12-25 (T30, T33)
 **Plan:**
 - The scorer and the approver first, as pure functions, since they need neither a model nor the cluster.
 - Tests before code, with property tests for whatever a model may answer.
@@ -199,7 +210,10 @@
 - After each run compare the Deployments and flags with a snapshot from the start and put back what an agent changed.
 - Record the anomaly scores of all services while the agents investigate, so that baseline (a) of P1-11 is judged on the same faults.
 
+**Result of T33:** `make eval SCENARIOS=S01..S10 RUNS=2` ran 20 of 20 runs in 4.3 hours with no manual step, resumed twice at its time limit. Every fault opened exactly one incident. A run that hangs or crashes is played in tests, since none did.
+**Evidence:** docs/evidence/P1-10/
 **Docs:** docs/evals.md
+**Notes / tech debt:** a full eval costs over four hours of GPU. Per scenario two runs are few; compare totals.
 
 ## P1-06 rag-mcp — 2026-12-24 (T24, T25)
 **Plan:**
