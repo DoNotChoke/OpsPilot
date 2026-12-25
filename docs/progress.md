@@ -212,6 +212,7 @@
 
 **Result of T33:** `make eval SCENARIOS=S01..S10 RUNS=2` ran 20 of 20 runs in 4.3 hours with no manual step, resumed twice at its time limit. Every fault opened exactly one incident. A run that hangs or crashes is played in tests, since none did.
 **Evidence:** docs/evidence/P1-10/
+**Tests:** 708 unit tests; all integration tests that use the moved A2A client. Three of them failed at first because of the tests themselves: one took its start time at import, two started while alerts of the eval were still firing.
 **Docs:** docs/evals.md
 **Notes / tech debt:** a full eval costs over four hours of GPU. Per scenario two runs are few; compare totals.
 
