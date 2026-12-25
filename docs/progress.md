@@ -119,6 +119,17 @@
 **Evidence:** docs/evidence/P0-06/
 **Notes / tech debt:** while the shop differs from git, `make up` waits on `otel-demo`; reset it first (target/README.md). Only `paymentFailure` has been tried; the other faults are verified in P1-08.
 
+# Phase 2 — Data platform
+
+> Plan and tasks: `tasks/phase-2-plan.md` and `tasks/phase-2-todo.md` (T35 to T55).
+
+## P2-01 Kafka + contracts — started 2026-12-25 (T35)
+**Plan:**
+- T35: record the decisions of the plan as ADR 0007 to 0010 and pin what P0-02 did not cover.
+- Split `data` into three profiles, since together they need more memory than the VM has. A profile can leave out components of the ones it includes.
+- `make up` refuses profiles that do not fit side by side, instead of letting the VM run out of memory.
+- T36: a contract per topic and `contracts/registry.json` first, checked by tests that need no cluster. Strimzi and the topics come after the evals of Phase 1, which use the same cluster.
+
 # Phase 1 — MVP agent + chaos eval
 
 > Plan: `tasks/phase-1-plan.md` (approved 2026-12-22). GPU-free tasks go first, so P1-08 comes before P1-01.

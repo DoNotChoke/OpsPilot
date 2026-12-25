@@ -1,6 +1,7 @@
 # RAM budget per profile (total requests.memory of all pods, including kube-system).
 # Source: CLAUDE.md §4 / PROJECT §9.1. `make status` reads this file.
 # `includes`: profiles that `make up` enables first (scripts/gitops.py, ADR 0003).
+# `without`: components of the included profiles that this one leaves out (ADR 0009).
 
 [profiles.core]
 budget_gib = 6
@@ -14,7 +15,18 @@ description = "core + kagent, agentgateway, 3 MCP server, pgvector, Chaos Mesh, 
 [profiles.data]
 budget_gib = 12
 includes = ["core"]
-description = "trimmed core + Kafka, Flink, SeaweedFS, Lakekeeper, Trino, Airflow, Postgres"
+description = "core + Kafka, SeaweedFS, Lakekeeper, Postgres, Trino"
+
+[profiles.data-stream]
+budget_gib = 12
+includes = ["data"]
+description = "data + Flink, Debezium"
+
+[profiles.data-batch]
+budget_gib = 12
+includes = ["data"]
+without = ["otel-demo"]   # batch jobs read what is stored and need no live shop
+description = "data + Airflow, Spark jobs, Marquez when needed; without the shop"
 
 [profiles.ml]
 budget_gib = 10

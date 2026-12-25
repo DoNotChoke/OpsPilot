@@ -35,6 +35,21 @@ def load_includes(path: Path) -> dict[str, list[str]]:
     return {name: list(p.get("includes", [])) for name, p in profiles.items()}
 
 
+def load_without(path: Path) -> dict[str, list[str]]:
+    """Read which components of its included profiles each profile leaves out."""
+    profiles = tomllib.loads(path.read_text())["profiles"]
+    return {name: list(p.get("without", [])) for name, p in profiles.items()}
+
+
+def conflicting(
+    target: str, enabled: Sequence[str], includes: Mapping[str, Sequence[str]]
+) -> list[str]:
+    """Enabled profiles that neither belong to the target nor contain it: too much memory."""
+    chain = profile_chain(target, includes)
+    others = [name for name in enabled if name in includes and name not in chain]
+    return [name for name in others if target not in profile_chain(name, includes)]
+
+
 def profile_chain(profile: str, includes: Mapping[str, Sequence[str]]) -> list[str]:
     """Return the profile and everything it includes, dependencies first."""
     order: list[str] = []
@@ -58,9 +73,12 @@ def profile_chain(profile: str, includes: Mapping[str, Sequence[str]]) -> list[s
     return order
 
 
-def root_application(profile: str, revision: str, repo_url: str = REPO_URL) -> dict[str, Any]:
+def root_application(
+    profile: str, revision: str, repo_url: str = REPO_URL, without: Sequence[str] = ()
+) -> dict[str, Any]:
     """Build the root Application that renders a profile's child apps from infra/argocd/apps."""
     params = {"profile": profile, "revision": revision, "repoURL": repo_url}
+    params["without"] = " ".join(without)
     return {
         "apiVersion": "argoproj.io/v1alpha1",
         "kind": "Application",
@@ -390,8 +408,23 @@ def _wait_healthy(kubectl: list[str], chain: Sequence[str], sha: str | None, tim
         time.sleep(5)
 
 
+def _enabled(kubectl: list[str]) -> list[str]:
+    """Profiles whose root Application exists; none before ArgoCD is installed."""
+    crd = [*kubectl, "get", "crd", "applications.argoproj.io", "--ignore-not-found", "-o", "name"]
+    if not _run(crd, quiet=True).strip():
+        return []
+    get = [*kubectl, "-n", NAMESPACE, "get", "applications", "-l", "opspilot.io/root=true"]
+    items = json.loads(_run([*get, "-o", "json"], quiet=True))["items"]
+    return [item["metadata"]["labels"]["opspilot.io/profile"] for item in items]
+
+
 def up(
-    kubectl: list[str], chain: Sequence[str], revision: str, sha: str | None, timeout: int
+    kubectl: list[str],
+    chain: Sequence[str],
+    without: Sequence[str],
+    revision: str,
+    sha: str | None,
+    timeout: int,
 ) -> int:
     """Install ArgoCD, apply the chain's root apps, refresh them and wait until healthy."""
     _install_argocd(kubectl)
@@ -401,7 +434,7 @@ def up(
         _ensure_agent_secrets(kubectl)
         _run([sys.executable, str(ROOT / "scripts/build.py"), "--missing"])
     for profile in chain:
-        manifest = json.dumps(root_application(profile, revision))
+        manifest = json.dumps(root_application(profile, revision, without=without))
         _run([*kubectl, "apply", "-f", "-"], stdin=manifest)
         selector = f"opspilot.io/profile={profile}"
         refresh = "argocd.argoproj.io/refresh=normal"
@@ -446,7 +479,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        chain = profile_chain(args.profile, load_includes(args.profiles))
+        includes = load_includes(args.profiles)
+        chain = profile_chain(args.profile, includes)
         current = _run(["kubectl", "config", "current-context"], quiet=True).strip()
         if current != args.context:
             print(f"current kube context is {current}, expected {args.context}; stopping")
@@ -454,6 +488,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         kubectl = ["kubectl", "--context", args.context]
         if args.action == "down":
             return down(kubectl, args.profile, args.timeout)
+
+        if others := conflicting(args.profile, _enabled(kubectl), includes):
+            commands = "; ".join(f"make down PROFILE={name}" for name in others)
+            print(f"{args.profile} does not fit next to {', '.join(others)}; first: {commands}")
+            return 1
 
         sha: str | None = None
         revision = args.revision
@@ -466,7 +505,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             if problem:
                 print(f"warning: {problem}; deploying origin/{revision} anyway")
         print(f"profile {args.profile}: applying {', '.join(chain)} at {revision}", flush=True)
-        return up(kubectl, chain, revision, sha, args.timeout)
+        without = load_without(args.profiles)[args.profile]
+        return up(kubectl, chain, without, revision, sha, args.timeout)
     except ValueError as err:
         print(err, file=sys.stderr)
         return 1

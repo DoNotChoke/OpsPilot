@@ -14,11 +14,13 @@ from scripts.gitops import (
     REPO_URL,
     alert_bridge_secret,
     branch_push_problem,
+    conflicting,
     database_secret,
     gateway_clients_secret,
     grafana_admin_secret,
     kagent_secrets,
     load_includes,
+    load_without,
     model_objects,
     pending_apps,
     postgres_roles_secret,
@@ -64,9 +66,58 @@ def test_chain_rejects_cycles() -> None:
 def test_profiles_toml_includes_are_consistent() -> None:
     """Every include in infra/profiles.toml names a defined profile, and agent builds on core."""
     includes = load_includes(ROOT / "infra" / "profiles.toml")
-    assert set(includes) == {"core", "agent", "data", "ml"}
+    assert set(includes) == {"core", "agent", "data", "data-stream", "data-batch", "ml"}
     assert all(dep in includes for deps in includes.values() for dep in deps)
     assert profile_chain("agent", includes) == ["core", "agent"]
+    assert profile_chain("data-stream", includes) == ["core", "data", "data-stream"]
+    assert profile_chain("data-batch", includes) == ["core", "data", "data-batch"]
+
+
+def test_a_profile_can_leave_out_components_of_the_ones_it_includes() -> None:
+    """Batch jobs need no live shop; every name must be a real component of the chain."""
+    path = ROOT / "infra" / "profiles.toml"
+    includes, left_out = load_includes(path), load_without(path)
+    assert left_out["data-batch"] == ["otel-demo"]
+    assert left_out["core"] == left_out["data"] == left_out["data-stream"] == []
+    values = yaml.safe_load((CHART / "values.yaml").read_text())["components"]
+    for profile, names in left_out.items():
+        below = profile_chain(profile, includes)[:-1]
+        assert set(names) <= {c["name"] for dep in below for c in values[dep]}
+
+
+def test_the_root_application_names_what_is_left_out() -> None:
+    """The parameter is always there, so that turning the shop on again removes it."""
+    params = root_application("core", "main", without=["otel-demo", "x"])
+    found = {p["name"]: p["value"] for p in params["spec"]["source"]["helm"]["parameters"]}
+    assert found["without"] == "otel-demo x"
+
+
+INCLUDES = {
+    "core": [],
+    "agent": ["core"],
+    "data": ["core"],
+    "data-stream": ["data"],
+    "data-batch": ["data"],
+}
+
+
+@pytest.mark.parametrize(
+    ("target", "enabled", "in_the_way"),
+    [
+        ("data", ["core"], []),
+        ("data", ["core", "agent"], ["agent"]),
+        ("data-batch", ["core", "data", "data-stream"], ["data-stream"]),
+        ("data-stream", ["core", "data"], []),
+        ("core", ["core", "agent"], []),
+        ("agent", [], []),
+        ("agent", ["core", "retired"], []),
+    ],
+)
+def test_profiles_that_do_not_fit_together_are_found(
+    target: str, enabled: list[str], in_the_way: list[str]
+) -> None:
+    """Two of them at once need more memory than the VM has."""
+    assert conflicting(target, enabled, INCLUDES) == in_the_way
 
 
 def test_root_application_targets_the_apps_chart() -> None:
@@ -80,7 +131,8 @@ def test_root_application_targets_the_apps_chart() -> None:
     assert source["targetRevision"] == "feat/x"
     assert source["path"] == "infra/argocd/apps"
     params = {p["name"]: p["value"] for p in source["helm"]["parameters"]}
-    assert params == {"profile": "agent", "revision": "feat/x", "repoURL": REPO_URL}
+    expected = {"profile": "agent", "revision": "feat/x", "repoURL": REPO_URL, "without": ""}
+    assert params == expected
 
 
 def test_root_application_cascades_and_self_heals() -> None:
@@ -163,10 +215,11 @@ def test_pending_lists_children_a_root_declares_but_are_missing() -> None:
     assert pending_apps([root, app("nginx-smoke", "Synced", "Healthy")], "abc") == []
 
 
-def render_chart(profile: str) -> list[dict[str, Any]]:
+def render_chart(profile: str, without: str = "") -> list[dict[str, Any]]:
     """Render the apps chart for one profile and parse the manifests."""
+    settings = ["--set", f"profile={profile}", "--set", f"without={without}"]
     out = subprocess.run(
-        ["helm", "template", "root", str(CHART), "--set", f"profile={profile}"],
+        ["helm", "template", "root", str(CHART), *settings],
         capture_output=True,
         text=True,
         check=True,
@@ -175,7 +228,7 @@ def render_chart(profile: str) -> list[dict[str, Any]]:
 
 
 @pytest.mark.skipif(shutil.which("helm") is None, reason="helm not installed; chart not rendered")
-@pytest.mark.parametrize("profile", ["core", "agent", "data", "ml"])
+@pytest.mark.parametrize("profile", ["core", "agent", "data", "data-stream", "data-batch", "ml"])
 def test_chart_renders_well_formed_child_apps(profile: str) -> None:
     """Every child app is labeled, cascades on delete, uses the opspilot project and auto-syncs."""
     for app in render_chart(profile):
@@ -185,6 +238,15 @@ def test_chart_renders_well_formed_child_apps(profile: str) -> None:
         assert app["spec"]["project"] == "opspilot"
         if app["metadata"]["name"] != "otel-demo":
             assert app["spec"]["syncPolicy"]["automated"] == {"prune": True, "selfHeal": True}
+
+
+@pytest.mark.skipif(shutil.which("helm") is None, reason="helm not installed; chart not rendered")
+def test_only_the_named_components_are_left_out() -> None:
+    """The names are compared as a whole."""
+    everything = {a["metadata"]["name"] for a in render_chart("core")}
+    fewer = {a["metadata"]["name"] for a in render_chart("core", "otel-demo loki")}
+    assert everything - fewer == {"otel-demo", "loki"}
+    assert {a["metadata"]["name"] for a in render_chart("core", "otel")} == everything
 
 
 def all_components() -> list[dict[str, str]]:

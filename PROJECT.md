@@ -100,7 +100,7 @@ flowchart LR
 | OTel Collector | Receives OTLP from the shop, fans out to Prom/Loki/Tempo and Kafka | uses `kafkaexporter` |
 | Debezium (Kafka Connect) | CDC from ITSM Postgres | Phase 2 |
 | Flink | `red_metrics`, `log_templates` (Drain3), `change_cep` (MATCH_RECOGNIZE), `push_online` | event-time, watermark, DLQ |
-| Spark | bronze → silver → gold → features on Iceberg | jobs have unit tests |
+| Spark | bronze → silver → gold → features on Iceberg | jobs have unit tests; one pod per job, no operator (ADR 0008) |
 | Iceberg + Lakekeeper (REST catalog) + SeaweedFS (S3) | Lakehouse | EKS: S3. MinIO is discontinued, see ADR 0002 |
 | Trino | Query SQL; tool `run_readonly_sql` | whitelist query |
 | Airflow | DP1–DP3, materialize, rag_index, drift_monitor, nightly_chaos_eval | backfill by logical date |
@@ -268,11 +268,12 @@ Enum `fault_type`: `latency | error_rate | crashloop | oom | cpu_saturation | ba
 ### 7.1 Kafka topics
 | Topic | Key | Producer | Consumer | Notes |
 |---|---|---|---|---|
-| `otel.spans` | trace_id | OTel Collector | Flink `red_metrics` | OTLP proto or JSON (decided in P2) |
-| `otel.logs` | service | OTel Collector | Flink `log_templates` | |
-| `otel.metrics` | service | OTel Collector | Spark DP1 | |
-| `k8s.events` | involvedObject | event-exporter | Flink `change_cep`, DP1 | |
-| `change.events` | target | ArgoCD notification / script deploy | Flink `change_cep`, `get_recent_changes` | |
+| `otel.spans` | trace_id | OTel Collector | Flink `red_metrics`, Spark DP1 | OTLP JSON (ADR 0007) |
+| `otel.logs` | hash of the resource | OTel Collector | Flink `log_templates`, Spark DP1 | OTLP JSON |
+| `otel.metrics` | hash of the resource | OTel Collector | Spark DP1 | OTLP JSON; also CPU, memory and restarts of the shop |
+| `k8s.events` | - | OTel Collector | Flink `change_cep`, DP1 | Only the namespace `shop` |
+| `change.events` | target | change publisher (ADR 0010) | Flink `change_cep`, DP1 | |
+| `features.service_window` | service | Flink | Feast push (P3) | |
 | `alerts` | fingerprint | alert-bridge | alert consumer → A2A | Phase 4 (MVP calls directly) |
 | `itsm.public.*` | id | Debezium | DP1 | CDC |
 | `*.dlq` | — | Flink / Spark | Airflow checks | records that violate the contract |
@@ -341,7 +342,9 @@ During eval runs, the harness plays the SRE: it only **Approves** when `action.k
 |---|---|---|
 | `core` | ArgoCD (core), kube-prometheus-stack (trimmed), Loki, Tempo, Grafana, OTel Collector, shop (minimal mode), flagd | ≤ 6 GiB |
 | `agent` | core + kagent, agentgateway, 3 MCP server, pgvector, Chaos Mesh, alert-bridge | ≤ 11 GiB |
-| `data` | trimmed core + Kafka, Flink, SeaweedFS, Lakekeeper, Trino, Airflow (LocalExecutor), Postgres | ≤ 12 GiB |
+| `data` | core + Kafka, SeaweedFS, Lakekeeper, Postgres, Trino | ≤ 12 GiB |
+| `data-stream` | data + Flink, Debezium | ≤ 12 GiB |
+| `data-batch` | data without the shop + Airflow (LocalExecutor), Spark jobs, Marquez when needed (ADR 0009) | ≤ 12 GiB |
 | `ml` | SeaweedFS, Feast + Redis, MLflow, KFP standalone, KServe RawDeployment | ≤ 10 GiB |
 
 - LLM: vLLM on a rented GPU machine. The OpenAI-compatible endpoint is reached through an SSH tunnel from the dev machine, or a Cloudflare Tunnel limited to `/v1` for EKS (`llm/tunnel.md`), with an API key. Environment variables: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.

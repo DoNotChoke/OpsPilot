@@ -1,6 +1,6 @@
 # GitOps: ArgoCD core and profiles
 
-Profiles (`core`, `agent`, `data`, `ml`) are turned on and off through ArgoCD. The design is in [ADR 0003](adr/0003-local-gitops-source.md).
+Profiles (`core`, `agent`, `data`, `data-stream`, `data-batch`, `ml`) are turned on and off through ArgoCD. The design is in [ADR 0003](adr/0003-local-gitops-source.md).
 
 ## How it works
 ```text
@@ -27,6 +27,7 @@ make up PROFILE=core       # default profile is core
 make up PROFILE=agent      # applies root-core and root-agent
 make down PROFILE=agent    # deletes root-agent only; core stays up
 make down PROFILE=core     # deletes root-core and everything it deployed
+make up PROFILE=data-batch # core and data without the shop, then the batch part
 make status                # budget of the enabled profile (override with PROFILE=)
 kubectl get applications -n argocd
 ```
@@ -37,11 +38,29 @@ Exit code is `0` on success and `1` on any error: an unknown profile, the wrong 
 | Setting | Where | Notes |
 |---|---|---|
 | Profile includes | `infra/profiles.toml` (`includes = [...]`) | `agent` and `data` include `core`; `ml` stands alone. Cycles and unknown names are rejected. |
+| Left out | `infra/profiles.toml` (`without = [...]`) | Components of the included profiles that are not deployed, for example the shop in `data-batch`. |
 | Components per profile | `infra/argocd/apps/values.yaml` (`components.<profile>`) | Either a repo `path`, or `chartRepo` + `chart` + `version` + `valuesFile`. Tests check that files exist and charts are pinned and allowlisted. Optional: `autoSync: false` keeps manual changes until the next `make up`; `ignoreDifferences` lists fields ArgoCD neither compares nor overwrites (Chaos Mesh certificates). |
 | ArgoCD install and requests/limits | `infra/argocd/install/kustomization.yaml` | Remote base pinned to the v3.6.7 tag. About 656 Mi of requests in total. |
 | AppProject | `infra/argocd/install/appproject.yaml` | `opspilot`. The core install has no `default` project. |
 | Unpushed override | `ALLOW_UNPUSHED=1` env | Deploys whatever origin has for the branch and prints a warning. |
 | Another revision | `uv run python -m scripts.gitops up core --revision main` | Skips the push check. |
+
+## Changing between `agent` and the data profiles
+They do not fit into the VM together, so `make up` refuses the second one and names what to turn off (ADR 0009).
+
+`make down PROFILE=agent` keeps the volumes that belong to a StatefulSet, and deletes the others:
+
+| Data | After `make down PROFILE=agent` |
+|---|---|
+| Sessions of kagent, proposals, events, incidents (Postgres) | Kept |
+| Postmortems (volume of `action-mcp`) | **Deleted** |
+| Changes that `opsdata-mcp` remembers | Lost, as with every restart |
+
+So copy the postmortems first:
+```bash
+pod=$(kubectl -n opspilot get pod -l app.kubernetes.io/name=action-mcp -o name | cut -d/ -f2)
+kubectl -n opspilot exec "$pod" -- tar cf - -C /data postmortems > data/postmortems-$(date +%F).tar
+```
 
 ## Adding a component
 1. Write the values file for an upstream chart, or manifests under `infra/k8s/<component>/`. Set `resources.requests/limits` on every container.

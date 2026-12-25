@@ -32,7 +32,7 @@
 ## 3. Standard commands (created in Phase 0; keep stable)
 ```bash
 make cluster-up / cluster-down        # kind cluster opspilot
-make up PROFILE=core|agent|data|ml    # enable a profile via ArgoCD
+make up PROFILE=core|agent|data|data-stream|data-batch|ml    # enable a profile via ArgoCD
 make down PROFILE=...                 # disable a profile
 make status                           # pods per namespace + total requests.memory vs. budget
 make lint / make test / make typecheck
@@ -47,7 +47,7 @@ If a command doesn't exist yet, your task may be exactly to create it. Don't inv
 
 ## 4. Environment constraints
 - **Check the context before any command that changes the cluster:** `kubectl config current-context` must be `kind-opspilot`. If it isn't, stop.
-- **RAM budget** (total requests per profile): core ≤ 6 GiB, agent ≤ 11 GiB, data ≤ 12 GiB, ml ≤ 10 GiB. `make status` must report when the budget is exceeded. To enable another component, turn something else off or lower requests.
+- **RAM budget** (total requests per profile): core ≤ 6 GiB, agent ≤ 11 GiB, data, data-stream and data-batch ≤ 12 GiB each (ADR 0009), ml ≤ 10 GiB. `make status` must report when the budget is exceeded. To enable another component, turn something else off or lower requests.
 - **arm64:** prefer multi-arch images. If an image is amd64-only, record it in `docs/limitations.md` with a workaround.
 - **kagent:** before writing CRDs, run `kubectl explain agents.spec.declarative --recursive` (and likewise for `modelconfigs`, `remotemcpservers`) against the installed version to get the exact field names. Don't rely on memory or old examples.
 - **LLM:** read configuration from env; never hard-code URLs or keys. When the endpoint is down, tests must skip with a message, never fail silently.

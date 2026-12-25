@@ -2,6 +2,7 @@
 profile: core
 revision: main
 repoURL: https://github.com/DoNotChoke/OpsPilot.git
+without: ""   # names of components to leave out, separated by spaces
 
 # Components per profile, one of two kinds:
 #   path                                   directory in this repo, synced as plain manifests
@@ -126,4 +127,6 @@ components:
       namespace: kagent
       path: agents/smoke
   data: []
+  data-stream: []
+  data-batch: []
   ml: []

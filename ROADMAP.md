@@ -169,6 +169,7 @@ gantt
 ---
 
 ## Phase 2 — Data platform (weeks 5–7)
+> Tasks, order and decisions: `tasks/phase-2-plan.md`. Profile `data` below means `data`, `data-stream` or `data-batch` (ADR 0009).
 
 ### [ ] P2-01 Kafka (Strimzi) + contracts
 - **Depends on:** P0-04 · **Profile:** data
@@ -177,7 +178,7 @@ gantt
 
 ### [ ] P2-02 Telemetry → Kafka, change events
 - **Depends on:** P2-01, P0-06
-- **Work:** add `kafkaexporter` to the OTel Collector (spans, logs, metrics); event-exporter pushes k8s events; the injector and deploy scripts push `change.events`; decide the format (OTLP proto or JSON) in an ADR.
+- **Work:** add `kafkaexporter` to the OTel Collector (spans, logs, metrics); the collector also reads the k8s events; a publisher that watches the shop writes `change.events` (ADR 0010); the format is OTLP JSON (ADR 0007).
 - **Acceptance:** all 5 topics carry real data; lag is stable.
 
 ### [ ] P2-03 Historical generator
@@ -202,7 +203,7 @@ gantt
 
 ### [ ] P2-07 Flink streaming
 - **Depends on:** P2-02, P2-04
-- **Work:** `red_metrics` (event-time, watermark, allowed lateness, side output → DLQ); `log_templates` (Drain3, counts new templates); `change_cep` (MATCH_RECOGNIZE "deploy → error spike ≤ 10 minutes"); sink to Iceberg + Redis (P3 hooks this into Feast push).
+- **Work:** `red_metrics` (event-time, watermark, allowed lateness, side output → DLQ); `log_templates` (Drain3, counts new templates); `change_cep` (MATCH_RECOGNIZE "deploy → error spike ≤ 10 minutes"); sink to Iceberg and to the topic `features.service_window`; Redis follows with Feast in P3-01. The last two jobs give features for the ranker of P3-03, not alerts.
 - **Acceptance:** batch–stream reconciliation: RED from Flink and from Spark differ by < 2% over the same window; Flink UI shows successful checkpoints; S05 triggers `change_cep`.
 - **Evidence:** Flink UI, reconciliation table.
 

@@ -119,8 +119,9 @@ def load_budgets(path: Path) -> dict[str, int]:
 
 
 def active_profile(root_profiles: Iterable[str], budgets: Mapping[str, int]) -> str:
-    """Pick the enabled profile with the largest budget; core when nothing is enabled."""
-    known = [p for p in root_profiles if p in budgets]
+    """The enabled profile with the largest budget, the last in the file if equal; else core."""
+    enabled = set(root_profiles)
+    known = [p for p in reversed(list(budgets)) if p in enabled]
     return max(known, key=lambda p: budgets[p]) if known else "core"
 
 

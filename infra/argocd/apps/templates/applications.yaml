@@ -1,5 +1,7 @@
 {{- $components := index .Values.components .Values.profile | default list }}
+{{- $without := splitList " " .Values.without }}
 {{- range $components }}
+{{- if not (has .name $without) }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -49,4 +51,5 @@ spec:
   ignoreDifferences:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+{{- end }}
 {{- end }}

@@ -135,7 +135,8 @@ def test_namespace_totals_skip_finished_pods() -> None:
 def test_budgets_match_claude_md() -> None:
     """infra/profiles.toml carries the RAM budgets from CLAUDE.md §4."""
     budgets = load_budgets(ROOT / "infra" / "profiles.toml")
-    assert budgets == {"core": 6 * GI, "agent": 11 * GI, "data": 12 * GI, "ml": 10 * GI}
+    data = {name: 12 * GI for name in ("data", "data-stream", "data-batch")}
+    assert budgets == {"core": 6 * GI, "agent": 11 * GI, "ml": 10 * GI} | data
 
 
 def write_pods(tmp_path: Path, pods: list[dict[str, Any]]) -> Path:
@@ -183,6 +184,14 @@ def test_active_profile_defaults_to_core_without_roots() -> None:
 def test_active_profile_is_the_largest_enabled_profile() -> None:
     """`make up PROFILE=agent` also deploys root-core; agent's budget is the one that applies."""
     assert active_profile(["core", "agent"], BUDGETS) == "agent"
+
+
+def test_active_profile_with_equal_budgets_is_the_outer_one() -> None:
+    """data-batch includes data; profiles.toml lists the inner one first."""
+    budgets = {"core": 6 * GI, "data": 12 * GI, "data-batch": 12 * GI}
+    assert active_profile(["data-batch", "data", "core"], budgets) == "data-batch"
+    assert active_profile(["core", "data", "data-batch"], budgets) == "data-batch"
+    assert active_profile(["core", "data"], budgets) == "data"
 
 
 def test_active_profile_ignores_unknown_labels() -> None:

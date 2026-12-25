@@ -62,7 +62,7 @@ cluster-down: ## Delete the opspilot kind cluster (leaves other clusters alone)
 status: ## Pods per namespace + requests.memory vs budget (default: enabled profile)
 	uv run python scripts/status.py --context $(KUBE_CONTEXT) $(if $(PROFILE),--profile $(PROFILE))
 
-up: ## Enable a profile via ArgoCD from the pushed branch (PROFILE=core|agent|data|ml)
+up: ## Enable a profile via ArgoCD from the pushed branch (PROFILE=core|agent|data|data-stream|data-batch|ml)
 	uv run python -m scripts.gitops up $(or $(PROFILE),core) --context $(KUBE_CONTEXT)
 
 down: ## Disable a profile; included profiles stay up (PROFILE=...)
