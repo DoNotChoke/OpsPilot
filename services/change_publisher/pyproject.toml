@@ -1,0 +1,12 @@
+[project]
+name = "change-publisher"
+version = "0.1.0"   # the image tag; `make build` reads it
+description = "Writes what changed in the shop to the Kafka topic change.events"
+requires-python = ">=3.12,<3.13"
+dependencies = ["aiokafka==0.15.0", "opspilot-common"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+opspilot-common = { workspace = true }

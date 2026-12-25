@@ -68,9 +68,16 @@ def test_every_service_is_limited_unprivileged_and_scraped(service: str) -> None
     assert endpoint["path"] == "/metrics"
 
 
-def test_opsdata_can_read_only_what_it_compares() -> None:
+def test_the_publisher_runs_once() -> None:
+    """Two pods would write every change twice."""
+    deployment = rendered("change_publisher")["Deployment"]["spec"]
+    assert (deployment["replicas"], deployment["strategy"]) == (1, {"type": "Recreate"})
+
+
+@pytest.mark.parametrize("service", ["opsdata_mcp", "change_publisher"])
+def test_watching_the_shop_needs_only_what_is_compared(service: str) -> None:
     """No writes, no Secrets, no events, and nothing outside the shop."""
-    role = rendered("opsdata_mcp")["Role"]
+    role = rendered(service)["Role"]
     assert role["metadata"]["namespace"] == "shop"
     assert role["rules"] == [
         {

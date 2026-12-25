@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import yaml
+
 from llm.client import Settings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +41,13 @@ def load_without(path: Path) -> dict[str, list[str]]:
     """Read which components of its included profiles each profile leaves out."""
     profiles = tomllib.loads(path.read_text())["profiles"]
     return {name: list(p.get("without", [])) for name, p in profiles.items()}
+
+
+def services_of(profiles: Sequence[str], values: Path) -> list[str]:
+    """Folders in services/ that these profiles deploy, so their images must exist."""
+    components = yaml.safe_load(values.read_text())["components"]
+    paths = [Path(c.get("path", "")) for name in profiles for c in components.get(name) or []]
+    return [path.parts[1] for path in paths if path.parts[:1] == ("services",)]
 
 
 def conflicting(
@@ -459,7 +468,8 @@ def up(
         _ensure_grafana_secret(kubectl)
     if "agent" in chain:
         _ensure_agent_secrets(kubectl)
-        _run([sys.executable, str(ROOT / "scripts/build.py"), "--missing"])
+    if services := services_of(chain, ROOT / "infra/argocd/apps/values.yaml"):
+        _run([sys.executable, str(ROOT / "scripts/build.py"), "--missing", *services])
     others = [name for name in _enabled(kubectl) if name not in chain]
     enabled = [*chain, *sorted(others)]
     for profile in chain:

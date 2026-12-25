@@ -1,0 +1,6 @@
+apiVersion: v2
+name: change-publisher
+description: Writes what changed in the shop to Kafka
+type: application
+version: 0.1.0
+appVersion: 0.1.0   # the image tag, same as in pyproject.toml

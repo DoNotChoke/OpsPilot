@@ -27,6 +27,7 @@ from scripts.gitops import (
     profile_chain,
     remediation_secret,
     root_application,
+    services_of,
     sync_operation,
     unsynced_manual_apps,
     without_profile,
@@ -39,6 +40,19 @@ CHART = ROOT / "infra" / "argocd" / "apps"
 def test_chain_puts_included_profiles_first() -> None:
     """agent depends on core, so core is applied before agent."""
     assert profile_chain("agent", {"core": [], "agent": ["core"]}) == ["core", "agent"]
+
+
+def test_a_profile_builds_only_its_own_images() -> None:
+    """`data` runs one of our services, `core` none."""
+    values = CHART / "values.yaml"
+    assert services_of(["core"], values) == []
+    assert services_of(["core", "data"], values) == ["change_publisher"]
+    assert set(services_of(["core", "agent"], values)) == {
+        "action_mcp",
+        "alert_bridge",
+        "opsdata_mcp",
+        "rag_mcp",
+    }
 
 
 def test_chain_of_base_profile_is_itself() -> None:

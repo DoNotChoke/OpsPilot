@@ -79,26 +79,27 @@ def restart(service: str, cluster: str) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Build one service, or with --missing every service that the cluster lacks."""
+    """Build services; with --missing only those whose image the cluster lacks."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("service", nargs="?")
+    parser.add_argument("service", nargs="*")
     parser.add_argument("--missing", action="store_true")
     parser.add_argument("--cluster", default="opspilot")
     args = parser.parse_args(argv)
     try:
+        chosen = [find_service(name) for name in args.service]
         if args.missing:
             present = images_in(args.cluster)
-            for service in services():
+            for service in chosen or services():
                 if image_of(service) not in present:
                     for command in load_commands(service, args.cluster):
                         run(command)
             return 0
-        if not args.service:
+        if not chosen:
             raise ValueError(f"usage: make build SVC=<name>; have: {', '.join(services())}")
-        service = find_service(args.service)
-        for command in [platform_check(service), *load_commands(service, args.cluster)]:
-            run(command)
-        restart(service, args.cluster)
+        for service in chosen:
+            for command in [platform_check(service), *load_commands(service, args.cluster)]:
+                run(command)
+            restart(service, args.cluster)
         return 0
     except ValueError as err:
         print(err, file=sys.stderr)

@@ -1,0 +1,57 @@
+{{- $labels := dict "app.kubernetes.io/name" .Chart.Name }}
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: {{ .Chart.Name }}}
+---
+# Read-only and the same as for opsdata-mcp: just what the comparison needs.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: {{ .Chart.Name }}, namespace: {{ .Values.env.CHANGE_PUBLISHER_NAMESPACE }}}
+rules:
+  - {apiGroups: [apps], resources: [deployments, replicasets], verbs: [get, list]}
+  - {apiGroups: [""], resources: [configmaps], resourceNames: [flagd-config], verbs: [get]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: {{ .Chart.Name }}, namespace: {{ .Values.env.CHANGE_PUBLISHER_NAMESPACE }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ .Chart.Name }}}
+subjects: [{kind: ServiceAccount, name: {{ .Chart.Name }}, namespace: {{ .Release.Namespace }}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}
+  labels: {{ toJson $labels }}
+spec:
+  replicas: {{ .Values.replicas }}
+  strategy: {type: Recreate}   # never two at once
+  selector: {matchLabels: {{ toJson $labels }}}
+  template:
+    metadata: {labels: {{ toJson $labels }}}
+    spec:
+      serviceAccountName: {{ .Chart.Name }}
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: {{ .Chart.Name }}
+          image: {{ .Chart.Name }}:{{ .Chart.AppVersion }}
+          imagePullPolicy: Never   # loaded by `make build`; there is no registry
+          ports: [{name: http, containerPort: 8000}]
+          env:
+            - {name: OTEL_SERVICE_NAME, value: {{ .Chart.Name }}}
+            {{- range $name, $value := .Values.env }}
+            - {name: {{ $name }}, value: {{ $value | quote }}}
+            {{- end }}
+          readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 20}
+          resources: {{ toJson .Values.resources }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: {{ .Chart.Name }}}
+spec:
+  selector: {matchLabels: {{ toJson $labels }}}
+  podMetricsEndpoints: [{port: http, path: /metrics, interval: 30s}]

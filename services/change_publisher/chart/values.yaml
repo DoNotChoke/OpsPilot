@@ -1,0 +1,8 @@
+replicas: 1   # two would write every change twice
+resources:
+  requests: {cpu: 20m, memory: 96Mi}
+  limits: {memory: 192Mi}
+env:   # CHANGE_PUBLISHER_* settings are in services/change_publisher/__main__.py
+  CHANGE_PUBLISHER_KAFKA_BOOTSTRAP: events-kafka-bootstrap.kafka:9092
+  CHANGE_PUBLISHER_NAMESPACE: shop
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4318

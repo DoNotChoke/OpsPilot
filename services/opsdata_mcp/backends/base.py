@@ -7,6 +7,9 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from services.common.changes import Change as Change
+from services.common.changes import ChangeKind as ChangeKind
+
 Signal = Literal[
     "rate",
     "error_ratio",
@@ -16,7 +19,6 @@ Signal = Literal[
     "cpu_saturation",
     "memory_saturation",
 ]
-ChangeKind = Literal["deploy", "config", "flag", "scale"]
 
 
 class ServiceHealth(BaseModel):
@@ -57,15 +59,6 @@ class Topology(BaseModel):
     upstream: list[str]
     downstream: list[str]
     edges: list[Edge]
-
-
-class Change(BaseModel):
-    """One change in the shop."""
-
-    ts: str
-    kind: ChangeKind
-    target: str
-    detail: str
 
 
 class RecentChanges(BaseModel):

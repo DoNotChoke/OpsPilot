@@ -23,8 +23,8 @@ from evals.models import Suspect, Truth
 from evals.runner import OPEN, Event, Incident
 from evals.trail import Answer, answers
 from llm.client import Settings
+from services.common.changes import changed_at, variants
 from services.common.prometheus import Prometheus
-from services.opsdata_mcp.backends.changes import changed_at, variants
 from services.opsdata_mcp.backends.prometheus import PrometheusHealth
 from target.injector import CONTEXT, SHOP, KindCluster, TruthStore, inject, load_scenario, stop
 

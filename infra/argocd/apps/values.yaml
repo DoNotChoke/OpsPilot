@@ -139,6 +139,9 @@ components:
     - name: kafka
       namespace: kafka
       path: infra/k8s/kafka
+    - name: change-publisher
+      namespace: opspilot
+      path: services/change_publisher/chart
   data-stream: []
   data-batch: []
   ml: []

@@ -9,6 +9,7 @@ dependencies = []
 dev = [
     "action-mcp",
     "alert-bridge",
+    "change-publisher",
     "hypothesis>=6",
     "jsonschema>=4.26.0",
     "mypy>=1.15",
@@ -29,6 +30,7 @@ package = false
 [tool.uv.sources]
 action-mcp = { workspace = true }
 alert-bridge = { workspace = true }
+change-publisher = { workspace = true }
 opsdata-mcp = { workspace = true }
 rag-mcp = { workspace = true }
 
@@ -36,6 +38,7 @@ rag-mcp = { workspace = true }
 members = [
     "services/action_mcp",
     "services/alert_bridge",
+    "services/change_publisher",
     "services/common",
     "services/opsdata_mcp",
     "services/rag_mcp",
@@ -58,6 +61,10 @@ strict = true
 plugins = ["pydantic.mypy"]
 explicit_package_bases = true
 exclude = ['^\.venv/', '^data/']
+
+[[tool.mypy.overrides]]   # has no types
+module = "aiokafka.*"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
