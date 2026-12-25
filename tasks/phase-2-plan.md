@@ -60,8 +60,8 @@ After T43, tables (T44–T47) and `red_metrics` (T48) are independent. T50 also 
 ## Task list
 
 ### Phase A — Foundation
-- [ ] T35: ADRs, versions and three data profiles (S)
-- [ ] T36: Kafka with topics and contracts → closes **P2-01** (M)
+- [x] T35: ADRs, versions and three data profiles (S)
+- [x] T36: Kafka with topics and contracts → closes **P2-01** (M)
 - [ ] T37: spans, logs, metrics and Kubernetes events reach Kafka (M)
 - [ ] T38: changes reach Kafka without knowing the truth → closes **P2-02** (S)
 - [ ] T39: an Iceberg table is written and read through Trino (M)

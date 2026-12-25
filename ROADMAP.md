@@ -171,7 +171,7 @@ gantt
 ## Phase 2 — Data platform (weeks 5–7)
 > Tasks, order and decisions: `tasks/phase-2-plan.md`. Profile `data` below means `data`, `data-stream` or `data-batch` (ADR 0009).
 
-### [ ] P2-01 Kafka (Strimzi) + contracts
+### [x] P2-01 Kafka (Strimzi) + contracts
 - **Depends on:** P0-04 · **Profile:** data
 - **Work:** Strimzi KRaft with 1 broker; create the `KafkaTopic`s from PROJECT §7.1; `contracts/` holds a schema per topic plus `contracts/registry.json`; DLQ topic.
 - **Acceptance:** test produce/consume with a script; data profile ≤ 12 GiB after enabling Kafka.

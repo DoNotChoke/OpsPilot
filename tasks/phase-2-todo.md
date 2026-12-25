@@ -17,9 +17,9 @@
 
 **Acceptance criteria:**
 - [x] ADRs for OTLP JSON, Spark without its operator, and the split of `data`
-- [ ] `make up PROFILE=data-batch` runs without the shop; `make up PROFILE=data` with it *(tested on the rendered chart; on the cluster after the evals of Phase 1)*
+- [x] `make up PROFILE=data-batch` runs without the shop; `make up PROFILE=data` with it *(`data` on the cluster; `data-batch` on the rendered chart, since it has no component yet)*
 - [x] `make status` uses the budget of 12 GiB for each of the three
-- [ ] It is known, and in `docs/gitops.md`, what `make down PROFILE=agent` deletes; postmortems are copied before the first switch *(documented; the copy itself comes with the switch)*
+- [x] It is known, and in `docs/gitops.md`, what `make down PROFILE=agent` deletes; postmortems are copied before the first switch *(done on 2026-12-25, 47 files)*
 
 **Verification:**
 - [x] `make lint test`, with tests for leaving out components
@@ -34,17 +34,15 @@
 ## T36: Kafka with topics and contracts *(closes P2-01)*
 **Description:** Strimzi with one KRaft broker, the topics of PROJECT §7.1 as `KafkaTopic`, a JSON schema per topic, and `contracts/registry.json` that says which schema, key and dead-letter topic belong to a topic.
 
-*Code and unit tests are done; everything below needs the cluster, after the evals of Phase 1.*
-
 **Acceptance criteria:**
-- [ ] A script produces one valid message per topic and reads it back; an invalid one is refused by the contract check
-- [ ] The topics on the cluster and `registry.json` agree; a test compares them
+- [x] A script produces one valid message per topic and reads it back; an invalid one is refused by the contract check
+- [x] The topics on the cluster and `registry.json` agree; a test compares them
 - [x] Retention is limited by size, so that the disk cannot fill up
-- [ ] `make status` for `data` is within 12 GiB, and the real memory use is written down next to it
+- [x] `make status` for `data` is within 12 GiB, and the real memory use is written down next to it
 
 **Verification:**
 - [x] Contract tests
-- [ ] Integration test: produce and consume from a pod
+- [x] Integration test: produce and consume from a pod
 
 **Depends on:** T35
 **Files:** `infra/k8s/kafka/`, `contracts/topics/`, `contracts/registry.json`, `infra/argocd/apps/values.yaml`

@@ -123,12 +123,16 @@
 
 > Plan and tasks: `tasks/phase-2-plan.md` and `tasks/phase-2-todo.md` (T35 to T55).
 
-## P2-01 Kafka + contracts — started 2026-12-25 (T35)
+## P2-01 Kafka + contracts — 2026-12-25 (T35, T36)
 **Plan:**
 - T35: record the decisions of the plan as ADR 0007 to 0010 and pin what P0-02 did not cover.
 - Split `data` into three profiles, since together they need more memory than the VM has. A profile can leave out components of the ones it includes.
 - `make up` refuses profiles that do not fit side by side, instead of letting the VM run out of memory.
 - T36: a contract per topic and `contracts/registry.json` first, checked by tests that need no cluster. Strimzi and the topics come after the evals of Phase 1, which use the same cluster.
+
+**Result:** one broker with 13 topics, each with a contract and a dead-letter topic; `make kafka-smoke` writes and reads all six that have a producer. Profile `data` requests 5.76 of 12 GiB, Kafka 1.5 of them, and really uses 1.1. The first start took 4 minutes, mostly for the image.
+**Evidence:** docs/evidence/P2-01/
+**Notes / tech debt:** `features.service_window` and `itsm.public.*` get contract or topics with their producers (T48, T54). `make down PROFILE=data` deletes what is in Kafka.
 
 # Phase 1 — MVP agent + chaos eval
 

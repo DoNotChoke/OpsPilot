@@ -30,5 +30,5 @@ def test_every_topic_carries_a_message() -> None:
 
 def test_a_topic_outside_the_registry_is_refused() -> None:
     """A typo in a producer fails instead of making a new topic."""
-    kafka("kafka-console-producer", "--topic", "otel.span", "--timeout", "1", stdin="x\n")
+    kafka("kafka-console-producer", "--topic", "otel.span", "--max-block-ms", "3000", stdin="x\n")
     assert "otel.span" not in kafka("kafka-topics", "--list").split()
