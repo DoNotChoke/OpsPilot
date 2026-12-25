@@ -4,7 +4,6 @@ import json
 import re
 import subprocess
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +11,6 @@ import pytest
 
 from evals.reports import report_in
 from evals.scorer import REPORT
-from services.alert_bridge.store import OPEN_FOR, WINDOW
 from target.injector import KindCluster, TruthStore, inject, load_scenario
 from tests.integration.a2a import (
     answer_text,
@@ -24,7 +22,7 @@ from tests.integration.a2a import (
     results,
     send,
 )
-from tests.integration.incidents import end_silences, no_model, shop_alerts
+from tests.integration.incidents import calm, end_silences, no_model
 from tests.integration.support import KUBECTL, eventually, http, kubectl_json, port_forward
 
 pytestmark = pytest.mark.integration
@@ -36,12 +34,13 @@ UI_USER = "admin@kagent.dev"
 
 @pytest.fixture(scope="module")
 def urls() -> Iterator[dict[str, str]]:
-    """Port-forward kagent and Alertmanager."""
+    """Port-forward kagent, Alertmanager and Prometheus."""
+    ports = {"kps-alertmanager": 9093, "kps-prometheus": 9090}
     if reason := no_model():
         pytest.skip(reason)
     with (
         port_forward("kagent", {"kagent-controller": 8083}) as kagent,
-        port_forward("observability", {"kps-alertmanager": 9093}) as backends,
+        port_forward("observability", ports) as backends,
     ):
         yield kagent | backends
 
@@ -58,17 +57,6 @@ def incidents() -> list[dict[str, Any]]:
     with port_forward("opspilot", {"alert-bridge": 8000}) as urls:
         found: list[dict[str, Any]] = http(f"{urls['alert-bridge']}/incidents")
     return found
-
-
-def quiet() -> bool:
-    """Whether a new alert would open a new incident."""
-    now = datetime.now(UTC)
-    for incident in incidents():
-        if now - datetime.fromisoformat(incident["opened_at"]) < OPEN_FOR:
-            ends = [alert["ends_at"] for alert in incident["alerts"]]
-            if None in ends or now - max(map(datetime.fromisoformat, ends)) < WINDOW:
-                return False
-    return True
 
 
 def sessions(kagent: str) -> set[str]:
@@ -96,8 +84,7 @@ def during_a_payment_failure(
     if TruthStore().active.exists():
         pytest.skip("a fault is already active (make chaos-stop)")
     kagent = urls["kagent-controller"]
-    eventually(lambda: not shop_alerts(urls["kps-alertmanager"]), timeout=300)
-    eventually(quiet, timeout=300)
+    eventually(lambda: calm(urls), timeout=600)
     end_silences(urls["kps-alertmanager"])  # of other tests
     before, sessions_before = {found["id"] for found in incidents()}, sessions(kagent)
 

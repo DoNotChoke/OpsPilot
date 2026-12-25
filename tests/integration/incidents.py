@@ -9,7 +9,7 @@ from llm.client import Settings
 from services.alert_bridge import grouping
 from services.alert_bridge.grouping import Alert
 from tests.integration.a2a import USER
-from tests.integration.support import http
+from tests.integration.support import http, prom
 
 
 def no_model() -> str:
@@ -29,6 +29,12 @@ def shop_alerts(alertmanager: str) -> list[dict[str, Any]]:
     """Alerts about the shop that fire now."""
     found = http(f"{alertmanager}/api/v2/alerts?active=true")
     return [a for a in found if a["labels"]["alertname"].startswith("Shop")]
+
+
+def calm(urls: dict[str, str]) -> bool:
+    """Whether the next alert opens a new incident: none fired for over 2 minutes."""
+    recent = 'count_over_time(ALERTS{alertname=~"Shop.+",alertstate="firing"}[150s])'
+    return not prom(urls, recent)
 
 
 def incident_text(incident_id: str, alerts: list[dict[str, Any]]) -> str:

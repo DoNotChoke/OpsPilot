@@ -141,7 +141,7 @@
 **Evidence:** docs/evidence/P1-07/
 **Notes / tech debt:** for P1-10: a fault that was undone minutes ago still misleads the agent, because its changes stay in the list. Leave more than 15 minutes between faults, or let `get_recent_changes` mark what was undone. The four faults were used to write the prompt, so results on them look better than they are. The model still invents a type of evidence now and then; such a report counts as wrong. From T29: read what happened from the timeline of `action-mcp`, never from an answer, since the model once claimed an approval that did not exist (L13). In the UI the person sees only the `proposal_id` next to the buttons, not the change (L14). P1-09 must let the gateway through the NetworkPolicy when `/a2a` opens. One incident makes about 30 gateway requests in 20 s, and the limit is 120 per minute. Once the Mac was overloaded during the tests: pods of the control plane and `action-mcp` restarted, and four tests failed that passed on an idle machine. Run evals with nothing else heavy open.
 
-## P1-09 Alert rules + alert-bridge — started 2026-12-24 (T31)
+## P1-09 Alert rules + alert-bridge — 2026-12-25 (T31, T32)
 **Plan:**
 - Look at hours of real metrics first, to see what normal load does to each candidate rule.
 - One recorded series per signal (requests, errors, latency at the caller, CPU, memory) and its usual value; alerts compare the two.
@@ -149,7 +149,7 @@
 - Test every symptom and every kind of normal noise with `promtool`, on made-up series.
 - Then 30 quiet minutes on kind, and all ten scenarios with the time to the first alert.
 
-**Result so far:** seven alerts on the services of the shop. None fired in 31 quiet minutes. Nine of ten scenarios raise one within 37 to 150 s; S07 takes 6 to 7.5 minutes, because the JVM hides its leak (L11). 18 rule tests and one that checks the rules on the cluster.
+**Result (T31):** seven alerts on the services of the shop. None fired in 31 quiet minutes. Nine of ten scenarios raise one within 37 to 150 s; S07 takes 6 to 7.5 minutes, because the JVM hides its leak (L11). 18 rule tests and one that checks the rules on the cluster.
 **Evidence:** docs/evidence/P1-09/
 **Notes / tech debt:** for T32: one fault gives up to 13 alerts on 11 services, and for S03 the last comes 151 s after the first, longer than the planned window of 2 minutes. Alerts name the services by `service` and the kind of symptom by `signal`. Usual values need an hour of history to be good, and an hour with a fault most of the time spoils them; the eval harness (T33) should leave pauses.
 
@@ -162,6 +162,10 @@
 - `/a2a/incident-commander` on the gateway, only for the key of `alert-bridge`; the NetworkPolicy lets the gateway reach the controller.
 - An `AlertmanagerConfig` in `shop` sends the alerts, so the route comes and goes with the profile `agent`.
 - Test restarts and repeats with real Postgres and kagent and the stub agent, then S06 with the real one.
+
+**Result (T32):** alerts now start the commander by themselves. In both runs of S06 with the real agents there was exactly one incident and one session in the kagent UI, although the bridge was killed twice in each. The ten alerts of S03 became one incident too, and so would the alerts of each of the 43 faults of 2026-12-24. An incident reaches the commander 45 s to 2 minutes after its first alert. 39 new unit tests, among them 4 property tests, and 8 integration tests, one of them with a crash while sending.
+**Evidence:** docs/evidence/P1-09/
+**Notes / tech debt:** every injected fault now starts the agents; `docs/alert-bridge.md` tells how to silence that, and the tests that need no agents do it. For T33: wait until all alerts have ended for more than 2 minutes before the next fault, or it joins the last incident (L15); find the incident and its task through `GET /incidents`; reject until nothing waits (L16); `evals` needs access to `/a2a` or a port-forward to approve. An incident that failed because the model was away is not tried again.
 
 ## P1-01 LLM endpoint — 2026-12-24 (T26, T27)
 **Plan:**

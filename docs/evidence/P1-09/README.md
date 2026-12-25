@@ -1,6 +1,6 @@
 # Evidence P1-09 Alert rules + alert-bridge
 
-T31, the alert rules. T32 adds `alert-bridge`.
+The first part is T31, the alert rules. The second is T32, `alert-bridge`.
 
 ## Quiet shop
 2026-12-24, 04:40 to 05:11 UTC, 20 simulated users, no fault. `count_over_time(ALERTS[31m])`, firing and pending:
@@ -60,3 +60,60 @@ In the second run the container filled up twice. `ShopMemorySaturated` missed th
 
 ## Tests
 `promtool test rules` through `tests/test_alert_rules.py`: 18 tests, one for each symptom and each kind of normal noise, among them the `EventStream` errors of flagd, a restart of Tempo and a service that always uses 85% of its memory. 18 changes to the rules were tried by hand; the tests catch 17. The last one, a longer window in half of the restart rule, changes nothing in the result.
+
+# alert-bridge (T32)
+
+## The grouping rule on real alerts
+All alerts of 2026-12-24, as Prometheus recorded them, went through `group` in `services/alert_bridge/grouping.py`, for each injected fault alone. Two alerts belong together if one service calls the other and they are at most 2 minutes apart.
+
+| Faults | Incidents for each |
+|---|---|
+| 43 with alerts, of S01 to S10 | 1 |
+| 1 without alerts (S06 for 62 s) | 0 |
+
+Allowing one service in between gave nothing better, so the stricter rule was taken.
+
+## S06: one incident, one session
+`tests/integration/test_incident.py` with the real agents on 2026-12-24, 17:30 to 17:43 UTC. Nobody wrote to the commander; the alerts started it. The bridge's pod was killed twice in each run: while it collected alerts, and when the task existed.
+```
+inj-0001: S06 is active for 1800s
+Incident: inc-20261224-0004
+Severity: SEV2, because a part of the requests fails
+Cause: payment service, error_rate, confidence: 0.9
+Action: toggle the paymentFailure flag off, applied
+Recovered: yes
+Postmortem: file:///data/postmortems/inc-20261224-0004.md
+.inj-0001: S06 is active for 1800s
+Incident: inc-20261224-0005
+Severity: SEV2, because error ratios are high for checkout and payment
+Cause: payment service error rate due to the paymentFailure feature flag being toggled on, causing invalid token errors
+Action: Remediation was rejected by a person
+Recovered: not checked
+Postmortem: file:///data/postmortems/inc-20261224-0005.md
+.
+2 passed, 2 deselected in 760.80s (0:12:40)
+```
+Each test checks that there is exactly one new incident, and that the only new session in the list of the kagent UI is the one of this incident.
+
+![The session of inc-20261224-0005 in the kagent UI](session.png)
+
+## S03: ten alerts, one incident
+S03 is the scenario whose alerts are spread most. `make chaos SCENARIO=S03 DURATION=4m`, 17:53:38 UTC:
+
+| Time | What |
+|---|---|
+| 17:54:09 | First alert: `ShopContainerRestarted` on `checkout` |
+| 17:54:14 | `inc-20261224-0006` opened |
+| 17:55:01 | Given to the commander, 83 s after the start of the fault |
+| 17:55:09 | `ShopPodsUnavailable` on `checkout` |
+| 17:56:09 | Eight more alerts, on 8 services. All joined; no second incident |
+
+## What only the cluster showed
+- **`ALERT_BRIDGE_PORT`.** Kubernetes sets such a variable for every Service, and here it is also a setting. The pod crashed until `enableServiceLinks: false`.
+- **kagent answers with an error for a context without a session**, not with an empty list. The lookup before sending would have failed forever.
+- **An alert that was already over opened a second incident.** The bridge had been down while it fired, and Prometheus repeats ended alerts for a while. Such alerts are now ignored if they ended more than 2 minutes ago.
+- **Two faults close together become one incident.** S03 was first injected while the alerts of an S06 were still firing. Its alerts joined `inc-20261224-0005`, and the commander was not started again (L15).
+- **The model can propose again after a rejection** (L16). Once `remediation-agent` asked for the same change a second time. Nothing was changed.
+
+## A crash at the worst moment
+`tests/integration/test_alert_bridge.py`, with real Postgres and kagent and the stub agent, in 2 s: the process dies after kagent got the task and before the store knows it. The next process finds the task by its context id, and kagent has exactly one task with the incident's text.
