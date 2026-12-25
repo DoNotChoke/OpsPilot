@@ -29,6 +29,7 @@
 | Spark | — | 4.1.4 — `apache/spark:4.1.4-java21-python3` | [Docker Hub](https://hub.docker.com/r/apache/spark/tags) | yes | Not the newest on purpose: Iceberg 1.12.0 has no runtime for 4.2 or 4.3. Kafka source `spark-sql-kafka-0-10_2.13` 4.1.4. |
 | Iceberg | — | 1.12.0 | [Maven](https://repo1.maven.org/maven2/org/apache/iceberg/) | — | Java libraries: `iceberg-spark-runtime-4.1_2.13`, `iceberg-flink-runtime-2.3`, `iceberg-aws-bundle`. |
 | Kafka | — | 4.4.0 — `quay.io/strimzi/kafka:1.4.0-kafka-4.4.0` | [Strimzi 1.4.0](https://github.com/strimzi/strimzi-kafka-operator/releases/tag/1.4.0) | yes | Default version of Strimzi 1.4.0. Flink connector `flink-sql-connector-kafka` 5.1.0-2.3. |
+| Kafka client (Python) | — | 0.15.0 (`aiokafka`) | [PyPI](https://pypi.org/project/aiokafka/0.15.0/) | yes | Asyncio, like our services. Wheels for arm64 and amd64. Used by `change-publisher`. |
 | Debezium | — | 3.8.0.Final (Postgres connector) | [Maven](https://repo1.maven.org/maven2/io/debezium/debezium-connector-postgres/) | — | A plugin inside our own image on top of the Strimzi Kafka image; `build` of Strimzi needs a registry. |
 | Drain3 | — | 0.9.11 | [PyPI](https://pypi.org/project/drain3/0.9.11/) | — | Pure Python, last release 2022. |
 | Great Expectations | — | 1.25.0 | [PyPI](https://pypi.org/project/great-expectations/1.25.0/) | — | Checks run through Trino. |

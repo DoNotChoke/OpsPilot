@@ -176,7 +176,7 @@ gantt
 - **Work:** Strimzi KRaft with 1 broker; create the `KafkaTopic`s from PROJECT §7.1; `contracts/` holds a schema per topic plus `contracts/registry.json`; DLQ topic.
 - **Acceptance:** test produce/consume with a script; data profile ≤ 12 GiB after enabling Kafka.
 
-### [ ] P2-02 Telemetry → Kafka, change events
+### [x] P2-02 Telemetry → Kafka, change events
 - **Depends on:** P2-01, P0-06
 - **Work:** add `kafkaexporter` to the OTel Collector (spans, logs, metrics); the collector also reads the k8s events; a publisher that watches the shop writes `change.events` (ADR 0010); the format is OTLP JSON (ADR 0007).
 - **Acceptance:** all 5 topics carry real data; lag is stable.

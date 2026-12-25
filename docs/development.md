@@ -23,7 +23,7 @@ make lint typecheck test
 | `typecheck` | `mypy --strict` on the whole repo |
 | `test` | pytest, skipping tests marked `@pytest.mark.integration` |
 | `test-int` | integration tests against real backends on kind (from P1-04) |
-| `build SVC=opsdata-mcp` | builds a service for arm64 and amd64, loads the native image into kind and restarts it. `make up PROFILE=agent` builds images the cluster lacks |
+| `build SVC=opsdata-mcp` | builds a service for arm64 and amd64, loads the native image into kind and restarts it. `make up` builds the images that the profile runs and the cluster lacks |
 | `llm-smoke [CALLS=10]` | checks the model endpoint in `.env`, see `docs/llm.md` |
 | `fmt` | auto-format + autofix |
 | `hooks` | install pre-commit |

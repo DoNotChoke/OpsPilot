@@ -1,6 +1,6 @@
 # Evidence P2-02 Telemetry, events and changes reach Kafka
 
-2026-12-25, `kind-opspilot`, profile `data`, 20 simulated users. T38 (`change.events`) follows.
+2026-12-25, `kind-opspilot`, profile `data`, 20 simulated users.
 
 ## Real messages (T37)
 `tests/integration/test_telemetry_kafka.py`, 5 passed:
@@ -30,3 +30,32 @@ $ kubectl get clusterrole otel-collector
 Error from server (NotFound)
 ```
 The new pod of the collector logged no error. The first try stopped with a `KeyError` before it deleted anything: Kubernetes leaves out empty Helm parameters. It has a test now.
+
+## Changes of the shop (T38)
+`tests/integration/test_change_events.py`, 2 passed:
+- A flag, a scaling, a new environment variable and a restart, all made with `kubectl`, were in `change.events` after at most 8 s.
+- S05 and S06 were injected. Their start and end arrive as `deploy` of `currency` and `flag` of `paymentFailure` (`off -> 50%`, `50% -> off`), and fit the contract. No key, header or value has a scenario id, an injection id, a fault type, or a word like "chaos" or "inject".
+
+The bad moments, by hand:
+
+| What | Result |
+|---|---|
+| `email` restarted while the publisher was scaled to 0 | After its start exactly this one change was sent. All older ones, which Kubernetes still shows, were not repeated |
+| Broker stopped with SIGSTOP for 36 s, three changes meanwhile | All three arrived once, in order, within 20 s after it went on, with the time of the change |
+
+`opsdata-mcp`, started from this branch against the cluster, reports the same changes in `get_recent_changes`; its unit tests pass unchanged. Its own integration tests need profile `agent`, which does not run next to `data`, so they were not run again.
+
+The pod uses 71 MiB and requests 96 MiB. Profile `data` is at 5.85 of 12 GiB.
+
+## Lag for 15 minutes
+One consumer group read all five topics; its lag was taken every minute, 16 times. A replica of `image-provider` was added or removed every three minutes.
+
+| Topic | Messages written meanwhile | Lag: lowest to highest | Mean, first 8 / last 8 |
+|---|---|---|---|
+| `otel.spans` | 47065 | 124 to 356 | 203 / 248 |
+| `otel.logs` | 6852 | 7 to 43 | 20 / 33 |
+| `otel.metrics` | 6108 | 0 to 1 | 0 / 0 |
+| `k8s.events` | 24 | 0 to 6 | 2 / 1 |
+| `change.events` | 5 | 0 | 0 / 0 |
+
+The lag goes up and down but does not grow: at 52 spans per second the highest value is 7 seconds of traffic, and the last value is close to the first. The consumer commits its position every 5 seconds, so a few seconds of lag are always shown.

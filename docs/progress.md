@@ -123,15 +123,16 @@
 
 > Plan and tasks: `tasks/phase-2-plan.md` and `tasks/phase-2-todo.md` (T35 to T55).
 
-## P2-02 Telemetry, events and changes reach Kafka — started 2026-12-25 (T37)
+## P2-02 Telemetry, events and changes reach Kafka — 2026-12-25 (T37, T38)
 **Plan:**
 - T37: the same collector also writes to Kafka, but only while profile `data` is up. The GitOps chart gets settings that depend on the enabled profiles.
 - Read CPU, memory, restarts and events of the shop in the collector; Prometheus keeps its own way.
 - Check real messages against the contracts of P2-01, and the new metrics against Prometheus.
 - Freeze the broker, and turn the profile off, to see that core does not depend on Kafka.
-- T38: publish the changes that `opsdata-mcp` finds.
+- T38: move the snapshot comparison of `opsdata-mcp` to `services/common`, and let a small service publish what it finds. Looking and sending are separate, so that a slow Kafka hides no change. After a restart the topic itself tells what is already known.
 
 **Result of T37:** spans, logs, metrics and events of the shop arrive and fit their contracts; CPU, memory and restarts agree with Prometheus within 5%. With the broker frozen for a minute the other three backends got everything, and Kafka caught up after. `make down PROFILE=data` leaves the collector as it was. Two bugs came up only on the cluster: keys that are not text, and empty Helm parameters that Kubernetes drops.
+**Result of T38:** `change-publisher` sends deploys, settings, flags and scalings within 8 s, whoever made them, and nothing in S05 and S06 shows that they were injected. A restart of the publisher and a broker frozen for 36 s lost and repeated nothing. For 15 minutes a consumer of all five topics stayed at most 7 s behind. `make up` now builds the images that the profile runs.
 **Evidence:** docs/evidence/P2-02/
 
 ## P2-01 Kafka + contracts — 2026-12-25 (T35, T36)

@@ -25,16 +25,17 @@ Address inside the cluster: `events-kafka-bootstrap.kafka:9092`, without TLS or 
 To add a topic: schema, example and registry entry, then the `KafkaTopic` and its `.dlq` in `infra/k8s/kafka/topics.yaml`, and a row in PROJECT §7.1. `tests/test_topics.py` fails if one is missing.
 
 ## Who writes
-While profile `data` is up, the collector gets `observability/values/otel-collector-kafka.yaml` on top of its normal values. Without it nothing refers to Kafka.
+While profile `data` is up, the collector gets `observability/values/otel-collector-kafka.yaml` on top of its normal values. Without it nothing refers to Kafka. The first four topics come from the collector.
 
 | Topic | From |
 |---|---|
 | `otel.spans`, `otel.logs` | Everything the shop sends by OTLP, the same that Tempo and Loki get. One message per trace, or per set of resource attributes |
 | `otel.metrics` | The OTLP metrics, and for the shop's containers CPU and memory (`kubelet_stats`) and restarts and limits (`k8s_cluster`). These extra metrics go only to Kafka, since Prometheus has them already |
 | `k8s.events` | New events of the namespace `shop` (`k8s_objects`) |
+| `change.events` | `change-publisher`, which watches the shop (`docs/change-publisher.md`) |
 
 - The keys of logs and metrics are 16 raw bytes, not text. Read them as bytes.
-- If Kafka is away, its messages wait for up to 5 minutes or 30 MB per signal and are dropped after that. Prometheus, Loki and Tempo have queues of their own and notice nothing.
+- If Kafka is away, the collector's messages wait for up to 5 minutes or 30 MB per signal and are dropped after that. Prometheus, Loki and Tempo have queues of their own and notice nothing.
 - A message can come twice, because the collector sends again when an answer is missing. Whoever reads must remove duplicates.
 - The shop fills about 65 MB per hour, compressed. So `otel.spans` keeps about a day and a half.
 

@@ -272,7 +272,7 @@ Enum `fault_type`: `latency | error_rate | crashloop | oom | cpu_saturation | ba
 | `otel.logs` | hash of the resource | OTel Collector | Flink `log_templates`, Spark DP1 | OTLP JSON |
 | `otel.metrics` | hash of the resource | OTel Collector | Spark DP1 | OTLP JSON; also CPU, memory and restarts of the shop |
 | `k8s.events` | - | OTel Collector | Flink `change_cep`, DP1 | Only the namespace `shop` |
-| `change.events` | target | change publisher (ADR 0010) | Flink `change_cep`, DP1 | |
+| `change.events` | target | `change-publisher` (ADR 0010) | Flink `change_cep`, DP1 | |
 | `features.service_window` | service | Flink | Feast push (P3) | |
 | `alerts` | fingerprint | alert-bridge | alert consumer → A2A | Phase 4 (MVP calls directly) |
 | `itsm.public.*` | id | Debezium | DP1 | CDC |
@@ -342,7 +342,7 @@ During eval runs, the harness plays the SRE: it only **Approves** when `action.k
 |---|---|---|
 | `core` | ArgoCD (core), kube-prometheus-stack (trimmed), Loki, Tempo, Grafana, OTel Collector, shop (minimal mode), flagd | ≤ 6 GiB |
 | `agent` | core + kagent, agentgateway, 3 MCP server, pgvector, Chaos Mesh, alert-bridge | ≤ 11 GiB |
-| `data` | core + Kafka, SeaweedFS, Lakekeeper, Postgres, Trino | ≤ 12 GiB |
+| `data` | core + Kafka, change-publisher, SeaweedFS, Lakekeeper, Postgres, Trino | ≤ 12 GiB |
 | `data-stream` | data + Flink, Debezium | ≤ 12 GiB |
 | `data-batch` | data without the shop + Airflow (LocalExecutor), Spark jobs, Marquez when needed (ADR 0009) | ≤ 12 GiB |
 | `ml` | SeaweedFS, Feast + Redis, MLflow, KFP standalone, KServe RawDeployment | ≤ 10 GiB |
@@ -407,7 +407,9 @@ opspilot/
 │   ├── opsdata_mcp/
 │   ├── rag_mcp/
 │   ├── action_mcp/
-│   └── alert_bridge/
+│   ├── alert_bridge/
+│   ├── change_publisher/   # change.events (ADR 0010)
+│   └── common/             # shared by all services
 ├── agents/                 # Helm chart: Agent, ModelConfig, RemoteMCPServer, prompts/
 ├── gateway/                # agentgateway config + policy
 ├── llm/                    # scripts to set up vLLM on the GPU machine, smoke test, benchmark

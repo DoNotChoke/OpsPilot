@@ -73,14 +73,14 @@
 **Description:** Move the snapshot comparison of `opsdata-mcp` to `services/common` and publish what it finds to `change.events`, keyed by target.
 
 **Acceptance criteria:**
-- [ ] Deploy, scale, config and flag changes appear within 30 s, whoever made them
-- [ ] A test injects S05 and S06 and finds no scenario id, injection id or fault type in the messages
-- [ ] `get_recent_changes` answers as before; its tests pass unchanged
-- [ ] All five topics carry real data, and the lag of a test consumer stays level for 15 minutes
+- [x] Deploy, scale, config and flag changes appear within 30 s, whoever made them
+- [x] A test injects S05 and S06 and finds no scenario id, injection id or fault type in the messages
+- [x] `get_recent_changes` answers as before; its tests pass unchanged
+- [x] All five topics carry real data, and the lag of a test consumer stays level for 15 minutes
 
 **Verification:**
-- [ ] Unit tests move with the code
-- [ ] Integration test with S05
+- [x] Unit tests move with the code
+- [x] Integration test with S05
 
 **Depends on:** T37
 **Files:** `services/common/changes.py`, `services/change_publisher/`, `services/opsdata_mcp/backends/changes.py`
