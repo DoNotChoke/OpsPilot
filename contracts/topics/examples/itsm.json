@@ -1,0 +1,22 @@
+{
+  "key": "{\"id\":7}",
+  "message": {
+    "op": "u",
+    "before": {
+      "id": 7,
+      "name": "payment",
+      "owner": "team-a"
+    },
+    "after": {
+      "id": 7,
+      "name": "payment",
+      "owner": "team-b"
+    },
+    "source": {
+      "schema": "public",
+      "table": "services",
+      "ts_ms": 1798185600000
+    },
+    "ts_ms": 1798185600100
+  }
+}

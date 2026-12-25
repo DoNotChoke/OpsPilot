@@ -1,0 +1,107 @@
+# Retention is by size: a full disk would stop the broker. One more segment per partition can exist.
+# The numbers are for each partition; tests/test_topics.py adds them up.
+# Topics of ITSM come with Debezium (P2-09), features.service_window with Flink (P2-07).
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: otel.spans, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 3
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 536870912, segment.bytes: 67108864}   # 512 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: otel.logs, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 3
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 268435456, segment.bytes: 67108864}   # 256 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: otel.metrics, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 3
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 268435456, segment.bytes: 67108864}   # 256 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: k8s.events, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 1
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 67108864, segment.bytes: 16777216}   # 64 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: change.events, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 1
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 67108864, segment.bytes: 16777216}   # 64 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: alerts, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 1
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 67108864, segment.bytes: 16777216}   # 64 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: otel.spans.dlq, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 1
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 33554432, segment.bytes: 16777216}   # 32 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: otel.logs.dlq, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 1
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 33554432, segment.bytes: 16777216}   # 32 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: otel.metrics.dlq, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 1
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 33554432, segment.bytes: 16777216}   # 32 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: k8s.events.dlq, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 1
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 33554432, segment.bytes: 16777216}   # 32 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: change.events.dlq, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 1
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 33554432, segment.bytes: 16777216}   # 32 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: alerts.dlq, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 1
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 33554432, segment.bytes: 16777216}   # 32 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: itsm.dlq, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 1
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 33554432, segment.bytes: 16777216}   # 32 MiB

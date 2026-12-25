@@ -12,6 +12,7 @@ spec:
     - https://grafana-community.github.io/helm-charts
     - https://open-telemetry.github.io/opentelemetry-helm-charts
     - https://charts.chaos-mesh.org
+    - https://strimzi.io/charts/
     - cr.agentgateway.dev/charts   # OCI registry: no scheme
     - ghcr.io/kagent-dev/kagent/helm
   destinations:

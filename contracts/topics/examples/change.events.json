@@ -1,0 +1,9 @@
+{
+  "key": "opspilot-smoke",
+  "message": {
+    "ts": "2026-12-25T08:00:00Z",
+    "kind": "deploy",
+    "target": "opspilot-smoke",
+    "detail": "image 1.0 -> 1.1"
+  }
+}

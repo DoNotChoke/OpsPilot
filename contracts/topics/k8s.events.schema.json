@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KubernetesEvents",
+  "description": "Kubernetes events of the shop as OTLP logs in JSON. The body holds the event under `object`. Events of other namespaces, for example of chaos-mesh, would give the truth away.",
+  "type": "object",
+  "required": [
+    "resourceLogs"
+  ],
+  "properties": {
+    "resourceLogs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "resource",
+          "scopeLogs"
+        ],
+        "properties": {
+          "resource": {
+            "type": "object",
+            "required": [
+              "attributes"
+            ],
+            "properties": {
+              "attributes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/attribute"
+                },
+                "description": "Only the shop",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "value"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "k8s.namespace.name"
+                    },
+                    "value": {
+                      "type": "object",
+                      "required": [
+                        "stringValue"
+                      ],
+                      "properties": {
+                        "stringValue": {
+                          "const": "shop"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "scopeLogs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "logRecords"
+              ],
+              "properties": {
+                "logRecords": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "body"
+                    ],
+                    "properties": {
+                      "timeUnixNano": {
+                        "$ref": "#/$defs/nanos"
+                      },
+                      "observedTimeUnixNano": {
+                        "$ref": "#/$defs/nanos"
+                      },
+                      "severityText": {
+                        "type": "string"
+                      },
+                      "severityNumber": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 24
+                      },
+                      "body": {
+                        "type": "object",
+                        "required": [
+                          "kvlistValue"
+                        ],
+                        "properties": {
+                          "kvlistValue": {
+                            "type": "object",
+                            "required": [
+                              "values"
+                            ],
+                            "properties": {
+                              "values": {
+                                "type": "array",
+                                "contains": {
+                                  "type": "object",
+                                  "required": [
+                                    "key",
+                                    "value"
+                                  ],
+                                  "properties": {
+                                    "key": {
+                                      "const": "object"
+                                    },
+                                    "value": {
+                                      "type": "object",
+                                      "required": [
+                                        "kvlistValue"
+                                      ],
+                                      "properties": {}
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "attributes": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/attribute"
+                        }
+                      },
+                      "traceId": {
+                        "type": "string",
+                        "pattern": "^([0-9a-f]{32})?$"
+                      },
+                      "spanId": {
+                        "type": "string",
+                        "pattern": "^([0-9a-f]{16})?$"
+                      }
+                    },
+                    "anyOf": [
+                      {
+                        "required": [
+                          "timeUnixNano"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "observedTimeUnixNano"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "attribute": {
+      "type": "object",
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "object"
+        }
+      }
+    },
+    "nanos": {
+      "type": "string",
+      "pattern": "^[0-9]{1,20}$",
+      "description": "Nanoseconds since 1970, as text because JSON numbers lose digits"
+    }
+  }
+}

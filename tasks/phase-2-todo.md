@@ -34,14 +34,16 @@
 ## T36: Kafka with topics and contracts *(closes P2-01)*
 **Description:** Strimzi with one KRaft broker, the topics of PROJECT §7.1 as `KafkaTopic`, a JSON schema per topic, and `contracts/registry.json` that says which schema, key and dead-letter topic belong to a topic.
 
+*Code and unit tests are done; everything below needs the cluster, after the evals of Phase 1.*
+
 **Acceptance criteria:**
 - [ ] A script produces one valid message per topic and reads it back; an invalid one is refused by the contract check
 - [ ] The topics on the cluster and `registry.json` agree; a test compares them
-- [ ] Retention is limited by size, so that the disk cannot fill up
+- [x] Retention is limited by size, so that the disk cannot fill up
 - [ ] `make status` for `data` is within 12 GiB, and the real memory use is written down next to it
 
 **Verification:**
-- [ ] Contract tests
+- [x] Contract tests
 - [ ] Integration test: produce and consume from a pod
 
 **Depends on:** T35

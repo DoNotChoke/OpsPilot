@@ -1,0 +1,95 @@
+{
+  "key": "smoke",
+  "message": {
+    "resourceLogs": [
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "k8s.namespace.name",
+              "value": {
+                "stringValue": "shop"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "scope": {},
+            "logRecords": [
+              {
+                "observedTimeUnixNano": "1798185600000000000",
+                "body": {
+                  "kvlistValue": {
+                    "values": [
+                      {
+                        "key": "object",
+                        "value": {
+                          "kvlistValue": {
+                            "values": [
+                              {
+                                "key": "kind",
+                                "value": {
+                                  "stringValue": "Event"
+                                }
+                              },
+                              {
+                                "key": "type",
+                                "value": {
+                                  "stringValue": "Warning"
+                                }
+                              },
+                              {
+                                "key": "reason",
+                                "value": {
+                                  "stringValue": "BackOff"
+                                }
+                              },
+                              {
+                                "key": "message",
+                                "value": {
+                                  "stringValue": "Back-off pulling image"
+                                }
+                              },
+                              {
+                                "key": "involvedObject",
+                                "value": {
+                                  "kvlistValue": {
+                                    "values": [
+                                      {
+                                        "key": "kind",
+                                        "value": {
+                                          "stringValue": "Pod"
+                                        }
+                                      },
+                                      {
+                                        "key": "name",
+                                        "value": {
+                                          "stringValue": "opspilot-smoke"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "key": "type",
+                        "value": {
+                          "stringValue": "ADDED"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

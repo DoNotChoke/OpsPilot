@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChangeEvent",
+  "description": "One change of the shop, found by comparing snapshots (ADR 0010). The same fields as in get_recent_changes, and nothing about its cause.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ts",
+    "kind",
+    "target",
+    "detail"
+  ],
+  "properties": {
+    "ts": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{3})?Z$",
+      "description": "When it changed, UTC"
+    },
+    "kind": {
+      "enum": [
+        "deploy",
+        "config",
+        "flag",
+        "scale"
+      ],
+      "description": "deploy: another image or a restart; config: other settings of a Deployment; flag: a feature flag; scale: number of replicas"
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the service, or of the flag"
+    },
+    "detail": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What changed, old -> new"
+    }
+  }
+}

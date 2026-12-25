@@ -16,7 +16,7 @@ CLUSTER := opspilot
 KUBE_CONTEXT := kind-$(CLUSTER)
 
 .PHONY: help hooks check-arm64 fmt lint typecheck test test-int \
-	cluster-up cluster-down up down status build llm-smoke chaos chaos-stop eval port-forward grafana-password
+	cluster-up cluster-down up down status build llm-smoke kafka-smoke chaos chaos-stop eval port-forward grafana-password
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | sort | \
@@ -87,6 +87,9 @@ llm-smoke: ## Check the vLLM endpoint: chat + tool call (CALLS=10)
 
 build: ## Build a service for arm64 + amd64 and load it into kind (SVC=<name>)
 	uv run python scripts/build.py $(SVC) --cluster $(CLUSTER)
+
+kafka-smoke: ## Write one message per Kafka topic and read it back
+	uv run python -m scripts.kafka_smoke
 
 chaos: ## Inject one fault, wait, clean up, record truth (SCENARIO=S01 DURATION=10m)
 	@test -n "$(SCENARIO)" || { echo "usage: make chaos SCENARIO=S01 [DURATION=10m]"; exit 2; }

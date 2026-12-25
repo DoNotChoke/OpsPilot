@@ -1,0 +1,7 @@
+# Strimzi operator: watches only its own namespace, where the one Kafka cluster lives.
+leaderElection: {enable: false}   # one replica
+extraEnvs:
+  - {name: STRIMZI_POD_SECURITY_PROVIDER_CLASS, value: restricted}
+resources:
+  requests: {cpu: 50m, memory: 320Mi}
+  limits: {cpu: null, memory: 384Mi}

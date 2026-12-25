@@ -1,0 +1,36 @@
+{
+  "key": "smoke",
+  "message": {
+    "resourceLogs": [
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "opspilot-smoke"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "scope": {},
+            "logRecords": [
+              {
+                "timeUnixNano": "1798185600000000000",
+                "severityNumber": 9,
+                "severityText": "INFO",
+                "body": {
+                  "stringValue": "order 42 placed"
+                },
+                "traceId": "aaaaaaaabbbbbbbbccccccccdddddddd",
+                "spanId": "eee19b7ec3c1b174"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

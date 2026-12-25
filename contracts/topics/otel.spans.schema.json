@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Spans",
+  "description": "One OTLP export request in JSON (ADR 0007) with the spans of one trace. The collector leaves out empty fields.",
+  "type": "object",
+  "required": [
+    "resourceSpans"
+  ],
+  "properties": {
+    "resourceSpans": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "resource",
+          "scopeSpans"
+        ],
+        "properties": {
+          "resource": {
+            "type": "object",
+            "required": [
+              "attributes"
+            ],
+            "properties": {
+              "attributes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/attribute"
+                },
+                "description": "Must name the service",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "value"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "service.name"
+                    },
+                    "value": {
+                      "type": "object",
+                      "required": [
+                        "stringValue"
+                      ],
+                      "properties": {
+                        "stringValue": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "scopeSpans": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "spans"
+              ],
+              "properties": {
+                "spans": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "traceId",
+                      "spanId",
+                      "name",
+                      "startTimeUnixNano",
+                      "endTimeUnixNano"
+                    ],
+                    "properties": {
+                      "traceId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{32}$"
+                      },
+                      "spanId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{16}$"
+                      },
+                      "parentSpanId": {
+                        "type": "string",
+                        "pattern": "^([0-9a-f]{16})?$",
+                        "description": "Missing or empty for the first span of a trace"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 5,
+                        "description": "2 server, 3 client; missing if not set"
+                      },
+                      "startTimeUnixNano": {
+                        "$ref": "#/$defs/nanos"
+                      },
+                      "endTimeUnixNano": {
+                        "$ref": "#/$defs/nanos"
+                      },
+                      "attributes": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/attribute"
+                        }
+                      },
+                      "status": {
+                        "type": "object",
+                        "required": [],
+                        "properties": {
+                          "code": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2,
+                            "description": "2 is an error; missing if not set"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "attribute": {
+      "type": "object",
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "object"
+        }
+      }
+    },
+    "nanos": {
+      "type": "string",
+      "pattern": "^[0-9]{1,20}$",
+      "description": "Nanoseconds since 1970, as text because JSON numbers lose digits"
+    }
+  }
+}

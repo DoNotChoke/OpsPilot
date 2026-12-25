@@ -126,7 +126,16 @@ components:
     - name: smoke-agents
       namespace: kagent
       path: agents/smoke
-  data: []
+  data:
+    - name: strimzi
+      namespace: kafka
+      chartRepo: https://strimzi.io/charts/
+      chart: strimzi-kafka-operator
+      version: 1.4.0
+      valuesFile: infra/values/strimzi.yaml
+    - name: kafka
+      namespace: kafka
+      path: infra/k8s/kafka
   data-stream: []
   data-batch: []
   ml: []

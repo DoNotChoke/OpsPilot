@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ItsmChange",
+  "description": "A changed row of the ITSM database, as Debezium writes it without its schema part.",
+  "type": "object",
+  "required": [
+    "op",
+    "before",
+    "after",
+    "source"
+  ],
+  "properties": {
+    "op": {
+      "enum": [
+        "c",
+        "u",
+        "d",
+        "r"
+      ],
+      "description": "created, updated, deleted, or read in the first snapshot"
+    },
+    "before": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "after": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "schema",
+        "table",
+        "ts_ms"
+      ],
+      "properties": {
+        "schema": {
+          "const": "public"
+        },
+        "table": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ts_ms": {
+          "type": "integer",
+          "description": "When the row changed in the database"
+        }
+      }
+    },
+    "ts_ms": {
+      "type": "integer"
+    }
+  },
+  "if": {
+    "properties": {
+      "op": {
+        "const": "d"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "before": {
+        "type": "object",
+        "minProperties": 1
+      },
+      "after": {
+        "type": "null"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "after": {
+        "type": "object",
+        "minProperties": 1
+      }
+    }
+  }
+}

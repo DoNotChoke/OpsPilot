@@ -1,0 +1,12 @@
+{
+  "key": null,
+  "message": {
+    "topic": "otel.spans",
+    "partition": 0,
+    "offset": 41,
+    "job": "red_metrics",
+    "reason": "no traceId",
+    "failed_at": "2026-12-25T08:00:00Z",
+    "payload": "{}"
+  }
+}

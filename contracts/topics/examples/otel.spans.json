@@ -1,0 +1,48 @@
+{
+  "key": "aaaaaaaabbbbbbbbccccccccdddddddd",
+  "message": {
+    "resourceSpans": [
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "opspilot-smoke"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "opspilot"
+            },
+            "spans": [
+              {
+                "traceId": "aaaaaaaabbbbbbbbccccccccdddddddd",
+                "spanId": "eee19b7ec3c1b174",
+                "name": "GET /cart",
+                "kind": 2,
+                "startTimeUnixNano": "1798185600000000000",
+                "endTimeUnixNano": "1798185600025000000",
+                "attributes": [
+                  {
+                    "key": "http.response.status_code",
+                    "value": {
+                      "intValue": "500"
+                    }
+                  }
+                ],
+                "status": {
+                  "message": "cart is empty",
+                  "code": 2
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Metrics",
+  "description": "One OTLP export request in JSON (ADR 0007) with metrics. Those of containers and nodes have no service.name.",
+  "type": "object",
+  "required": [
+    "resourceMetrics"
+  ],
+  "properties": {
+    "resourceMetrics": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "resource",
+          "scopeMetrics"
+        ],
+        "properties": {
+          "resource": {
+            "type": "object",
+            "required": [
+              "attributes"
+            ],
+            "properties": {
+              "attributes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/attribute"
+                }
+              }
+            }
+          },
+          "scopeMetrics": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "metrics"
+              ],
+              "properties": {
+                "metrics": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "gauge": {
+                        "$ref": "#/$defs/points"
+                      },
+                      "sum": {
+                        "$ref": "#/$defs/points"
+                      },
+                      "histogram": {
+                        "$ref": "#/$defs/points"
+                      },
+                      "exponentialHistogram": {
+                        "$ref": "#/$defs/points"
+                      },
+                      "summary": {
+                        "$ref": "#/$defs/points"
+                      }
+                    },
+                    "anyOf": [
+                      {
+                        "required": [
+                          "gauge"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "sum"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "histogram"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "exponentialHistogram"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "summary"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "attribute": {
+      "type": "object",
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "object"
+        }
+      }
+    },
+    "nanos": {
+      "type": "string",
+      "pattern": "^[0-9]{1,20}$",
+      "description": "Nanoseconds since 1970, as text because JSON numbers lose digits"
+    },
+    "points": {
+      "type": "object",
+      "required": [
+        "dataPoints"
+      ],
+      "properties": {
+        "dataPoints": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "timeUnixNano"
+            ],
+            "properties": {
+              "timeUnixNano": {
+                "$ref": "#/$defs/nanos"
+              },
+              "attributes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/attribute"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

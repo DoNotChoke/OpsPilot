@@ -1,0 +1,37 @@
+{
+  "otel.spans": {
+    "schema": "topics/otel.spans.schema.json",
+    "key": "trace_id",
+    "dlq": "otel.spans.dlq"
+  },
+  "otel.logs": {
+    "schema": "topics/otel.logs.schema.json",
+    "key": "resource_hash",
+    "dlq": "otel.logs.dlq"
+  },
+  "otel.metrics": {
+    "schema": "topics/otel.metrics.schema.json",
+    "key": "resource_hash",
+    "dlq": "otel.metrics.dlq"
+  },
+  "k8s.events": {
+    "schema": "topics/k8s.events.schema.json",
+    "key": "resource_hash",
+    "dlq": "k8s.events.dlq"
+  },
+  "change.events": {
+    "schema": "topics/change.events.schema.json",
+    "key": "target",
+    "dlq": "change.events.dlq"
+  },
+  "alerts": {
+    "schema": "topics/alerts.schema.json",
+    "key": "fingerprint",
+    "dlq": "alerts.dlq"
+  },
+  "itsm.public.*": {
+    "schema": "topics/itsm.schema.json",
+    "key": "id",
+    "dlq": "itsm.dlq"
+  }
+}

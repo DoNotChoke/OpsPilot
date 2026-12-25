@@ -1,0 +1,38 @@
+{
+  "key": "smoke",
+  "message": {
+    "resourceMetrics": [
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "opspilot-smoke"
+              }
+            }
+          ]
+        },
+        "scopeMetrics": [
+          {
+            "scope": {},
+            "metrics": [
+              {
+                "name": "container.memory.working_set",
+                "unit": "By",
+                "gauge": {
+                  "dataPoints": [
+                    {
+                      "timeUnixNano": "1798185600000000000",
+                      "asInt": "52428800"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

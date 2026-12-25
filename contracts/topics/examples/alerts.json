@@ -1,0 +1,12 @@
+{
+  "key": "9e6cb83446ed532a",
+  "message": {
+    "fingerprint": "9e6cb83446ed532a",
+    "name": "ShopErrorRatioHigh",
+    "service": "opspilot-smoke",
+    "severity": "critical",
+    "summary": "20% of requests fail",
+    "starts_at": "2026-12-25T08:00:00Z",
+    "ends_at": null
+  }
+}

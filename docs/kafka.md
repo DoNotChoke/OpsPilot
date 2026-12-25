@@ -1,0 +1,40 @@
+# Kafka and topic contracts
+
+Kafka carries telemetry, changes and alerts from the cluster to Flink and Spark. It is part of the data profiles (ADR 0009). It only transports: what must stay is written to the lakehouse.
+
+> Not yet run on the cluster. The manifests are checked against the schemas of Strimzi 1.4.0 and by unit tests; the rest of P2-01 follows after the evals of Phase 1.
+
+```bash
+make up PROFILE=data    # Strimzi, one broker, all topics
+make kafka-smoke        # write one message per topic and read it back
+```
+Address inside the cluster: `events-kafka-bootstrap.kafka:9092`, without TLS or login.
+
+## Contracts
+| File | Content |
+|---|---|
+| `contracts/registry.json` | Schema, key and dead-letter topic of each topic. A name can end in `*` |
+| `contracts/topics/<topic>.schema.json` | What a message must look like |
+| `contracts/topics/examples/<topic>.json` | Key and message that fit; also what `make kafka-smoke` sends |
+| `scripts/topics.py` | `problems(topic, key, message)`: why a message breaks its contract |
+
+- `otel.*` and `k8s.events` are OTLP JSON (ADR 0007). The shape was taken from the pinned collector: 64-bit numbers are text, and empty fields are missing, for example `kind`, `severityNumber` or `status.code`.
+- These schemas allow unknown fields, since OTLP grows. Our own formats (`change.events`, `alerts`, `*.dlq`) do not. So nothing about an injected fault can slip into `change.events`.
+- `k8s.events` accepts only the namespace `shop`.
+- A key is part of the contract where consumers rely on it: `trace_id`, `target`, `fingerprint`.
+- `itsm.public.*` gets its topics with Debezium (P2-09), `features.service_window` its contract with Flink (P2-07).
+
+To add a topic: schema, example and registry entry, then the `KafkaTopic` and its `.dlq` in `infra/k8s/kafka/topics.yaml`, and a row in PROJECT §7.1. `tests/test_topics.py` fails if one is missing.
+
+## Settings
+| Setting | Local | EKS |
+|---|---|---|
+| Brokers | 1, also controller | 3 |
+| Replication / `min.insync.replicas` | 1 / 1 | 3 / 2 |
+| Retention | By size, at most about 4 GiB together on a 6 GiB volume; 7 days | By size and time |
+| Memory | Broker 1 GiB (heap 512 MiB), operator 320 MiB, topic operator 192 MiB | |
+
+- Topics are never created automatically.
+- `make down PROFILE=data` deletes the volume. A new cluster has a new id and could not use the old one. Changing between `data`, `data-stream` and `data-batch` keeps it.
+- Topics have no finalizers, because ArgoCD removes the operator at the same time and they would never go away.
+- Messages of `make kafka-smoke` stay in the topics. They name the service `opspilot-smoke`, so that jobs can leave them out.
