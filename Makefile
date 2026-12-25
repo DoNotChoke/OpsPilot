@@ -8,12 +8,12 @@ SCENARIO ?=
 DURATION ?= 10m
 SCENARIOS ?=
 RUNS ?= 1
+RESUME ?=
+MINUTES ?=
 CALLS ?= 1
 
 CLUSTER := opspilot
 KUBE_CONTEXT := kind-$(CLUSTER)
-
-todo = @echo "TODO: $(1) not implemented yet (task $(2))"
 
 .PHONY: help hooks check-arm64 fmt lint typecheck test test-int \
 	cluster-up cluster-down up down status build llm-smoke chaos chaos-stop eval port-forward grafana-password
@@ -95,5 +95,6 @@ chaos: ## Inject one fault, wait, clean up, record truth (SCENARIO=S01 DURATION=
 chaos-stop: ## Remove the active fault, for example after a crash
 	uv run python target/injector.py stop
 
-eval: ## Run the eval harness (SCENARIOS=S01,S02 RUNS=3)
-	$(call todo,eval SCENARIOS=$(SCENARIOS) RUNS=$(RUNS),P1-10)
+eval: ## Run the eval harness (SCENARIOS=S01..S10 RUNS=2, or RESUME=<ts>; MINUTES=100)
+	uv run python -m evals --scenarios "$(SCENARIOS)" --runs $(RUNS) \
+		$(if $(RESUME),--resume $(RESUME)) $(if $(MINUTES),--minutes $(MINUTES))

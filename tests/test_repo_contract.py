@@ -24,10 +24,6 @@ STANDARD_TARGETS = [
     "port-forward",
 ]
 
-TODO_TARGETS = [
-    ("eval", "P1-10"),
-]
-
 
 def run_make(*args: str) -> subprocess.CompletedProcess[str]:
     """Run make in the repo root and capture output."""
@@ -48,13 +44,11 @@ def test_help_lists_every_standard_target() -> None:
     assert set(STANDARD_TARGETS) <= listed
 
 
-@pytest.mark.parametrize(("target", "task_id"), TODO_TARGETS)
-def test_unimplemented_target_prints_todo_with_task_id(target: str, task_id: str) -> None:
-    """Placeholder targets exit 0 and name the task that will implement them."""
-    result = run_make(target)
-    assert result.returncode == 0
-    assert "TODO" in result.stdout
-    assert task_id in result.stdout
+def test_eval_without_scenarios_explains_usage() -> None:
+    """`make eval` alone must not start anything."""
+    result = run_make("eval")
+    assert result.returncode != 0
+    assert "available: S01" in result.stderr or "expected kind-opspilot" in result.stderr
 
 
 def test_chaos_without_a_scenario_explains_usage() -> None:

@@ -188,6 +188,17 @@
 - The approver reads the stored proposal, never what the agent claims.
 
 **Result so far:** every metric of PROJECT §8.2 with its number of runs, and the approver of §8.3. 51 tests; 14 limits were broken on purpose and the tests catch all of them. Two were missed at first and got a test. The runner, the reports and `make eval` are T33.
+
+**Plan for the runner (T33):**
+- The flow of one run is code on an interface; tests play the cluster, the clock and the agents. One class connects it to kind.
+- Incident, task and id come from `alert-bridge`. What the agents did comes from the kagent session and the event log of `action-mcp`, not from the final text (L13).
+- A pending approval is scored by the stored proposal; an answer without one by its JSON.
+- Three kinds of ends: scored, scored as a failure (no alert, hung, crashed agent), and not scored because the harness, the shop or the model was broken. Only the last kind is repeated on resume.
+- Every run is written to disk at once. `RESUME=<ts>` does what is missing, `MINUTES=` starts no new run after that time.
+- Start a run only when no alert fired for 150 s, orders succeed, no incident is open and the last change of the shop is 13 minutes old, so that no run sees the one before it.
+- After each run compare the Deployments and flags with a snapshot from the start and put back what an agent changed.
+- Record the anomaly scores of all services while the agents investigate, so that baseline (a) of P1-11 is judged on the same faults.
+
 **Docs:** docs/evals.md
 
 ## P1-06 rag-mcp — 2026-12-24 (T24, T25)

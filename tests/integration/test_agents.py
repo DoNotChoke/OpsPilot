@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
+from evals.a2a import answer_text, ask
 from evals.reports import report_in
 from evals.scorer import REPORT
 from target.injector import KindCluster, TruthStore, inject, load_scenario
-from tests.integration.a2a import answer_text, ask
 from tests.integration.incidents import incident_text, no_model, shop_alerts
 from tests.integration.support import eventually, kubectl_json, port_forward
 

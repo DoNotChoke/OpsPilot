@@ -9,7 +9,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from tests.integration.a2a import answer_text, ask
+from evals.a2a import answer_text, ask
 from tests.integration.support import KUBECTL, eventually, kubectl_json, port_forward, prom
 
 pytestmark = pytest.mark.integration

@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
+from evals.a2a import answer_text, ask
 from llm.client import Settings
 from llm.smoke import CASES, TOOL, problem
-from tests.integration.a2a import answer_text, ask
 from tests.integration.support import gateway_key, http, kubectl_json, port_forward
 
 pytestmark = pytest.mark.integration

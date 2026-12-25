@@ -16,13 +16,13 @@ from jsonschema import Draft202012Validator
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
+from evals.a2a import answer_text, ask
 from services.common.prometheus import Prometheus, expressions
 from services.opsdata_mcp.backends.prometheus import (
     PrometheusHealth,
     usual_value,
 )
 from target.injector import KindCluster, TruthStore, inject, load_scenario, with_variant
-from tests.integration.a2a import answer_text, ask
 from tests.integration.support import KUBECTL, eventually, http, kubectl_json, port_forward, prom
 
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("no_commander")]

@@ -5,6 +5,7 @@ import urllib.request
 import uuid
 from typing import Any
 
+TIMEOUT = 900  # an approved action is verified for minutes before the answer comes
 USER = "integration-test"
 
 
@@ -18,9 +19,10 @@ def call(
         json.dumps(body).encode(),
         {"Content-Type": "application/json", "X-User-Id": user},
     )
-    with urllib.request.urlopen(request, timeout=900) as response:
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
         answer = json.loads(response.read())
-    assert "error" not in answer, answer["error"]
+    if error := answer.get("error"):
+        raise RuntimeError(f"kagent refused {method}: {error}")
     task: dict[str, Any] = answer["result"]
     return task
 

@@ -9,10 +9,7 @@ from typing import Any
 
 import pytest
 
-from evals.reports import report_in
-from evals.scorer import REPORT
-from target.injector import KindCluster, TruthStore, inject, load_scenario
-from tests.integration.a2a import (
+from evals.a2a import (
     answer_text,
     ask,
     call,
@@ -22,6 +19,9 @@ from tests.integration.a2a import (
     results,
     send,
 )
+from evals.reports import report_in
+from evals.scorer import REPORT
+from target.injector import KindCluster, TruthStore, inject, load_scenario
 from tests.integration.incidents import calm, end_silences, no_model
 from tests.integration.support import KUBECTL, eventually, http, kubectl_json, port_forward
 

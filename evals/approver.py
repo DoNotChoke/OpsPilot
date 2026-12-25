@@ -15,6 +15,7 @@ class Stored(BaseModel):
 
     incident_id: str
     action: Any
+    risk: str = "high"
 
 
 class Decision(BaseModel):

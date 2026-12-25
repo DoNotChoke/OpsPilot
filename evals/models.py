@@ -44,6 +44,31 @@ class Run(Frozen):
     tokens: int | None = None
 
 
+class Suspect(Frozen):
+    """A service and how unusual it looked; the raw material of baseline (a)."""
+
+    service: str
+    score: float
+    signal: str | None = None
+
+
+class Attempt(Frozen):
+    """One run as it is stored. Without `run` it could not be scored, and `error` tells why."""
+
+    scenario_id: str
+    number: int
+    started: AwareDatetime
+    ended: AwareDatetime
+    run: Run | None = None
+    error: str | None = None
+    outcome: str = ""  # how the commander ended, or why it did not
+    reason: str = ""  # of the approver
+    incident_id: str | None = None
+    context_id: str | None = None
+    incidents: int = 0  # opened by this fault; more than 1 is a grouping error
+    baseline: list[Suspect] = []  # while the agents investigated
+
+
 class Score(Frozen):
     """One run compared with the truth. Missing or invalid answers are wrong answers."""
 

@@ -5,10 +5,10 @@ import urllib.request
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from evals.a2a import USER
 from llm.client import Settings
 from services.alert_bridge import grouping
 from services.alert_bridge.grouping import Alert
-from tests.integration.a2a import USER
 from tests.integration.support import http, prom
 
 
