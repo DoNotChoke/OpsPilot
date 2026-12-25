@@ -1,12 +1,14 @@
 """The shop's alerts as an incident, for tests with real faults and the real model."""
 
 import urllib.error
-from datetime import datetime
+import urllib.request
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from llm.client import Settings
 from services.alert_bridge import grouping
 from services.alert_bridge.grouping import Alert
+from tests.integration.a2a import USER
 from tests.integration.support import http
 
 
@@ -42,3 +44,27 @@ def incident_text(incident_id: str, alerts: list[dict[str, Any]]) -> str:
         for a in alerts
     ]
     return grouping.incident_text(incident_id, found)
+
+
+def silence(alertmanager: str, minutes: int) -> None:
+    """Keep the shop's alerts from alert-bridge; they are still listed as firing."""
+    now = datetime.now(UTC)
+    matcher = {"name": "alertname", "value": "Shop.+", "isRegex": True, "isEqual": True}
+    body = {
+        "matchers": [matcher],
+        "startsAt": now.isoformat(),
+        "endsAt": (now + timedelta(minutes=minutes)).isoformat(),
+        "createdBy": USER,
+        "comment": "tests that need no agents",
+    }
+    http(f"{alertmanager}/api/v2/silences", body)
+
+
+def end_silences(alertmanager: str, longer_than: int = 0) -> None:
+    """End the silences of tests that would last for more than some minutes."""
+    limit = datetime.now(UTC) + timedelta(minutes=longer_than)
+    for found in http(f"{alertmanager}/api/v2/silences"):
+        ours = found["createdBy"] == USER and found["status"]["state"] == "active"
+        if ours and datetime.fromisoformat(found["endsAt"]) > limit:
+            url = f"{alertmanager}/api/v2/silence/{found['id']}"
+            urllib.request.urlopen(urllib.request.Request(url, method="DELETE"), timeout=10).close()

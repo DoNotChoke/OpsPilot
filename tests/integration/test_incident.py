@@ -24,7 +24,7 @@ from tests.integration.a2a import (
     results,
     send,
 )
-from tests.integration.incidents import no_model, shop_alerts
+from tests.integration.incidents import end_silences, no_model, shop_alerts
 from tests.integration.support import KUBECTL, eventually, http, kubectl_json, port_forward
 
 pytestmark = pytest.mark.integration
@@ -98,6 +98,7 @@ def during_a_payment_failure(
     kagent = urls["kagent-controller"]
     eventually(lambda: not shop_alerts(urls["kps-alertmanager"]), timeout=300)
     eventually(quiet, timeout=300)
+    end_silences(urls["kps-alertmanager"])  # of other tests
     before, sessions_before = {found["id"] for found in incidents()}, sessions(kagent)
 
     def new() -> list[dict[str, Any]]:

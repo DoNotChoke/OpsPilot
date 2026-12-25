@@ -25,7 +25,7 @@ from target.injector import KindCluster, TruthStore, inject, load_scenario, with
 from tests.integration.a2a import answer_text, ask
 from tests.integration.support import KUBECTL, eventually, http, kubectl_json, port_forward, prom
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("no_commander")]
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = {

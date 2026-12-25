@@ -16,7 +16,7 @@ from tests.integration.a2a import answer_text, ask
 from tests.integration.incidents import incident_text, no_model, shop_alerts
 from tests.integration.support import eventually, kubectl_json, port_forward
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("no_commander")]
 
 INCIDENT = "inc-test-agents"
 TRIES, ENOUGH = 10, 8  # tasks/phase-1-todo.md, T28

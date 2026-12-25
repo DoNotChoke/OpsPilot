@@ -30,7 +30,7 @@ from tests.integration.support import (
     port_forward,
 )
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("no_commander")]
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = {

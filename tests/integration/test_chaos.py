@@ -15,7 +15,7 @@ import pytest
 from target.injector import CHAOS_NAMESPACE, KindCluster, TruthStore, inject, load_scenario
 from tests.integration.support import KUBECTL, eventually, http, kubectl_json, port_forward, prom
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("no_commander")]
 
 # Seconds that checkout waits for payment. payment's own spans do not include network delay.
 CALLS = 'traces_service_graph_request_client_seconds_{part}{{client="checkout",server="payment"}}'
