@@ -5,6 +5,7 @@ test_incident.py has a real fault with the real agents.
 
 import base64
 import re
+import sys
 import time
 import urllib.error
 import uuid
@@ -24,9 +25,16 @@ from tests.integration.support import eventually, gateway_key, http, kubectl_jso
 
 pytestmark = pytest.mark.integration
 
-START = datetime.now(UTC).replace(microsecond=0) - timedelta(minutes=4)
+START = datetime.now(UTC)  # set anew for each test
 CALLS = {("checkout", "payment"), ("frontend", "checkout")}
 AT_ONCE = timedelta(0)
+
+
+@pytest.fixture(autouse=True)
+def start(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Four minutes ago, counted from the test itself, however long the ones before it took."""
+    now = datetime.now(UTC).replace(microsecond=0)
+    monkeypatch.setattr(sys.modules[__name__], "START", now - timedelta(minutes=4))
 
 
 @pytest.fixture(scope="module")
