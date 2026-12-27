@@ -92,14 +92,14 @@
 **Description:** SeaweedFS (all in one, S3 on), Lakekeeper as REST catalog, a Postgres for the data profiles, and Trino. The first proof that these parts work together, so it comes before any pipeline.
 
 **Acceptance criteria:**
-- [ ] Trino creates a table in `lake`, inserts, updates one row and reads an older snapshot
-- [ ] Spark 4.1.4 reads and writes the same table
-- [ ] The data survives a restart of all four pods
-- [ ] Each part has its own key; keys are created by `make up` and are not in git
+- [x] Trino creates a table in `lake`, inserts, updates one row and reads an older snapshot
+- [x] Spark 4.1.4 reads and writes the same table
+- [x] The data survives a restart of all four pods
+- [x] Each part has its own key; keys are created by `make up` and are not in git
 
 **Verification:**
-- [ ] Integration test through Trino
-- [ ] Real memory use of each pod is recorded
+- [x] Integration test through Trino
+- [x] Real memory use of each pod is recorded
 
 **Depends on:** T35
 **Files:** `infra/k8s/lakehouse/`, `infra/argocd/apps/values.yaml`, `scripts/gitops.py`, `docs/lakehouse.md`

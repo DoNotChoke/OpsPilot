@@ -49,6 +49,8 @@ Exit code is `0` on success and `1` on any error: an unknown profile, the wrong 
 ## Changing between `agent` and the data profiles
 They do not fit into the VM together, so `make up` refuses the second one and names what to turn off (ADR 0009).
 
+`make down PROFILE=data` keeps the lakehouse (`docs/lakehouse.md`) and deletes what is in Kafka.
+
 `make down PROFILE=agent` keeps the volumes that belong to a StatefulSet, and deletes the others:
 
 | Data | After `make down PROFILE=agent` |
