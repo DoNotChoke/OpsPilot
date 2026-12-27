@@ -12,6 +12,7 @@ from scripts.gitops import (
     GATEWAY_CLIENTS,
     POSTGRES_ROLES,
     REPO_URL,
+    S3_CLIENTS,
     alert_bridge_secret,
     branch_push_problem,
     conflicting,
@@ -19,6 +20,7 @@ from scripts.gitops import (
     gateway_clients_secret,
     grafana_admin_secret,
     kagent_secrets,
+    lakekeeper_secret,
     load_includes,
     load_without,
     model_objects,
@@ -27,6 +29,8 @@ from scripts.gitops import (
     profile_chain,
     remediation_secret,
     root_application,
+    s3_client_secret,
+    s3_identities_secret,
     services_of,
     sync_operation,
     unsynced_manual_apps,
@@ -264,6 +268,16 @@ def test_pending_lists_unsynced_unhealthy_or_stale_apps() -> None:
     assert [line.split(":")[0] for line in pending] == ["a", "b", "c"]
 
 
+def test_pending_waits_for_jobs_that_run_after_the_sync() -> None:
+    """Synced + Healthy says nothing about a PostSync job, for example the lakehouse setup."""
+    running, failed = app("a", "Synced", "Healthy"), app("b", "Synced", "Healthy")
+    running["status"]["operationState"] = {"phase": "Running"}
+    failed["status"]["operationState"] = {"phase": "Failed"}
+    done = app("c", "Synced", "Healthy")
+    done["status"]["operationState"] = {"phase": "Succeeded"}
+    assert pending_apps([running, failed, done], "abc") == ["a: sync Running", "b: sync Failed"]
+
+
 def test_pending_skips_revision_check_without_a_sha() -> None:
     """When the origin commit is unknown only sync and health matter."""
     assert pending_apps([app("a", "Synced", "Healthy", revision="old")], None) == []
@@ -466,6 +480,47 @@ def test_each_postgres_role_gets_its_own_password() -> None:
     assert len(set(first.values())) == len(first)
     assert min(len(password) for password in first.values()) >= 24
     assert postgres_roles_secret(first)["stringData"] == first
+
+
+def test_the_lakehouse_has_a_postgres_of_its_own() -> None:
+    """Same form, other namespace and roles, so `make down` of one profile spares the other."""
+    secret = postgres_roles_secret({}, "lakehouse", ("lakekeeper",))
+    assert secret["metadata"]["namespace"] == "lakehouse"
+    assert set(secret["stringData"]) == {"postgres", "lakekeeper"}
+
+
+def test_each_s3_client_has_its_own_key_and_only_its_buckets() -> None:
+    """Keys are kept, so running pods stay valid; grants always follow the code."""
+    first = s3_identities_secret({})["stringData"]
+    found = json.loads(first["seaweedfs_s3_config"])["identities"]
+    assert [identity["name"] for identity in found] == list(S3_CLIENTS)
+    keys = [key["secretKey"] for identity in found for key in identity["credentials"]]
+    assert len(set(keys)) == len(S3_CLIENTS) and min(map(len, keys)) >= 32
+    for identity in found:
+        buckets = {action.partition(":")[2] for action in identity["actions"]}
+        assert buckets == set(S3_CLIENTS[identity["name"]])  # "" would mean every bucket
+        assert not any(action.startswith("Admin") for action in identity["actions"])
+    assert s3_identities_secret(first)["stringData"] == first
+
+
+def test_an_s3_client_reads_its_own_key_only() -> None:
+    """The names are those that every S3 library knows."""
+    config = s3_identities_secret({})["stringData"]["seaweedfs_s3_config"]
+    secret = s3_client_secret("trino", config)
+    assert secret["metadata"] == {"name": "s3-trino", "namespace": "lakehouse"}
+    [identity] = [i for i in json.loads(config)["identities"] if i["name"] == "trino"]
+    [key] = identity["credentials"]
+    assert secret["stringData"] == {
+        "AWS_ACCESS_KEY_ID": key["accessKey"],
+        "AWS_SECRET_ACCESS_KEY": key["secretKey"],
+    }
+
+
+def test_the_key_that_encrypts_stored_credentials_never_changes() -> None:
+    """With another one Lakekeeper could not read its own database."""
+    first = lakekeeper_secret({})["stringData"]
+    assert len(first["encryptionKey"]) >= 32
+    assert lakekeeper_secret(first)["stringData"] == first
 
 
 def test_kagent_gets_its_database_url_and_its_own_gateway_key() -> None:

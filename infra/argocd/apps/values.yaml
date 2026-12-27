@@ -142,6 +142,27 @@ components:
     - name: change-publisher
       namespace: opspilot
       path: services/change_publisher/chart
+    - name: seaweedfs
+      namespace: lakehouse
+      chartRepo: https://seaweedfs.github.io/seaweedfs/helm
+      chart: seaweedfs
+      version: 4.59.0
+      valuesFile: infra/values/seaweedfs.yaml
+    - name: lakekeeper
+      namespace: lakehouse
+      chartRepo: https://lakekeeper.github.io/lakekeeper-charts/
+      chart: lakekeeper
+      version: 0.16.0
+      valuesFile: infra/values/lakekeeper.yaml
+    - name: trino
+      namespace: lakehouse
+      chartRepo: https://trinodb.github.io/charts
+      chart: trino
+      version: 1.45.0
+      valuesFile: infra/values/trino.yaml
+    - name: lakehouse   # Postgres, network policies, and the job that connects the three above
+      namespace: lakehouse
+      path: infra/k8s/lakehouse
   data-stream: []
   data-batch: []
   ml: []

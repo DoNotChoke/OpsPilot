@@ -1,0 +1,31 @@
+# S3 storage in one pod: master, volume, filer and S3 gateway (ADR 0002).
+global: {seaweedfs: {createClusterRole: false}}   # it could create and delete pods anywhere
+master: {enabled: false}
+volume: {enabled: false, dataDirs: [{name: data, type: emptyDir, maxVolumes: 0}]}   # 0: as the disk allows
+filer: {enabled: false}
+allInOne:
+  enabled: true
+  s3:
+    enabled: true
+    enableAuth: true
+    existingConfigSecret: s3-identities   # one key per client, created by make up
+    lancePort: 0
+    createBuckets: [{name: lake}]
+    createBucketsHook: {resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 256Mi}}}
+  data:
+    type: persistentVolumeClaim
+    size: 20Gi
+    annotations: {argocd.argoproj.io/sync-options: Delete=false}   # make down keeps the data
+  extraEnvironmentVars: {GOMEMLIMIT: 640MiB}
+  podSecurityContext:
+    enabled: true
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile: {type: RuntimeDefault}
+  containerSecurityContext:
+    enabled: true
+    allowPrivilegeEscalation: false
+    capabilities: {drop: [ALL]}
+  resources: {requests: {cpu: 100m, memory: 384Mi}, limits: {cpu: null, memory: 768Mi}}

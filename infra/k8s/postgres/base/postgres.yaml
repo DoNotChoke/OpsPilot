@@ -1,4 +1,5 @@
-# Shared by kagent, rag-mcp, action-mcp and alert-bridge, each with its own database and role.
+# Used twice: for the agents (../) and for the lakehouse (../../lakehouse), each with its own data.
+# Every component gets its own database and role.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata: {name: postgres, labels: {app.kubernetes.io/name: postgres}}

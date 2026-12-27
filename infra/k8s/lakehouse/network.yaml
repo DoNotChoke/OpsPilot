@@ -1,0 +1,28 @@
+# Only the S3 port of SeaweedFS asks for a key. Its master, volume and filer ports would hand out
+# every file to anyone, so nobody but the chart's own bucket job reaches them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: seaweedfs}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/component: seaweedfs-all-in-one}}
+  policyTypes: [Ingress]
+  ingress:
+    - {ports: [{port: 8333}]}
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/component: bucket-hook}}}]
+---
+# Lakekeeper and Trino have no login: only pods of this namespace may use them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: lakekeeper}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: lakekeeper}}
+  policyTypes: [Ingress]
+  ingress: [{from: [{podSelector: {}}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: trino}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: trino}}
+  policyTypes: [Ingress]
+  ingress: [{from: [{podSelector: {}}]}]

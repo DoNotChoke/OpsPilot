@@ -1,0 +1,32 @@
+# One node that plans and works. On EKS: a coordinator and workers.
+image: {tag: "484"}
+server:
+  workers: 0
+  config: {query: {maxMemory: 400MB}}
+coordinator:
+  deployment: {strategy: {type: Recreate}}   # two would not fit
+  jvm:
+    maxHeapSize: 1G
+    gcMethod: {g1: {heapRegionSize: 8M}}   # with 32M, 1 GiB would have only 32 regions
+  config:
+    nodeScheduler: {includeCoordinator: true}
+    memory: {heapHeadroomPerNode: 256MB}
+    query: {maxMemoryPerNode: 400MB}
+  resources: {requests: {cpu: 200m, memory: 1536Mi}, limits: {memory: 2Gi}}
+env:
+  - {name: AWS_ACCESS_KEY_ID, valueFrom: {secretKeyRef: {name: s3-trino, key: AWS_ACCESS_KEY_ID}}}
+  - {name: AWS_SECRET_ACCESS_KEY, valueFrom: {secretKeyRef: {name: s3-trino, key: AWS_SECRET_ACCESS_KEY}}}
+catalogs:
+  tpch: null
+  tpcds: null
+  lake: |
+    connector.name=iceberg
+    iceberg.catalog.type=rest
+    iceberg.rest-catalog.uri=http://lakekeeper:8181/catalog
+    iceberg.rest-catalog.warehouse=lake
+    fs.s3.enabled=true
+    s3.endpoint=http://seaweedfs-all-in-one:8333
+    s3.region=local
+    s3.path-style-access=true
+    s3.aws-access-key=${ENV:AWS_ACCESS_KEY_ID}
+    s3.aws-secret-key=${ENV:AWS_SECRET_ACCESS_KEY}

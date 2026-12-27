@@ -10,6 +10,7 @@ import sys
 import time
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -26,6 +27,10 @@ FINALIZER = "resources-finalizer.argocd.argoproj.io"
 GATEWAY_CLIENTS = ("kagent", "remediation-agent", "alert-bridge", "evals", "test")
 # One database and role each in the shared Postgres (infra/k8s/postgres).
 POSTGRES_ROLES = ("kagent", "rag_mcp", "action_mcp", "alert_bridge")
+# The lakehouse has a Postgres of its own, and one S3 key per client with the buckets it may use.
+LAKEHOUSE = "lakehouse"
+LAKEHOUSE_ROLES = ("lakekeeper",)
+S3_CLIENTS = {"lakekeeper": ("lake",), "trino": ("lake",), "spark": ("lake",)}
 ARGOCD_CRDS = ["crd/applications.argoproj.io", "crd/appprojects.argoproj.io"]
 
 App = Mapping[str, Any]
@@ -153,6 +158,7 @@ def pending_apps(apps: Sequence[App], revision_sha: str | None) -> list[str]:
             if res.get("kind") == "Application" and res["name"] not in names:
                 pending.append(f"{res['name']}: not created")
         status = app.get("status", {})
+        phase = status.get("operationState", {}).get("phase", "Succeeded")
         sync = status.get("sync", {}).get("status", "Unknown")
         health = status.get("health", {}).get("status", "Unknown")
         deployed = status.get("sync", {})
@@ -161,6 +167,8 @@ def pending_apps(apps: Sequence[App], revision_sha: str | None) -> list[str]:
         if sync != "Synced" or health != "Healthy" or stale:
             note = " (old revision)" if stale and sync == "Synced" else ""
             pending.append(f"{app['metadata']['name']}: {sync}/{health}{note}")
+        elif phase != "Succeeded":  # a job after the sync still runs, or failed
+            pending.append(f"{app['metadata']['name']}: sync {phase}")
     return pending
 
 
@@ -208,14 +216,62 @@ def gateway_clients_secret(existing: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
-def postgres_roles_secret(existing: Mapping[str, str]) -> dict[str, Any]:
+def postgres_roles_secret(
+    existing: Mapping[str, str], namespace: str = "postgres", roles: Sequence[str] = POSTGRES_ROLES
+) -> dict[str, Any]:
     """Build the Secret with a password per Postgres role, keeping the ones that exist."""
-    roles = ("postgres", *POSTGRES_ROLES)
+    roles = ("postgres", *roles)
     return {
         "apiVersion": "v1",
         "kind": "Secret",
-        "metadata": {"name": "postgres-roles", "namespace": "postgres"},
+        "metadata": {"name": "postgres-roles", "namespace": namespace},
         "stringData": {role: existing.get(role) or secrets.token_urlsafe(24) for role in roles},
+    }
+
+
+def s3_identities_secret(existing: Mapping[str, str]) -> dict[str, Any]:
+    """Build SeaweedFS's list of clients: keys that exist are kept, grants follow S3_CLIENTS."""
+    before = json.loads(existing.get("seaweedfs_s3_config", '{"identities": []}'))["identities"]
+    known = {identity["name"]: identity["credentials"] for identity in before}
+
+    def identity(name: str, buckets: Sequence[str]) -> dict[str, Any]:
+        """One client; an action without a bucket would hold for all of them."""
+        new = [{"accessKey": secrets.token_hex(10), "secretKey": secrets.token_urlsafe(30)}]
+        actions = [f"{act}:{b}" for b in buckets for act in ("Read", "Write", "List", "Tagging")]
+        return {"name": name, "credentials": known.get(name) or new, "actions": actions}
+
+    config = {"identities": [identity(name, buckets) for name, buckets in S3_CLIENTS.items()]}
+    return {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": "s3-identities", "namespace": LAKEHOUSE},
+        "stringData": {"seaweedfs_s3_config": json.dumps(config)},
+    }
+
+
+def s3_client_secret(
+    name: str, config: str, existing: Mapping[str, str] | None = None
+) -> dict[str, Any]:
+    """Build the Secret with the S3 key of one client; `config` decides, not what exists."""
+    [key] = next(i["credentials"] for i in json.loads(config)["identities"] if i["name"] == name)
+    return {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": f"s3-{name}", "namespace": LAKEHOUSE},
+        "stringData": {
+            "AWS_ACCESS_KEY_ID": key["accessKey"],
+            "AWS_SECRET_ACCESS_KEY": key["secretKey"],
+        },
+    }
+
+
+def lakekeeper_secret(existing: Mapping[str, str]) -> dict[str, Any]:
+    """Build the key that Lakekeeper encrypts the stored S3 key with; it must never change."""
+    return {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": "lakekeeper-encryption", "namespace": LAKEHOUSE},
+        "stringData": {"encryptionKey": existing.get("encryptionKey") or secrets.token_urlsafe(32)},
     }
 
 
@@ -394,6 +450,15 @@ def _ensure_agent_secrets(kubectl: list[str]) -> None:
     _replace_secret(kubectl, lambda _: bridge_key)
 
 
+def _ensure_lakehouse_secrets(kubectl: list[str]) -> None:
+    """Create or complete the Secrets of the lakehouse: Postgres, S3 clients, Lakekeeper."""
+    _replace_secret(kubectl, lambda old: postgres_roles_secret(old, LAKEHOUSE, LAKEHOUSE_ROLES))
+    _replace_secret(kubectl, lakekeeper_secret)
+    config = _replace_secret(kubectl, s3_identities_secret)["seaweedfs_s3_config"]
+    for name in S3_CLIENTS:
+        _replace_secret(kubectl, partial(s3_client_secret, name, config))
+
+
 def _connect_model(kubectl: list[str], settings: Settings) -> None:
     """Point the gateway at the model of .env, once ArgoCD has installed the gateway's CRDs."""
     objects = model_objects(settings.base_url, settings.api_key.get_secret_value(), settings.model)
@@ -468,6 +533,8 @@ def up(
         _ensure_grafana_secret(kubectl)
     if "agent" in chain:
         _ensure_agent_secrets(kubectl)
+    if "data" in chain:
+        _ensure_lakehouse_secrets(kubectl)
     if services := services_of(chain, ROOT / "infra/argocd/apps/values.yaml"):
         _run([sys.executable, str(ROOT / "scripts/build.py"), "--missing", *services])
     others = [name for name in _enabled(kubectl) if name not in chain]

@@ -1,6 +1,5 @@
+# For kagent, rag-mcp, action-mcp and alert-bridge.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: postgres
-resources: [postgres.yaml]
-configMapGenerator:
-  - {name: init, files: [roles.sh]}
+resources: [base]

@@ -14,4 +14,6 @@ REVOKE CONNECT ON DATABASE :"role" FROM PUBLIC;
 \endif
 SQL
 done
-psql -U postgres -d rag_mcp -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS vector'
+if [ -f /run/roles/rag_mcp ]; then
+  psql -U postgres -d rag_mcp -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS vector'
+fi
