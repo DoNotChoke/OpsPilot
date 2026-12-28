@@ -140,6 +140,18 @@
 **Evidence:** docs/evidence/P2-03/
 **Notes / tech debt:** p99 of a service with 15 calls a minute is uncertain in the shop itself, so one day alone can miss the 10%. `kafka_lag` is invented (L18). `make generate` for 90 days takes about 10 minutes, most of it reading everything again. Features that count requests must divide by `scale` (T46, T47).
 
+## P2-05 Spark: bronze → silver — in progress (T43)
+**Plan:**
+- T43: one signal through all three layers first, to settle how jobs are written, tested, built and started.
+- A job is a function for one table and one day. It replaces that day in one step, so that running it again is harmless.
+- Bronze keeps the message as text; everything that can fail happens in silver.
+- Unit tests with a real Spark on this machine, with the generator's own files as input. On the cluster, compare with what the generator says it injected.
+- Spark may read the bucket `landing` but not write to it, and still not open the truth.
+
+**Result of T43:** of 22 September, 772,838 spans reach silver, and exactly the 7,760 injected duplicates are removed. A second run leaves all rows as they were. Three days through three tables take about 53 s in one pod. A plain Python count of a generated hour gives the same requests and p95 for every service and minute.
+**Evidence:** docs/evidence/P2-05/
+**Notes / tech debt:** 2.5 GiB were not enough for the pod, it has 3 now. Replaced files stay until T47 expires old versions. `make spark` does not notice changed code; run `make build SVC=spark` first.
+
 ## P2-04 SeaweedFS + Iceberg + Trino — 2026-12-28
 **Plan:**
 - T39: the four parts in one namespace `lakehouse`, from the pinned charts. The Postgres manifests become a base for two instances, so that `make down` of one profile spares the other.

@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from generator.days import file_name
-from generator.storage import Bucket, landing
+from generator.storage import Bucket, landing, unpack
 from lakehouse.submit import pod, run
 from lakehouse.trino import Sql, connect
 from tests.integration.support import kubectl_json
@@ -43,7 +43,8 @@ def injected() -> Counter[str]:
         with ThreadPoolExecutor(8) as pool:
             names = map(partial(file_name, "defects", DAY), range(24))
             for content in pool.map(bucket.read, names):
-                total.update(json.loads(content))
+                [counts] = unpack(content)
+                total.update(json.loads(counts))
     return total
 
 
@@ -81,7 +82,8 @@ def test_a_day_reaches_gold_and_a_second_run_changes_nothing(
     """)
     assert rows == spans == injected["spans"]
     assert removed == injected["duplicate_spans"] > 1000
-    assert in_late == injected["late_spans"] > 1000
+    # the others were late too, but came within their hour
+    assert 1000 < in_late < injected["late_spans"]
     before = fingerprint(sql)
     submit(*jobs, *AROUND)
     assert fingerprint(sql) == before

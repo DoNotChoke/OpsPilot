@@ -15,6 +15,7 @@ P0-02 pinned the Spark operator. Locally there are at most 10 GB of data and abo
 - No operator, no webhook, and no separate executor pods locally.
 - Shuffles stay inside one JVM. Skew is still visible in the times and sizes of tasks, but there is no network cost to measure before the EKS day.
 - Moving to Spark 4.3 waits for Iceberg.
+- Measured in T43: a pod needs 3 GiB, 1.5 of them heap. With 2.5 GiB it was killed while removing duplicates.
 
 ## Alternatives considered
 1. **Spark operator:** `SparkApplication` objects are nice to look at, but cost an extra controller and at least two pods per job.

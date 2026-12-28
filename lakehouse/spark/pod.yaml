@@ -16,13 +16,19 @@ spec:
     - name: spark
       image: spark-jobs:0.1.0
       imagePullPolicy: Never
-      args: ["--master=local[4]", --driver-memory=1536m, /app/lakehouse/spark/main.py]
+      # Java may use as much again outside its heap, for buffers, unless told otherwise
+      args:
+        - --master=local[4]
+        - --driver-memory=1536m
+        - --driver-java-options=-XX:MaxDirectMemorySize=512m
+        - /app/lakehouse/spark/main.py
       env:
         - {name: S3_ENDPOINT_URL, value: "http://seaweedfs-all-in-one:8333"}
         - {name: CATALOG_URL, value: "http://lakekeeper:8181/catalog"}
         - {name: AWS_REGION, value: local}
+        - {name: MALLOC_ARENA_MAX, value: "2"}
       envFrom: [{secretRef: {name: s3-spark}}]
-      resources: {requests: {cpu: "1", memory: 2560Mi}, limits: {memory: 2560Mi}}
+      resources: {requests: {cpu: "1", memory: 3Gi}, limits: {memory: 3Gi}}
       securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
       volumeMounts: [{name: tmp, mountPath: /tmp}]
   volumes: [{name: tmp, emptyDir: {sizeLimit: 10Gi}}]

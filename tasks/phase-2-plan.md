@@ -77,7 +77,7 @@ After T43, tables (T44–T47) and `red_metrics` (T48) are independent. T50 also 
 - [x] T42: defects, incidents with truth and a drift day → closes **P2-03** (M)
 
 ### Phase C — Lakehouse
-- [ ] T43: thin slice, spans from landing to a gold table in Trino (M)
+- [x] T43: thin slice, spans from landing to a gold table in Trino (M)
 - [ ] T44: all signals, from files and from Kafka (M)
 - [ ] T45: service history (SCD2) and skew → closes **P2-05** (M)
 - [ ] T46: facts and dependency edges (M)

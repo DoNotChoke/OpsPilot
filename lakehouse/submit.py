@@ -76,7 +76,10 @@ def run(manifest: Pod, show: Callable[[str], object] = print) -> int:
         # the log can break off before the end
         status = _wait(name, ENDED, manifest["spec"]["activeDeadlineSeconds"])
         [container] = status["containerStatuses"]
-        return int(container["state"]["terminated"]["exitCode"])
+        end = container["state"]["terminated"]
+        if end["exitCode"]:
+            show(f"the pod {name} ended with {end['exitCode']}: {end['reason']}")
+        return int(end["exitCode"])
     finally:
         _kubectl("delete", "pod", name, "--ignore-not-found")
 

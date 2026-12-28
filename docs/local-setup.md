@@ -14,6 +14,7 @@ OrbStack only uses RAM when needed; 16 GiB is a ceiling, not reserved upfront. I
 ## 2. Tool
 ```bash
 brew install kind kubectl helm gitleaks actionlint shellcheck argocd prometheus   # prometheus: for promtool
+brew install openjdk@21   # for the Spark tests, which find it without further settings
 uv python install 3.12 && uv sync && make hooks
 ```
 - **kubectl version skew:** OrbStack links its own kubectl (v1.33.9) into `/usr/local/bin`, which comes before Homebrew's on the default PATH. That is four minor versions behind the v1.37 cluster (outside the ±1 support window). Check with `which -a kubectl`; put `/opt/homebrew/bin` first in PATH to use the Homebrew v1.37 client.

@@ -173,14 +173,14 @@
 **Description:** One day of generated spans goes through `raw_spans`, `stg_spans` and `fact_service_minute`, and a query in Trino shows the RED values. It fixes how jobs are written, tested, built and started.
 
 **Acceptance criteria:**
-- [ ] Running a job twice for the same day changes nothing
-- [ ] No duplicate `span_id` in silver; the number removed equals the number the generator injected (`defects/` in the bucket `landing`)
-- [ ] `make spark JOB=... DAY=...` starts a job on the cluster; its image is built for both platforms
-- [ ] Tests run with a local Spark, without the cluster
+- [x] Running a job twice for the same day changes nothing
+- [x] No duplicate `span_id` in silver; the number removed equals the number the generator injected (`defects/` in the bucket `landing`)
+- [x] `make spark JOB=... DAY=...` starts a job on the cluster; its image is built for both platforms
+- [x] Tests run with a local Spark, without the cluster
 
 **Verification:**
-- [ ] Unit tests with small tables
-- [ ] Query in Trino, compared with the generator's report
+- [x] Unit tests with small tables
+- [x] Query in Trino, compared with the generator's report
 
 **Depends on:** T39, T41 (T42 for the duplicates)
 **Files:** `lakehouse/spark/`, `lakehouse/Dockerfile`, `Makefile`, tests

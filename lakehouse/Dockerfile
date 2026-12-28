@@ -22,6 +22,7 @@ ENV JAVA_HOME=/opt/java/openjdk SPARK_HOME=/opt/spark PYTHONPATH=/app HOME=/tmp 
 RUN useradd --uid 185 --home-dir /tmp --no-create-home spark
 WORKDIR /app
 COPY lakehouse/spark lakehouse/spark
+COPY lakehouse/spark/log4j2.properties /opt/spark/conf/
 USER 185
 ENTRYPOINT ["spark-submit"]
 CMD ["--version"]
