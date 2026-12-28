@@ -71,6 +71,14 @@ def test_the_truth_lies_in_a_bucket_of_its_own(setup: ModuleType) -> None:
     assert body["warehouse-name"] == body["storage-profile"]["bucket"] == "truth"
 
 
+def test_every_warehouse_has_a_bucket(setup: ModuleType) -> None:
+    """Named twice in the settings, because ArgoCD would not see a new bucket otherwise."""
+    seaweedfs = yaml.safe_load((ROOT / "infra/values/seaweedfs.yaml").read_text())["allInOne"]
+    buckets = [bucket["name"] for bucket in seaweedfs["s3"]["createBuckets"]]
+    assert set(setup.WAREHOUSES) <= set(buckets)
+    assert seaweedfs["annotations"]["opspilot.io/buckets"].split() == buckets
+
+
 def test_repeating_the_setup_only_renews_the_key(setup: ModuleType) -> None:
     """The job runs after every sync, and tables must survive that."""
     server = Lakekeeper(bootstrapped=True, warehouses=("other", "lake"))

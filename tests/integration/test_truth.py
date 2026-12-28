@@ -121,10 +121,11 @@ def test_nobody_gets_in_without_the_right_password(agents: Sql) -> None:
     """Nor by naming another user after the login, nor without HTTPS."""
     with client("agents") as web:
         as_admin = {"X-Trino-User": "admin"}
+        nobody = httpx2.Auth()  # sends nothing
         own = web.post("/v1/statement", content="SELECT 1")
         other = web.post("/v1/statement", content="SELECT 1", headers=as_admin)
         wrong = web.post("/v1/statement", content="SELECT 1", auth=("admin", "admin"))
-        without = web.post("/v1/statement", content="SELECT 1", headers=as_admin, auth=None)
+        without = web.post("/v1/statement", content="SELECT 1", headers=as_admin, auth=nobody)
         assert own.status_code == 200 and own.json()["stats"]
         assert wrong.status_code == without.status_code == 401
         refused = other.status_code == 403 or "Access Denied" in other.text
