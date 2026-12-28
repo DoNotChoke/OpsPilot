@@ -27,7 +27,7 @@ def main() -> int:
     parser.add_argument("--minutes", type=int, default=60, help="how long to measure")
     parser.add_argument("--until", type=datetime.fromisoformat, help="end of the measured time")
     parser.add_argument("--out", help="a folder instead of the bucket `landing`")
-    parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 3))
+    parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     args = parser.parse_args()
     if args.action == "measure":
         learn(args.minutes, args.until or datetime.now(UTC) - timedelta(minutes=1))

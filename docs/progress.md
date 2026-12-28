@@ -136,9 +136,9 @@
   - Truth goes from the plan straight to `truth.shop.fault_injections`, with the code of T40.
 
 **Result of T41:** 90 days in 6.4 GB and about 3 minutes. Over four weeks rate, p50 and p99 of all 14 services are within 5% of the measured hour (allowed: 10%). A day made alone gives the same bytes as in the full run.
-**Result of T42:** @@
+**Result of T42:** 270 incidents of ten types with truth, 694 changes, five kinds of defects and a slower `product-catalog` from 30 November, in 6.6 GB. All defect rates are within 1% of the configured ones, and a reader of the files finds exactly as many as were made. The clock of `quote` was 164 s wrong in the measured hour; corrected.
 **Evidence:** docs/evidence/P2-03/
-**Notes / tech debt:** p99 of a service with 15 calls a minute is uncertain in the shop itself, so one day alone can miss the 10%. Features that count requests must divide by `scale` (T46, T47).
+**Notes / tech debt:** p99 of a service with 15 calls a minute is uncertain in the shop itself, so one day alone can miss the 10%. `kafka_lag` is invented (L18). `make generate` for 90 days takes about 10 minutes, most of it reading everything again. Features that count requests must divide by `scale` (T46, T47).
 
 ## P2-04 SeaweedFS + Iceberg + Trino — 2026-12-28
 **Plan:**
