@@ -125,9 +125,9 @@
 ---
 
 ## Checkpoint A — the riskiest assumptions are settled
-- [ ] Every profile is within 12 GiB, also in real use of the VM
-- [ ] Five topics carry real data; SeaweedFS works with Iceberg, Spark and Trino
-- [ ] User review
+- [ ] Every profile is within 12 GiB, also in real use of the VM. `data`: 8.10 GiB requested, 7.6 of 15.7 used. Still open: `data-stream` and `data-batch` are estimates until Flink and Airflow run
+- [x] Five topics carry real data; SeaweedFS works with Iceberg, Spark and Trino
+- [x] User review (2026-12-28)
 
 ---
 
