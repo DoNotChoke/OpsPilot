@@ -78,6 +78,7 @@ class _Text:
         self.service, self.scope = template.service, _compact(template.scope)
         inner = _compact(template.fields)[1:-1]
         self.parts = PLACE.split("," + inner if inner else "")
+        self.is_json = False  # a log in the new format
 
     def fill(self, trace: Trace, number: int, moment: int) -> str:
         """The text for a span of this trace, or for a log that belongs to it."""
@@ -201,7 +202,9 @@ class Hour:
             story = self._story(shape, moment, speed, trouble)
             user = frozenset[str]().union(*(self._users[row[0]] for row in shape.spans))
             is_hot = bool(user) and popular.random() < share
-            self.done.update(user_requests=bool(user), hot_requests=is_hot)
+            # a request that failed early may never have reached a span with the user in it
+            seen = any(self._users[row[0]] for row in story.spans)
+            self.done.update(user_requests=seen, hot_requests=seen and is_hot)
             name = f"{rng.getrandbits(128):032x}"
             found.append(
                 Trace(story, name, moment, speed, spans, user if is_hot else frozenset(), hot)
@@ -259,7 +262,9 @@ class Hour:
 
     def _log_text(self, template: Template) -> _Text:
         """The text of a log in the format of this day."""
-        return _Text(defects.as_json(template) if self.new_logs else template)
+        text = _Text(changed := defects.as_json(template) if self.new_logs else template)
+        text.is_json = changed is not template
+        return text
 
     def _own_text(self, service: str, level: str, message: str) -> _Text:
         """A log that the shop did not write while it was measured."""
@@ -303,7 +308,7 @@ class Hour:
             batch = batches.setdefault((moment // (60 * SECOND), text.service), {})
             batch.setdefault((text.service, text.scope), []).append((moment, line))
             if text.service != defects.PROXY:
-                self.done.update(logs=1, json_logs=self.new_logs)
+                self.done.update(logs=1, json_logs=text.is_json)
         for key in sorted(batches):
             ordered = {place: [t for _, t in sorted(rows)] for place, rows in batches[key].items()}
             yield self._message("resourceLogs", "scopeLogs", "logRecords", ordered)

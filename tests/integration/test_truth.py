@@ -2,12 +2,13 @@
 
 import uuid
 from collections.abc import Iterator
+from datetime import date
 
 import httpx2
 import pytest
 
 from lakehouse.trino import QueryFailed, Sql, client, connect, forward, run
-from target.truth_sync import TABLE, sync
+from target.truth_sync import TABLE, replace, sync
 from tests.integration.support import kubectl_json, port_forward, s3_status
 
 pytestmark = pytest.mark.integration
@@ -66,6 +67,24 @@ def test_the_sync_adds_only_what_is_missing(admin: Sql) -> None:
         )
         same = [None, "2026-12-21T08:10:00.000000Z", ["none", "escalate"]]
         assert rows == [["inj-0001", *same, "it's slow"], ["inj-0002", *same, None]]
+    finally:
+        admin(f"DROP TABLE IF EXISTS {schema}.{TABLE}")
+        admin(f"DROP SCHEMA IF EXISTS {schema}")
+
+
+def test_generated_truth_is_replaced_and_real_truth_stays(admin: Sql) -> None:
+    """Only generated records of the days that were made again go away."""
+    schema = f"{TRUTH}_replace"
+    made = [
+        {**RECORD, "injection_id": f"gen-{n}", "t_start": f"2026-10-0{n}T23:59:59Z",
+         "t_end": f"2026-10-0{n + 1}T00:10:00Z"} for n in (1, 2, 3)
+    ]  # fmt: skip
+    again = {**made[1], "injection_id": "gen-2-new"}
+    try:
+        sync(admin, [{**made[1], "injection_id": "inj-9"}, *made], schema)
+        replace(admin, [again], "gen-", date(2026, 10, 2), date(2026, 10, 3), schema)
+        rows = admin(f"SELECT injection_id FROM {schema}.{TABLE} ORDER BY 1")
+        assert rows == [["gen-1"], ["gen-2-new"], ["gen-3"], ["inj-9"]]
     finally:
         admin(f"DROP TABLE IF EXISTS {schema}.{TABLE}")
         admin(f"DROP SCHEMA IF EXISTS {schema}")

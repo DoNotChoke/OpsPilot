@@ -73,16 +73,21 @@ def sync(sql: Sql, records: Sequence[dict[str, Any]], schema: str = SCHEMA) -> i
 
 
 def replace(
-    sql: Sql, records: Sequence[dict[str, Any]], prefix: str, first: date, end: date
+    sql: Sql,
+    records: Sequence[dict[str, Any]],
+    prefix: str,
+    first: date,
+    end: date,
+    schema: str = SCHEMA,
 ) -> None:
     """Put these records in the place of those with the same prefix that began in this time."""
-    sync(sql, [])
+    sync(sql, [], schema)
     sql(
-        f"DELETE FROM {SCHEMA}.{TABLE} WHERE injection_id LIKE '{prefix}%'"
+        f"DELETE FROM {schema}.{TABLE} WHERE injection_id LIKE '{prefix}%'"
         f" AND t_start >= TIMESTAMP '{first} 00:00:00 UTC'"
         f" AND t_start < TIMESTAMP '{end} 00:00:00 UTC'"
     )
-    sync(sql, records)
+    sync(sql, records, schema)
 
 
 def main() -> int:

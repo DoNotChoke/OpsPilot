@@ -74,7 +74,7 @@ After T43, tables (T44–T47) and `red_metrics` (T48) are independent. T50 also 
 
 ### Phase B — History
 - [x] T41: the generator makes healthy days that look like the shop (M)
-- [ ] T42: defects, incidents with truth and a drift day → closes **P2-03** (M)
+- [x] T42: defects, incidents with truth and a drift day → closes **P2-03** (M)
 
 ### Phase C — Lakehouse
 - [ ] T43: thin slice, spans from landing to a gold table in Trino (M)

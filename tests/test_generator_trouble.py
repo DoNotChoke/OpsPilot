@@ -375,10 +375,15 @@ def test_the_new_version_is_slower_for_good() -> None:
 def test_what_is_made_is_found_again(
     seed: int, twice: float, late: float, hot: float, wrong: float
 ) -> None:
-    """At any rate: a reader of the files counts exactly what the generator counted."""
+    """At any rate, also while something is broken: a reader of the files counts exactly what the
+    generator counted."""
     dirt = {"duplicate_spans": twice, "late_spans": late, "hot_user": hot, "skewed_hours": wrong}
-    config = clean(seed=seed, defects=Defects.model_validate(dirt))
-    made = generate_hour(shop(), config, Size(scale=0.05, metrics_seconds=3600), REAL.first_day, 12)
+    dirty = Defects.model_validate({**dirt, "json_logs_from": REAL.first_day})
+    config = clean(seed=seed, days=10, defects=dirty, incidents=REAL.incidents)
+    incident = next(i for i in plan(config).incidents if i.fault_type == "dependency_down")
+    begin = datetime.fromtimestamp(incident.start // 1_000_000_000, UTC)
+    size = Size(scale=0.05, metrics_seconds=3600)
+    made = generate_hour(shop(), config, size, begin.date(), begin.hour)
     parts = (made.lines["otel.spans"], made.late, made.lines["otel.logs"])
     found = defects.measure(*([json.loads(line) for line in lines] for lines in parts))
     assert +found == +made.defects
@@ -433,7 +438,9 @@ def test_logs_change_their_format_and_not_their_meaning() -> None:
                         text = entry["message"]
                     texts[n].append(text)
     assert sorted(texts[0]) == sorted(texts[1])
-    assert old.defects["json_logs"] == 0 < new.defects["json_logs"] == new.defects["logs"]
+    silent = texts[1].count("")  # `shipping` writes one kind of log without a text
+    assert old.defects["json_logs"] == 0 < new.defects["json_logs"]
+    assert new.defects["json_logs"] == new.defects["logs"] - silent
 
 
 def test_the_report_marks_a_rate_that_is_off() -> None:

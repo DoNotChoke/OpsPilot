@@ -154,14 +154,14 @@
 **Description:** Add duplicate and late spans, a change of the log format halfway, hot keys and clock skew at configured rates; incidents of all ten fault types with truth and changes; and one release that shifts the latency of a service for good.
 
 **Acceptance criteria:**
-- [ ] Measured defect rates are within 10% of the configured ones, and are written to a report
-- [ ] Incidents follow the topology: callers of the broken service suffer too; some changes are harmless and some faults come without a change, so that a change alone proves nothing
-- [ ] Truth goes to the truth bucket only; nothing in `landing` names an incident
-- [ ] `large` works for one day; the full 100 GB only run on EKS
+- [x] Measured defect rates are within 10% of the configured ones, and are written to a report
+- [x] Incidents follow the topology: callers of the broken service suffer too; some changes are harmless and some faults come without a change, so that a change alone proves nothing
+- [x] Truth goes to the truth bucket only; nothing in `landing` names an incident
+- [x] `large` works for one day; all of it (about 60 GB) only runs on EKS
 
 **Verification:**
-- [ ] Property tests for the rates
-- [ ] Report for 90 days in `docs/evidence/P2-03/`
+- [x] Property tests for the rates
+- [x] Report for 90 days in `docs/evidence/P2-03/`
 
 **Depends on:** T41, T40
 **Files:** `generator/defects.py`, `generator/incidents.py`, `generator/config.yaml`, `docs/generator.md`
@@ -174,7 +174,7 @@
 
 **Acceptance criteria:**
 - [ ] Running a job twice for the same day changes nothing
-- [ ] No duplicate `span_id` in silver; the number removed equals the number the generator injected
+- [ ] No duplicate `span_id` in silver; the number removed equals the number the generator injected (`defects/` in the bucket `landing`)
 - [ ] `make spark JOB=... DAY=...` starts a job on the cluster; its image is built for both platforms
 - [ ] Tests run with a local Spark, without the cluster
 

@@ -123,11 +123,11 @@
 
 > Plan and tasks: `tasks/phase-2-plan.md` and `tasks/phase-2-todo.md` (T35 to T55).
 
-## P2-03 Historical generator — started 2026-12-28 (T41)
+## P2-03 Historical generator — 2026-12-28 (T41, T42)
 **Plan:**
 - T41: measure one real hour from Kafka once, keep whole example traces with their logs, and make days from them. Whole traces keep the latencies of services related; T42 can slow down one call and everything above it follows.
 - Each hour has its own random numbers, from seed and date. So any day can be made alone, and hours side by side.
-- `small` makes 10% of the shop's requests, with the same latencies and shares. The full traffic would be about 140 GB in 90 days. The user approved this on 2026-12-28.
+- `small` makes 10% of the shop's requests, with the same latencies and shares. The full traffic would be about 60 GB in 90 days (140 was the first estimate; T42 measured one full day). The user approved this on 2026-12-28.
 - Files go to a new bucket `landing`, with an S3 key that opens nothing else.
 - T42: defects, incidents with truth, a drift day.
   - One plan for all days (`generator/incidents.py`), from the seed alone: when what breaks, which changes happen, and the release. Every hour looks up what concerns it, so hours stay independent.
@@ -136,6 +136,7 @@
   - Truth goes from the plan straight to `truth.shop.fault_injections`, with the code of T40.
 
 **Result of T41:** 90 days in 6.4 GB and about 3 minutes. Over four weeks rate, p50 and p99 of all 14 services are within 5% of the measured hour (allowed: 10%). A day made alone gives the same bytes as in the full run.
+**Result of T42:** @@
 **Evidence:** docs/evidence/P2-03/
 **Notes / tech debt:** p99 of a service with 15 calls a minute is uncertain in the shop itself, so one day alone can miss the 10%. Features that count requests must divide by `scale` (T46, T47).
 

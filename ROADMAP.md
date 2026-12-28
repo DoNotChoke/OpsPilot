@@ -181,9 +181,9 @@ gantt
 - **Work:** add `kafkaexporter` to the OTel Collector (spans, logs, metrics); the collector also reads the k8s events; a publisher that watches the shop writes `change.events` (ADR 0010); the format is OTLP JSON (ADR 0007).
 - **Acceptance:** all 5 topics carry real data; lag is stable.
 
-### [ ] P2-03 Historical generator
+### [x] P2-03 Historical generator
 - **Depends on:** P2-01
-- **Work:** `generator/` produces about 90 days of synthetic telemetry for the same topology as the shop, with profiles `small` (≤ 10 GB) and `large` (~100 GB, cloud only); injects defects at measurable rates: duplicate spans, late spans, a mid-period log format change (plaintext → JSON), hot keys, clock skew; synthetic incidents with truth; **one known drift day** (a v2 release of one service shifts the latency baseline); reports the actual defect rates.
+- **Work:** `generator/` produces about 90 days of synthetic telemetry for the same topology as the shop, with profiles `small` (≤ 10 GB) and `large` (~60 GB, cloud only); injects defects at measurable rates: duplicate spans, late spans, a mid-period log format change (plaintext → JSON), hot keys, clock skew; synthetic incidents with truth; **one known drift day** (a v2 release of one service shifts the latency baseline); reports the actual defect rates.
 - **Acceptance:** rerunning with the same seed yields the same data; reported defect rates match the config (within ±10%).
 
 ### [x] P2-04 SeaweedFS (S3) + Iceberg (Lakekeeper) + Trino
