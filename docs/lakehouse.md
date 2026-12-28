@@ -38,40 +38,66 @@ SELECT * FROM lake.probe.t FOR VERSION AS OF <snapshot_id>;
 ```
 ## Spark jobs
 ```bash
-make spark JOB="raw_spans stg_spans fact_service_minute" DAY=2026-09-21 DAYS=3    # 1 minute
+make spark JOB=raw_shop DAY=2026-12-28                          # everything new in Kafka
+make spark JOB="bronze silver gold" DAY=2026-11-02 DAYS=7       # generated days: about 45 s each
+make spark JOB="stg_logs" DAY=2026-12-28                        # one table
 make build SVC=spark    # after a change of the code; `make spark` only builds an image that is missing
 ```
-Every job fills one table for one day, and is named after it:
+A job fills one table for one day, and is named after it. `bronze`, `silver` and `gold` stand for all jobs of a layer.
 
 ```
-landing/otel.spans/day=…  ──raw_spans──►  bronze.raw_spans  ──stg_spans──►  silver.stg_spans  ──fact_service_minute──►  gold.fact_service_minute
-     files, .jsonl.gz                     one row per message               one row per span                           one row per service and minute
+Kafka (the shop) ────raw_shop───┐
+                                ├──► bronze.raw_* ──stg_*──► silver.stg_* ──► gold.fact_service_minute
+landing (generator) ──raw_*─────┘    one row per            │ one row per span,       per service
+                                     message                │ log, value, event       and minute
+                                                            └► bronze.dead_letters
 ```
 
-| Table | Rows | Day means |
-|---|---|---|
-| `bronze.raw_spans` | The message as text, the file it came from, the hour it arrived. Nothing is corrected, so silver can always be made again | Arrival |
-| `silver.stg_spans` | Columns with a meaning, attributes as a map. Each span once: the copy that came first. `copies` says how many there were | Start of the span |
-| `gold.fact_service_minute` | Rate, errors and duration (RED): `requests`, `errors`, `p50_ms`, `p95_ms`, `p99_ms`. Counts spans of kind `server` | Start of the span |
+| Topic | Bronze | Silver | One row per |
+|---|---|---|---|
+| `otel.spans` | `raw_spans` | `stg_spans` | Span; the same `trace_id` and `span_id` only once |
+| `otel.logs` | `raw_logs` | `stg_logs` | Log record, with `level`, `message` and `template_id` |
+| `otel.metrics` | `raw_metrics` | `stg_metrics` | Value of a gauge or sum. Times in s, sizes in By, shares in 1 |
+| `k8s.events` | `raw_k8s_events` | `stg_k8s_events` | State of a Kubernetes event |
+| `change.events` | `raw_changes` | `stg_changes` | Change |
 
-- **A job can always run again.** It replaces the day in its table in one step. Readers see the old day or the new one, never half of each.
-- **`stg_spans` needs the day after its own in bronze**, since late spans arrive up to an hour later. With several days, `make spark` therefore finishes a job for all days before it starts the next one. The last day lacks its latest spans until the following one is loaded.
-- **A message that is not OTLP stops `stg_spans`** and the error names the file. T44 sends such messages to a table of their own.
-- **RED is seen by the service that was called.** A call that never arrived, as in S03 or S09, is missing here. The view of the caller comes with `service_dependency_edge` (T46).
+`gold.fact_service_minute` has rate, errors and duration (RED) from the spans of kind `server`.
+
+### Rules for all jobs
+- **A job can always run again.** It replaces the day in its table in one step. Readers see the old day or the new one, never half of each. `raw_shop` adds instead, from the last offset in the table (ADR 0011).
+- **Bronze keeps messages as they came**, with `source` (`shop` or `generator`), `origin` (file or partition) and `arrived`. So silver can always be made again. The day of bronze is that of arrival, the day of silver that of the record itself.
+- **Silver needs the day after its own in bronze**, since late records arrive up to two hours later. With several days, `make spark` therefore finishes a job for all days before it starts the next one. The last day lacks its latest records until the following one is loaded.
+- **One parser for real and generated messages.** So a model cannot learn the difference.
+- **Each thing is there once**, the copy that came first. `copies` says how many there were. Logs, metrics and changes have no id, so there only whole messages that came twice are removed; two equal lines in one message are two.
+- **A message that breaks its contract does not stop a job.** It goes to `bronze.dead_letters` with the reason and is counted in the report. The check uses the files in `contracts/`, so after a change of a contract just run silver again.
+- **What the shop adds is no problem, what we change is.** OTLP may get new fields, and the jobs ignore them. `change.events` is our own format and allows no unknown field; change the contract first.
+- A table gets new columns when its job wants them (`ensure`). Old rows have NULL there.
+
+### Logs
+A service can write plain text or JSON; both end up in the same columns. The level comes from the number of OTLP, else from the word, else from the JSON: `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `unknown` (the access log of `frontend-proxy`). `template_id` is the function of `services/common/templates.py`, which `opsdata-mcp` uses too.
+
+### Good to know
+- RED is seen by the service that was called. A call that never arrived, as in S03 or S09, is missing here. The view of the caller comes with `service_dependency_edge` (T46).
 - Rates of generated days are those of the shop times `scale` (`docs/generator.md`).
+- Histograms of the shop are not in `stg_metrics`: durations come from the spans. They stay in bronze.
+- The service of a container metric is the name of its container. `kafka.consumer_group.lag` has none, only the attribute `group`.
+- Messages of `make kafka-smoke` are left out of silver.
 
 | File | Job |
 |---|---|
-| `lakehouse/spark/session.py` | Catalog and S3 settings; `replace` |
-| `lakehouse/spark/bronze.py`, `silver.py`, `gold.py` | One table each, and its columns |
+| `lakehouse/spark/session.py` | Catalog and S3 settings; `ensure`, `replace` |
+| `lakehouse/spark/bronze.py` | Files and Kafka to bronze |
+| `lakehouse/spark/contract.py` | Checks a message against its contract |
+| `lakehouse/spark/silver.py` | One function per topic, and `stage`, which all share |
+| `lakehouse/spark/gold.py` | `fact_service_minute` |
 | `lakehouse/spark/main.py` | What `spark-submit` runs. Prints a line of JSON per job and day |
 | `lakehouse/spark/pod.yaml` | The pod: image and version, memory, S3 key |
 | `lakehouse/submit.py` | `make spark`: creates the pod, shows its log, removes it, returns its exit code |
-| `lakehouse/Dockerfile` | Python 3.12 with Java and Spark from the official image and five libraries, checked by sha256 |
+| `lakehouse/Dockerfile` | Python 3.12 with Java and Spark from the official image and the libraries, checked by sha256 |
 
-No job knows where Spark runs, so on EKS the same image can work with several pods. A new job is a function `(spark, day) -> counts`, listed in `JOBS` of `main.py`.
+No job knows where Spark runs, so on EKS the same image can work with several pods. A new job is a function `(spark, day) -> counts`, listed in `main.py`; a new topic is an entry in `RAW` and `STAGES`.
 
-Tests in `tests/spark` run on this machine with a lakehouse in a folder. They need Java (`brew install openjdk@21`) and, the first time, Maven for the Iceberg library (48 MB, kept in `~/.cache/opspilot`). `tests/integration/test_spark_on_cluster.py` runs the jobs in the cluster and compares them with what the generator reports.
+Tests in `tests/spark` run on this machine with a lakehouse in a folder. They need Java (`brew install openjdk@21`) and, the first time, Maven for the Iceberg library (48 MB, kept in `~/.cache/opspilot`). `tests/integration/test_spark_on_cluster.py` runs the jobs in the cluster and compares them with the generator, with Kafka and with Loki.
 
 `make down PROFILE=data` keeps the tables: the volumes of SeaweedFS and Postgres and the Secrets stay, and the next `make up` finds them. To start from nothing, delete the namespace `lakehouse`.
 
@@ -119,6 +145,8 @@ A new schema in `lake` is hidden from agents until somebody adds it to the rules
 | Spark | One pod with 4 threads and 3 GiB | Driver and executors, same image |
 
 ## Limitations
+- `make down PROFILE=data` deletes what is only in Kafka. Run `raw_shop` before.
+- A record that arrives more than two hours before or after its own day is left out of silver, without a message.
 - One `make spark` at a time: two pods would need more memory than profile `data` has left (8.1 of 12 GiB are taken, a job needs 3).
 - A run leaves the files of the replaced day behind, as part of the older version of the table. Nothing removes them yet (about 100 MB per day and run). Airflow gets a job for it (T47).
 - SeaweedFS reads its clients only when it starts, so `make up` restarts it after a change of `S3_CLIENTS`.

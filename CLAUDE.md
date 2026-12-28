@@ -43,7 +43,7 @@ make chaos SCENARIO=S01 [DURATION=10m] # inject 1 scenario, wait, clean up (reco
 make chaos-stop                       # remove a fault left behind by a crash
 make truth-sync                       # copy finished truth records to the lakehouse (profile data)
 make generate [DAYS=90]                # synthetic history into the bucket landing (profile data)
-make spark JOB="..." DAY=... [DAYS=3]  # run Spark jobs in a pod, one after the other (profile data)
+make spark JOB="..." DAY=... [DAYS=3]  # Spark jobs in a pod: raw_shop, bronze, silver, gold (profile data)
 make eval SCENARIOS=S01,S02 [RUNS=3]  # run the harness, output to evals/reports/<ts>/
 make port-forward                     # Grafana, kagent UI, Langfuse (if self-hosted), ArgoCD
 ```

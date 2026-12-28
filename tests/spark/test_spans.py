@@ -11,15 +11,14 @@ from typing import Any
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from pyspark.errors import PySparkException
 from pyspark.sql import Row, SparkSession
 
 from generator.days import late_name, make_hour, read_hour
 from generator.profile import percentile
 from lakehouse.spark import main
-from lakehouse.spark.bronze import RAW_SPANS, raw_spans
+from lakehouse.spark.bronze import RAW, raw
 from lakehouse.spark.gold import FACT_SERVICE_MINUTE, fact_service_minute, service_minutes
-from lakehouse.spark.silver import STG_SPANS, once, spans, stg_spans
+from lakehouse.spark.silver import STG_SPANS, spans, stage
 
 DAY = date(2026, 10, 1)
 NOON = datetime(2026, 10, 1, 12, tzinfo=UTC)
@@ -122,18 +121,11 @@ def test_a_span_becomes_columns(spark: SparkSession) -> None:
     assert second.attributes == {} and second.status_message is None
 
 
-@pytest.mark.parametrize("text", ["no json", "{}", '{"resourceLogs": []}', '{"resourceSpans": []}'])
-def test_a_message_without_spans_stops_the_job(spark: SparkSession, text: str) -> None:
-    """It must not vanish; the error names the file."""
-    with pytest.raises(PySparkException, match=r"not a message with spans: day=1/x\.gz"):
-        spans(arrived(spark, (text, "day=1/x.gz", NOON))).collect()
-
-
 def test_the_first_copy_of_a_span_stays(spark: SparkSession) -> None:
     """Also if the copy is in another file. The same span id in another trace is another span."""
     later = NOON + timedelta(hours=1)
     other = {**span(1), "traceId": "f" * 32}
-    rows = once(
+    rows = (
         spans(
             arrived(
                 spark,
@@ -158,7 +150,7 @@ def test_nothing_is_lost_and_nothing_stays_twice(
     """For any number of copies in any order."""
     lines = [message(span(n)) for n, count in enumerate(copies) for _ in range(count)]
     order.shuffle(lines)
-    rows = once(spans(arrived(spark, *((line, "f", NOON) for line in lines)))).collect()
+    rows = spans(arrived(spark, *((line, "f", NOON) for line in lines))).collect()
     assert {int(row.span_id, 16): row.copies for row in rows} == dict(enumerate(copies))
 
 
@@ -197,11 +189,11 @@ def test_spans_belong_to_the_day_on_which_they_began(spark: SparkSession, tmp_pa
     )
     store(tmp_path, "day=2026-10-02/hour=00", message(span(5, before + timedelta(seconds=2))))
     for n in range(-1, 2):
-        raw_spans(spark, DAY + timedelta(days=n), str(tmp_path))
-    assert stg_spans(spark, DAY) == {"spans": 2, "duplicates_removed": 1}
+        raw(spark, DAY + timedelta(days=n), "otel.spans", str(tmp_path))
+    assert stage(spark, DAY, STG_SPANS) == {"rows": 2, "duplicates_removed": 1, "dead_letters": 0}
     rows = spark.table(STG_SPANS).where(f"day = DATE'{DAY}'").collect()
     assert {int(row.span_id, 16) for row in rows} == {2, 4}
-    assert stg_spans(spark, DAY + timedelta(days=1))["spans"] == 2
+    assert stage(spark, DAY + timedelta(days=1), STG_SPANS)["rows"] == 2
 
 
 def test_a_second_run_changes_nothing_and_a_smaller_day_leaves_no_rest(
@@ -222,11 +214,11 @@ def test_a_second_run_changes_nothing_and_a_smaller_day_leaves_no_rest(
     def everything() -> list[list[Row]]:
         """Run all jobs for both days and return the three tables."""
         for each in (day, other):
-            raw_spans(spark, each, str(tmp_path))
-            stg_spans(spark, each)
+            raw(spark, each, "otel.spans", str(tmp_path))
+            stage(spark, each, STG_SPANS)
             fact_service_minute(spark, each)
         return [
-            content(spark, RAW_SPANS, "ingested_at"),
+            content(spark, RAW["otel.spans"], "ingested_at"),
             content(spark, STG_SPANS),
             content(spark, FACT_SERVICE_MINUTE),
         ]
@@ -235,7 +227,7 @@ def test_a_second_run_changes_nothing_and_a_smaller_day_leaves_no_rest(
     assert all(first) and everything() == first
     store(tmp_path, f"day={day}/hour=12", message(span(1, noon)))
     everything()
-    left = spark.table(STG_SPANS).where(f"day >= DATE'{day}'").collect()
+    left = spark.table(STG_SPANS).where(f"day IN ('{day}', '{other}')").collect()
     assert {int(row.span_id, 16) for row in left} == {1, 9}
 
 
@@ -244,11 +236,11 @@ def test_an_hour_of_the_generator(spark: SparkSession, tmp_path: Path) -> None:
     slot = (date(2026, 9, 28), 12)
     make_hour((str(tmp_path),), "small", slot)
     assert (tmp_path / late_name(*slot)).exists()
-    raw_spans(spark, slot[0], str(tmp_path))
-    found = stg_spans(spark, slot[0])
+    raw(spark, slot[0], "otel.spans", str(tmp_path))
+    found = stage(spark, slot[0], STG_SPANS)
     made = read_hour((str(tmp_path),), slot).made
     assert found["duplicates_removed"] == made["duplicate_spans"] > 100
-    assert found["spans"] == made["spans"]
+    assert found["rows"] == made["spans"]
     total = fact_service_minute(spark, slot[0])
     durations = plain_count(tmp_path)
     assert total["requests"] == sum(len(values) for values in durations.values()) > 1000

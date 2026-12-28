@@ -290,8 +290,8 @@ The injector writes JSONL to `data/truth/`; `make truth-sync` copies it to the I
 ```
 
 ### 7.3 Lakehouse (Iceberg)
-- **Bronze:** `raw_spans`, `raw_logs`, `raw_metrics`, `raw_k8s_events`, `raw_changes`, `raw_itsm_*`
-- **Silver:** `stg_spans` (dedup by `span_id`), `stg_logs` (+ `template_id`), `stg_metrics` (normalized units), `dim_service` (SCD2)
+- **Bronze:** `raw_spans`, `raw_logs`, `raw_metrics`, `raw_k8s_events`, `raw_changes`, `raw_itsm_*`, `dead_letters` (messages that break their contract)
+- **Silver:** `stg_spans` (dedup by `span_id`), `stg_logs` (+ `template_id`), `stg_metrics` (normalized units), `stg_k8s_events`, `stg_changes`, `dim_service` (SCD2)
 - **Gold:** `fact_service_minute`, `fact_incident`, `fact_deployment`, `fact_alert`, `service_dependency_edge`, `dim_team`, `dim_fault_type`
 - **Features:** `feat_service_window` (5m/15m/1h), `feat_incident_candidate`
 

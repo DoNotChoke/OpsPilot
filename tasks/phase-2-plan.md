@@ -30,7 +30,7 @@ Items marked **[accepted]** changed PROJECT.md or ROADMAP.md (ADR 0007 to 0010).
 - **[accepted] Lineage.** Recommended: the official Marquez image under emulation, only while lineage is checked. Alternatives: build it for arm64 ourselves, or a third-party arm64 image. If it does not run, build it.
 - **OTLP as JSON on Kafka** (ADR). Larger than protobuf, but Spark and Flink SQL can read it without generated code. The shop makes about 33 KB of spans per second.
 - **One raw format.** The generator writes the same OTLP JSON that the collector writes to Kafka. One parser serves both. A column `source` (`shop`, `generator`) tells them apart.
-- **Spark reads Kafka itself**, as a stream that stops when it has caught up (`availableNow`). So bronze needs no extra component, and Flink stays independent of it. That independence makes the comparison of the two meaningful.
+- **Spark reads Kafka itself**, up to the newest message, and goes on there the next time (ADR 0011; the first idea was a stream with `availableNow`). So bronze needs no extra component, and Flink stays independent of it. That independence makes the comparison of the two meaningful.
 - **The truth gets its own bucket, S3 key and Iceberg namespace.** Trino has a user for agents that cannot see it, tested in the task that creates it. The injector keeps writing its local file, because evals run in profile `agent` without the lakehouse; a copy goes to the bucket.
 - **A Postgres of its own** for the data profiles (Lakekeeper, Airflow, ITSM), so that `make down` of one profile never touches the other, and only this one needs logical replication.
 - **Great Expectations checks through Trino**, which it supports directly. So it does not depend on the Spark version.
@@ -78,7 +78,7 @@ After T43, tables (T44–T47) and `red_metrics` (T48) are independent. T50 also 
 
 ### Phase C — Lakehouse
 - [x] T43: thin slice, spans from landing to a gold table in Trino (M)
-- [ ] T44: all signals, from files and from Kafka (M)
+- [x] T44: all signals, from files and from Kafka (M)
 - [ ] T45: service history (SCD2) and skew → closes **P2-05** (M)
 - [ ] T46: facts and dependency edges (M)
 - [ ] T47: features and labels without a look into the future → closes **P2-06** (M)

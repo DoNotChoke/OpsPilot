@@ -1,7 +1,6 @@
 """Log search in Loki, grouped by template."""
 
 import asyncio
-import hashlib
 import json
 import re
 import time
@@ -9,6 +8,7 @@ from collections.abc import Iterable
 from typing import NamedTuple
 
 from services.common.http import HttpSource
+from services.common.templates import template_id
 from services.opsdata_mcp.backends.base import LogGroup, LogSearch, iso, span_of
 
 SERIOUS = "critical|error|fatal|warn"
@@ -36,12 +36,6 @@ def logql(service: str, query: str | None, serious: bool) -> str:
     text = f" |~ {quoted(query)}" if query else ""
     levels = f'| detected_level{"=~" if serious else "!~"}"{SERIOUS}"'
     return f'{{service_name="{service}"}}{text} {levels} | keep detected_level'
-
-
-def template_id(message: str) -> str:
-    """Same for messages that differ only in words with a digit."""
-    template = re.sub(r"\S*\d\S*(\s+\S*\d\S*)*", "<*>", message)
-    return hashlib.sha256(template.encode()).hexdigest()[:8]
 
 
 def group(lines: Iterable[Line], limit: int) -> list[LogGroup]:

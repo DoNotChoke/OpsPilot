@@ -7,7 +7,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from services.opsdata_mcp.backends.loki import Line, group, logql, template_id
+from services.common.templates import template_id
+from services.opsdata_mcp.backends.loki import Line, group, logql
 
 LITERAL = re.compile(r'"(?:[^"\\\n]|\\.)*"')
 

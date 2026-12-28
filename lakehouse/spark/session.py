@@ -5,6 +5,7 @@ from collections.abc import Mapping
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
+from pyspark.sql.types import StructType
 
 CATALOG = "lake"
 LANDING = "s3a://landing"
@@ -19,6 +20,7 @@ def always() -> dict[str, str]:
         "spark.sql.mapKeyDedupPolicy": "LAST_WIN",  # a span may name an attribute twice
         "spark.sql.shuffle.partitions": "8",  # one machine, and a day has a few hundred MB
         "spark.ui.enabled": "false",
+        "spark.sql.execution.pythonUDF.arrow.enabled": "false",  # needs a large library
     }
 
 
@@ -47,6 +49,22 @@ def start(settings: Mapping[str, str] | None = None) -> SparkSession:
     }.items():
         builder = builder.config(key, value)
     return builder.getOrCreate()
+
+
+def ensure(spark: SparkSession, table: str, columns: str, partitions: str) -> None:
+    """Create a table if it is not there yet, and add columns that came later."""
+    spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {table.rpartition('.')[0]}")
+    spark.sql(f"""
+        CREATE TABLE IF NOT EXISTS {table} ({columns}) USING iceberg PARTITIONED BY ({partitions})
+        TBLPROPERTIES ('write.distribution-mode' = 'none')
+    """)
+    known = set(spark.table(table).columns)
+    wanted = StructType.fromDDL(columns)
+    assert isinstance(wanted, StructType)
+    for field in wanted.fields:
+        if field.name not in known:
+            kind = field.dataType.simpleString()
+            spark.sql(f"ALTER TABLE {table} ADD COLUMN {field.name} {kind}")
 
 
 def replace(rows: DataFrame, table: str, **partition: str) -> None:

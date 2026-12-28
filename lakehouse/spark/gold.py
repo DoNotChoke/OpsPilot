@@ -5,26 +5,18 @@ from datetime import date
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from lakehouse.spark.session import replace
+from lakehouse.spark.session import ensure, replace
 from lakehouse.spark.silver import STG_SPANS
 
 FACT_SERVICE_MINUTE = "lake.gold.fact_service_minute"
-
-
-def create(spark: SparkSession) -> None:
-    """The table, if it is not there yet."""
-    spark.sql("CREATE NAMESPACE IF NOT EXISTS lake.gold")
-    spark.sql(f"""
-        CREATE TABLE IF NOT EXISTS {FACT_SERVICE_MINUTE} (
-            service string, minute timestamp,
-            requests bigint COMMENT 'Calls that reached the service, seen by itself',
-            errors bigint COMMENT 'Those that it answered with an error',
-            p50_ms double, p95_ms double, p99_ms double,
-            source string COMMENT 'generator or shop; the first makes 10% of the requests',
-            day date
-        ) USING iceberg PARTITIONED BY (day)
-        TBLPROPERTIES ('write.distribution-mode' = 'none')
-    """)
+COLUMNS = """
+    service string, minute timestamp,
+    requests bigint COMMENT 'Calls that reached the service, seen by itself',
+    errors bigint COMMENT 'Those that it answered with an error',
+    p50_ms double, p95_ms double, p99_ms double,
+    source string COMMENT 'generator or shop; the first makes 10% of the requests',
+    day date
+"""
 
 
 def service_minutes(spans: DataFrame) -> DataFrame:
@@ -49,7 +41,7 @@ def service_minutes(spans: DataFrame) -> DataFrame:
 
 def fact_service_minute(spark: SparkSession, day: date) -> dict[str, int]:
     """The minutes of a day."""
-    create(spark)
+    ensure(spark, FACT_SERVICE_MINUTE, COLUMNS, "day")
     rows = service_minutes(spark.table(STG_SPANS).where(F.col("day") == day))
     replace(
         rows.coalesce(1).sortWithinPartitions("service", "minute"),

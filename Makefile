@@ -111,8 +111,8 @@ generate: ## Make days of synthetic history and their truth, then compare (DAYS=
 	uv run python -m generator truth --days $(DAYS) $(if $(FIRST),--first $(FIRST))
 	uv run python -m generator check --size $(SIZE) --days $(DAYS) $(if $(FIRST),--first $(FIRST))
 
-spark: ## Run Spark jobs on the cluster, one after the other (JOB="raw_spans stg_spans" DAY=2026-09-21 DAYS=1)
-	@test -n "$(JOB)" -a -n "$(DAY)" || { echo 'usage: make spark JOB="raw_spans stg_spans" DAY=2026-09-21 [DAYS=3]'; exit 2; }
+spark: ## Run Spark jobs on the cluster, one after the other (JOB="bronze silver gold" or raw_shop, DAY=2026-09-21 DAYS=1)
+	@test -n "$(JOB)" -a -n "$(DAY)" || { echo 'usage: make spark JOB="bronze silver gold" DAY=2026-09-21 [DAYS=3]'; exit 2; }
 	uv run python scripts/build.py spark --missing --cluster $(CLUSTER)
 	uv run python -m lakehouse.submit $(JOB) --day $(DAY) --days $(DAYS)
 

@@ -83,6 +83,7 @@ def test_the_spark_jobs_run_the_image_that_was_built() -> None:
     dockerfile = (ROOT / "lakehouse/Dockerfile").read_text()
     assert set(re.findall(r"apache/spark:([\d.]+)-", dockerfile)) == {version("pyspark")}
     assert dockerfile.count("ADD ") == dockerfile.count("--checksum=sha256:")
+    assert f"fastjsonschema=={version('fastjsonschema')} " in dockerfile
 
 
 def test_the_publisher_runs_once() -> None:

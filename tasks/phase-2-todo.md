@@ -192,14 +192,14 @@
 **Description:** Add logs, metrics, events and changes, and read Kafka until caught up. Logs before and after the change of format end up in the same columns.
 
 **Acceptance criteria:**
-- [ ] The same data read once from a file and once from Kafka gives the same silver rows
-- [ ] Old and new log format are both parsed; a new optional field does not break a job
-- [ ] Rows that break a contract go to a dead-letter table with the reason, and are counted
-- [ ] `template_id` is the same as in `opsdata-mcp`; both use one function
+- [x] The same data read once from a file and once from Kafka gives the same silver rows
+- [x] Old and new log format are both parsed; a new optional field does not break a job
+- [x] Rows that break a contract go to a dead-letter table with the reason, and are counted
+- [x] `template_id` is the same as in `opsdata-mcp`; both use one function
 
 **Verification:**
-- [ ] Tests for schema evolution
-- [ ] Run on 7 generated days and 1 real hour
+- [x] Tests for schema evolution
+- [x] Run on 7 generated days and 1 real hour
 
 **Depends on:** T43, T37
 **Files:** `lakehouse/spark/bronze.py`, `lakehouse/spark/silver.py`, `services/common/templates.py`, tests

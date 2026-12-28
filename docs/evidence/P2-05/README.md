@@ -55,3 +55,64 @@ email                   2042      0.00        1.42               2.5
 - `tests/spark`, 12 passed in 20 s with a local Spark, no cluster needed. One of them counts a generated hour in plain Python and finds the same requests and p95 in gold for every service and minute.
 - `make build SVC=spark` builds arm64 and amd64; the amd64 image starts under emulation and reports Spark 4.1.4 with Java 21.
 - The key of Spark gets 200 for reading `landing`, 403 for writing to it and 403 for `truth`.
+
+## All signals, from files and from Kafka (T44)
+### The shop, from Kafka
+```
+$ make spark JOB=raw_shop DAY=2026-12-28
+{"job": "raw_shop", "missing": 0, "otel.spans": 1417283, "otel.logs": 208433, "otel.metrics": 186695, "k8s.events": 68, "change.events": 15, "seconds": 28.6}
+$ make spark JOB="raw_shop raw_shop silver" DAY=2026-12-28
+{"job": "raw_shop", "missing": 0, "otel.spans": 15002, "otel.logs": 2211, "otel.metrics": 2025, "k8s.events": 0, "change.events": 0, "seconds": 8.5}
+{"job": "raw_shop", "missing": 0, "otel.spans": 196, "otel.logs": 26, "otel.metrics": 81, "k8s.events": 0, "change.events": 0, "seconds": 3.6}
+{"job": "stg_spans", "rows": 2497867, "duplicates_removed": 0, "dead_letters": 0, "seconds": 99.6}
+{"job": "stg_logs", "rows": 670833, "duplicates_removed": 0, "dead_letters": 0, "seconds": 23.4}
+{"job": "stg_metrics", "rows": 1019407, "duplicates_removed": 0, "dead_letters": 0, "seconds": 7.8}
+{"job": "stg_k8s_events", "rows": 68, "duplicates_removed": 0, "dead_letters": 0, "seconds": 0.7}
+{"job": "stg_changes", "rows": 0, "duplicates_removed": 0, "dead_letters": 1, "seconds": 0.6}
+```
+A second run only adds what came in the meantime. The day so far has 2,497,867 spans in the text of bronze, and as many in silver. The dead letter is the one that the test sent.
+
+One real hour, 09:00 to 10:00 UTC, logs in Loki (`count_over_time`) and in `stg_logs`:
+
+| Service | Loki | Silver | | Service | Loki | Silver |
+|---|---|---|---|---|---|---|
+| `ad` | 1382 | 1382 | | `load-generator` | 12472 | 12472 |
+| `cart` | 8232 | 8232 | | `payment` | 3380 | 3380 |
+| `checkout` | 3380 | 3380 | | `product-catalog` | 18636 | 18636 |
+| `currency` | 2431 | 2431 | | `quote` | 845 | 845 |
+| `email` | 845 | 845 | | `recommendation` | 1391 | 1391 |
+| `frontend` | 15488 | 15488 | | `shipping` | 2623 | 2623 |
+| `frontend-proxy` | 16489 | 16489 | | | | |
+
+### Seven generated days
+2 to 8 November; from the 5th on, logs are JSON. Compared with the report in `defects/`:
+
+| | Generator | Silver |
+|---|---|---|
+| Spans | 5,013,452 | 5,013,452 |
+| Duplicates | 50,227 | 50,227 removed |
+| Logs without the access log | 1,099,085, of them 585,772 in JSON | 1,099,085, none with JSON left in `message` |
+| Dead letters | | 0 |
+
+### The same through Kafka and through files
+5 November, 14:00 to 15:00, once from the bucket and once through topics made for the test. Rows that only one side has:
+```
+otel.spans     48629 rows   0 only in the file   0 only in Kafka
+otel.logs      13364        0                    0
+otel.metrics    7200        0                    0
+k8s.events        23        0                    0
+change.events      2        0                    0
+```
+
+### A message that breaks its contract
+```
+topic          reason                                     origin                                                offset
+change.events  data must not contain {'by'} properties    kafka/_cVtNhtGSpy6j7rFSNURXw/change.events/0          15
+```
+
+### Checking takes time
+`stg_spans` for one generated day took 13 s without a check of the contract, 57 s with it, and 24 s now. Spark had moved the check into two places of its plan, and the dead letters made it run a third time. Now each message is checked once, and again only if there is a broken one. The pod uses up to 2.49 GB of its 3 GiB.
+
+### Tests
+- `tests/spark`, 42 passed in 46 s: the same rows from a file and from the format of Kafka, old and new logs, levels, a new optional field, new columns in an old table, broken messages, gaps in offsets. The fast validator agrees with `jsonschema` on every example with each of its parts taken away.
+- `tests/integration/test_spark_on_cluster.py`, 3 passed in about 5 minutes. The template ids that `opsdata-mcp` finds in Loki are the ones in `stg_logs`.

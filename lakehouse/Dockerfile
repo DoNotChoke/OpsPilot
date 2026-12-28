@@ -17,10 +17,25 @@ ADD --chmod=644 --checksum=sha256:7bef0ea4efd5e0860bab63e08317040951edb51b72a5be
 ADD --chmod=644 --checksum=sha256:0b00ae3d55c3d1213ca47b5651dc4c2a0080fc9b6192dde3d53c3da6c1811bcb \
     $MAVEN/software/amazon/awssdk/apache-client/2.54.17/apache-client-2.54.17.jar /opt/spark/jars/
 
+# Kafka.
+ADD --chmod=644 --checksum=sha256:94f9514f64b319aa31c3b2061bf2fb75700f82e14845fda71337a13696855710 \
+    $MAVEN/org/apache/spark/spark-sql-kafka-0-10_2.13/4.1.4/spark-sql-kafka-0-10_2.13-4.1.4.jar /opt/spark/jars/
+ADD --chmod=644 --checksum=sha256:b641257bf720279865206a9cd8d69691c8004bc18e653829c6e1aa1d748c6716 \
+    $MAVEN/org/apache/spark/spark-token-provider-kafka-0-10_2.13/4.1.4/spark-token-provider-kafka-0-10_2.13-4.1.4.jar /opt/spark/jars/
+ADD --chmod=644 --checksum=sha256:7568b998572d256f0b7bc0afdc1b7a2588b8b08415c62ce314c864a6851ae9d9 \
+    $MAVEN/org/apache/kafka/kafka-clients/3.9.1/kafka-clients-3.9.1.jar /opt/spark/jars/
+ADD --chmod=644 --checksum=sha256:5273c8bc8c0dca2211175c0d27efbd7228efae99689aac001a8e1ef8e872e9ef \
+    $MAVEN/org/apache/commons/commons-pool2/2.12.1/commons-pool2-2.12.1.jar /opt/spark/jars/
+# Checks messages against contracts/.
+RUN echo "fastjsonschema==2.22.3 --hash=sha256:f670b443830b75aca3f00b75949efa20f4b2a80302ec7a21505c28dd54cffd43" > /tmp/r.txt \
+    && pip install --no-cache-dir --no-deps --require-hashes -r /tmp/r.txt && rm /tmp/r.txt
+
 ENV JAVA_HOME=/opt/java/openjdk SPARK_HOME=/opt/spark PYTHONPATH=/app HOME=/tmp \
     PATH=/opt/spark/bin:/opt/java/openjdk/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN useradd --uid 185 --home-dir /tmp --no-create-home spark
 WORKDIR /app
+COPY contracts contracts
+COPY services/common/templates.py services/common/
 COPY lakehouse/spark lakehouse/spark
 COPY lakehouse/spark/log4j2.properties /opt/spark/conf/
 USER 185

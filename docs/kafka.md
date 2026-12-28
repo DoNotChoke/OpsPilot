@@ -43,6 +43,11 @@ The generator (`docs/generator.md`) writes the same lines to files, not to Kafka
 
 The collector gets a ClusterRole for this: read only, without secrets and config maps.
 
+## Who reads
+`make spark JOB=raw_shop` copies everything new to the bronze tables of the lakehouse (`docs/lakehouse.md`, ADR 0011). Flink comes with P2-07.
+
+Kafka's own command line tools start a Java of 100 MB in the broker's pod and count towards its limit. Run one at a time; five at once got the broker killed.
+
 ## Settings
 | Setting | Local | EKS |
 |---|---|---|

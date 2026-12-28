@@ -5,5 +5,6 @@
 !services
 !docs/runbooks
 !lakehouse/spark
+!contracts
 **/__pycache__
 **/chart
