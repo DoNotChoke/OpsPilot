@@ -135,14 +135,14 @@
 **Description:** Topology, request rates, latencies, log texts and metrics are measured once in the real shop and stored as a profile. The generator writes OTLP JSON, in the same shape as the collector, one day at a time to `landing`.
 
 **Acceptance criteria:**
-- [ ] The same seed gives the same bytes; one day can be made without the days before it
-- [ ] Every line fits the contracts of T36
-- [ ] For each service, rate and p50/p99 are within 10% of the measured profile
-- [ ] The profile `small` stays at or below 10 GB for 90 days; estimated from one day, then measured
+- [x] The same seed gives the same bytes; one day can be made without the days before it
+- [x] Every line fits the contracts of T36
+- [x] For each service, rate and p50/p99 are within 10% of the measured profile (rate after `scale` is taken out)
+- [x] The profile `small` stays at or below 10 GB for 90 days; estimated from one day, then measured
 
 **Verification:**
-- [ ] Property tests for determinism and valid output
-- [ ] Compare one generated day with one real hour
+- [x] Property tests for determinism and valid output
+- [x] Compare one generated day with one real hour
 
 **Depends on:** T36
 **Files:** `generator/profile.py`, `generator/telemetry.py`, `generator/__main__.py`, tests
@@ -232,6 +232,7 @@
 - [ ] The edges of a day equal the topology of the generator
 - [ ] The alerts of past evals are included, and their incidents match those of `alert-bridge`
 - [ ] No column in gold comes from truth; a test checks the lineage of the columns
+- [ ] Counts of requests from `generator` are divided by its `scale` (docs/generator.md)
 - [ ] Sample queries for each table are in the docs and answer in under 5 s
 
 **Verification:**

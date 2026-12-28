@@ -39,6 +39,8 @@ While profile `data` is up, the collector gets `observability/values/otel-collec
 - A message can come twice, because the collector sends again when an answer is missing. Whoever reads must remove duplicates.
 - The shop fills about 65 MB per hour, compressed. So `otel.spans` keeps about a day and a half.
 
+The generator (`docs/generator.md`) writes the same lines to files, not to Kafka.
+
 The collector gets a ClusterRole for this: read only, without secrets and config maps.
 
 ## Settings

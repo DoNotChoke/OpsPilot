@@ -73,7 +73,7 @@ After T43, tables (T44–T47) and `red_metrics` (T48) are independent. T50 also 
 - [x] User review (2026-12-28)
 
 ### Phase B — History
-- [ ] T41: the generator makes healthy days that look like the shop (M)
+- [x] T41: the generator makes healthy days that look like the shop (M)
 - [ ] T42: defects, incidents with truth and a drift day → closes **P2-03** (M)
 
 ### Phase C — Lakehouse
