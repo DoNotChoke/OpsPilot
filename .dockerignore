@@ -1,8 +1,9 @@
-# Only what services/Dockerfile copies.
+# Only what services/Dockerfile and lakehouse/Dockerfile copy.
 *
 !pyproject.toml
 !uv.lock
 !services
 !docs/runbooks
+!lakehouse/spark
 **/__pycache__
 **/chart

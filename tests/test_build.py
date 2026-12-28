@@ -3,6 +3,7 @@
 import re
 import subprocess
 import tomllib
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -66,6 +67,22 @@ def test_every_service_is_limited_unprivileged_and_scraped(service: str) -> None
     assert pod["securityContext"]["runAsNonRoot"]
     [endpoint] = objects["PodMonitor"]["spec"]["podMetricsEndpoints"]
     assert endpoint["path"] == "/metrics"
+
+
+def test_the_spark_jobs_run_the_image_that_was_built() -> None:
+    """The image has the Spark that the unit tests use, and its pod is as limited as a service."""
+    pod = yaml.safe_load((ROOT / "lakehouse/spark/pod.yaml").read_text())["spec"]
+    [container] = pod["containers"]
+    assert container["image"] == image_of("spark") and container["imagePullPolicy"] == "Never"
+    assert pod["securityContext"]["runAsNonRoot"] and not pod["automountServiceAccountToken"]
+    assert container["securityContext"]["readOnlyRootFilesystem"]
+    assert (
+        container["resources"]["requests"]["memory"] == container["resources"]["limits"]["memory"]
+    )
+    assert "lakehouse/Dockerfile" in " ".join(platform_check(find_service("spark")))
+    dockerfile = (ROOT / "lakehouse/Dockerfile").read_text()
+    assert set(re.findall(r"apache/spark:([\d.]+)-", dockerfile)) == {version("pyspark")}
+    assert dockerfile.count("ADD ") == dockerfile.count("--checksum=sha256:")
 
 
 def test_the_publisher_runs_once() -> None:

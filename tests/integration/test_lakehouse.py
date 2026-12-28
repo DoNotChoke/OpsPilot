@@ -1,18 +1,17 @@
 """The lakehouse on the real cluster: one Iceberg table through Trino and Spark (P2-04)."""
 
-import json
 import subprocess
 import time
 import uuid
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
 
+from lakehouse.submit import POD, run
 from lakehouse.trino import connect
-from tests.integration.support import KUBECTL, eventually, kubectl_json, port_forward, s3_status
+from tests.integration.support import KUBECTL, kubectl_json, port_forward, s3_status
 
 pytestmark = pytest.mark.integration
 
@@ -68,28 +67,29 @@ def test_trino_changes_a_row_and_still_reads_the_older_version(table: str) -> No
     assert old == [[1, "a"], [2, "b"]]
 
 
+PROBE = """
+from lakehouse.spark.session import start
+spark = start()
+spark.sql("INSERT INTO {table} VALUES (3, 'c')")
+spark.sql("UPDATE {table} SET name = 'A' WHERE id = 1")
+for row in spark.table("{table}").orderBy("id").collect():
+    print("row", row.id, row.name, sep="|")
+"""
+
+
 def test_spark_reads_and_writes_the_same_table(table: str) -> None:
-    """Spark sees Trino's changes, and Trino sees Spark's."""
-    pod = yaml.safe_load(Path(__file__).with_name("spark.yaml").read_text())
-    pod["spec"]["containers"][0]["args"][-1] = (
-        f"INSERT INTO {table} VALUES (3, 'c'); UPDATE {table} SET name = 'A' WHERE id = 1;"
-        f"SELECT concat_ws('|', 'row', id, name) FROM {table} ORDER BY id"
+    """Spark sees Trino's changes, and Trino sees Spark's. Same image and settings as the jobs."""
+    probe = yaml.safe_load(POD.read_text())
+    probe["metadata"]["name"] = "spark-probe"
+    [container] = probe["spec"]["containers"]
+    script = (
+        'printf %s "$PROBE" > /tmp/probe.py && exec spark-submit "--master=local[2]" /tmp/probe.py'
     )
-    name = pod["metadata"]["name"]
-    kubectl("delete", "pod", name, "--ignore-not-found")
-    try:
-        kubectl("apply", "-f", "-", stdin=json.dumps(pod))
-        ended = ("Succeeded", "Failed")
-        phase = eventually(
-            lambda: (p := kubectl_json(NS, "get", "pod", name)["status"]["phase"]) in ended and p,
-            timeout=240,
-        )
-        log = kubectl("logs", name)
-        assert phase == "Succeeded", log[-2000:]
-    finally:
-        kubectl("delete", "pod", name, "--ignore-not-found", "--wait=false")
-    expected = ["row|1|A", "row|2|B", "row|3|c"]
-    assert [line for line in log.splitlines() if line.startswith("row|")] == expected
+    container |= {"command": ["sh", "-c", script], "args": []}
+    container["env"].append({"name": "PROBE", "value": PROBE.format(table=table)})
+    log: list[str] = []
+    assert run(probe, log.append) == 0, log[-30:]
+    assert [line for line in log if line.startswith("row|")] == ["row|1|A", "row|2|B", "row|3|c"]
     assert query(f"SELECT * FROM {table} ORDER BY id") == [[1, "A"], [2, "B"], [3, "c"]]
 
 
@@ -103,6 +103,9 @@ def test_every_client_has_its_own_key_for_its_own_bucket() -> None:
         for client in ("lakekeeper", "trino", "spark"):
             assert s3_status(s3, "lake?list-type=2", client) == 200
             assert s3_status(s3, "other-bucket", client, "PUT") == 403
+        for client, status in {"spark": 200, "trino": 403, "lakekeeper": 403}.items():
+            assert s3_status(s3, "landing?list-type=2", client) == status, client
+        assert s3_status(s3, "landing/probe", "spark", "PUT") == 403
 
 
 def test_other_pods_reach_only_the_port_that_asks_for_a_key() -> None:

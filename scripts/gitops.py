@@ -40,6 +40,7 @@ S3_CLIENTS = {
     "spark": ("lake",),
     "generator": ("landing",),
 }
+S3_READERS = {"spark": ("landing",)}  # these it may read but not change
 TRINO_USERS = ("admin", "agents")  # what each may do: infra/values/trino.yaml
 ARGOCD_CRDS = ["crd/applications.argoproj.io", "crd/appprojects.argoproj.io"]
 
@@ -240,15 +241,16 @@ def postgres_roles_secret(
 
 
 def s3_identities_secret(existing: Mapping[str, str]) -> dict[str, Any]:
-    """Build SeaweedFS's list of clients: keys that exist are kept, grants follow S3_CLIENTS."""
+    """Build SeaweedFS's list of clients: keys that exist are kept, grants follow the code."""
     before = json.loads(existing.get("seaweedfs_s3_config", '{"identities": []}'))["identities"]
     known = {identity["name"]: identity["credentials"] for identity in before}
 
     def identity(name: str, buckets: Sequence[str]) -> dict[str, Any]:
         """One client; an action without a bucket would hold for all of them."""
+        reads = [f"{act}:{b}" for b in S3_READERS.get(name, ()) for act in ("Read", "List")]
         new = [{"accessKey": secrets.token_hex(10), "secretKey": secrets.token_urlsafe(30)}]
         actions = [f"{act}:{b}" for b in buckets for act in ("Read", "Write", "List", "Tagging")]
-        return {"name": name, "credentials": known.get(name) or new, "actions": actions}
+        return {"name": name, "credentials": known.get(name) or new, "actions": actions + reads}
 
     config = {"identities": [identity(name, buckets) for name, buckets in S3_CLIENTS.items()]}
     return {

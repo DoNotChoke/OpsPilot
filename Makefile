@@ -14,12 +14,14 @@ CALLS ?= 1
 SIZE ?= small
 DAYS ?= 1
 FIRST ?=
+JOB ?=
+DAY ?=
 
 CLUSTER := opspilot
 KUBE_CONTEXT := kind-$(CLUSTER)
 
 .PHONY: help hooks check-arm64 fmt lint typecheck test test-int \
-	cluster-up cluster-down up down status build llm-smoke kafka-smoke chaos chaos-stop truth-sync generate eval port-forward grafana-password
+	cluster-up cluster-down up down status build llm-smoke kafka-smoke chaos chaos-stop truth-sync generate spark eval port-forward grafana-password
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | sort | \
@@ -88,7 +90,7 @@ grafana-password: ## Print the generated Grafana admin password
 llm-smoke: ## Check the vLLM endpoint: chat + tool call (CALLS=10)
 	uv run python -m llm.smoke --calls $(CALLS)
 
-build: ## Build a service for arm64 + amd64 and load it into kind (SVC=<name>)
+build: ## Build a service, or the Spark jobs (SVC=spark), for arm64 + amd64 and load it into kind (SVC=<name>)
 	uv run python scripts/build.py $(SVC) --cluster $(CLUSTER)
 
 kafka-smoke: ## Write one message per Kafka topic and read it back
@@ -108,6 +110,11 @@ generate: ## Make days of synthetic history and their truth, then compare (DAYS=
 	uv run python -m generator run --size $(SIZE) --days $(DAYS) $(if $(FIRST),--first $(FIRST))
 	uv run python -m generator truth --days $(DAYS) $(if $(FIRST),--first $(FIRST))
 	uv run python -m generator check --size $(SIZE) --days $(DAYS) $(if $(FIRST),--first $(FIRST))
+
+spark: ## Run Spark jobs on the cluster, one after the other (JOB="raw_spans stg_spans" DAY=2026-09-21 DAYS=1)
+	@test -n "$(JOB)" -a -n "$(DAY)" || { echo 'usage: make spark JOB="raw_spans stg_spans" DAY=2026-09-21 [DAYS=3]'; exit 2; }
+	uv run python scripts/build.py spark --missing --cluster $(CLUSTER)
+	uv run python -m lakehouse.submit $(JOB) --day $(DAY) --days $(DAYS)
 
 eval: ## Run the eval harness (SCENARIOS=S01..S10 RUNS=2, or RESUME=<ts>; MINUTES=100)
 	uv run python -m evals --scenarios "$(SCENARIOS)" --runs $(RUNS) \

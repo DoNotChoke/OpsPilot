@@ -15,6 +15,7 @@ from scripts.gitops import (
     POSTGRES_ROLES,
     REPO_URL,
     S3_CLIENTS,
+    S3_READERS,
     TRINO_USERS,
     alert_bridge_secret,
     branch_push_problem,
@@ -502,8 +503,12 @@ def test_each_s3_client_has_its_own_key_and_only_its_buckets() -> None:
     keys = [key["secretKey"] for identity in found for key in identity["credentials"]]
     assert len(set(keys)) == len(S3_CLIENTS) and min(map(len, keys)) >= 32
     for identity in found:
+        name = identity["name"]
         buckets = {action.partition(":")[2] for action in identity["actions"]}
-        assert buckets == set(S3_CLIENTS[identity["name"]])  # "" would mean every bucket
+        # "" would mean every bucket
+        assert buckets == {*S3_CLIENTS[name], *S3_READERS.get(name, ())}
+        changes = {a.partition(":")[2] for a in identity["actions"] if a.startswith("Write")}
+        assert changes == set(S3_CLIENTS[name])
         assert not any(action.startswith("Admin") for action in identity["actions"])
     assert s3_identities_secret(first)["stringData"] == first
 
@@ -523,7 +528,8 @@ def test_an_s3_client_reads_its_own_key_only() -> None:
 
 def test_only_two_s3_keys_open_the_truth() -> None:
     """The key behind the catalog that agents query is not one of them."""
-    allowed = {name for name, buckets in S3_CLIENTS.items() if "truth" in buckets}
+    grants = [*S3_CLIENTS.items(), *S3_READERS.items()]
+    allowed = {name for name, buckets in grants if "truth" in buckets}
     assert allowed == {"lakekeeper", "trino-truth"}
     assert S3_CLIENTS["trino-truth"] == ("truth",)
 

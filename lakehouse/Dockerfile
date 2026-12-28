@@ -1,0 +1,27 @@
+# The Spark jobs. Spark's own image has Python 3.10, so only Java and Spark are taken from it.
+FROM python:3.12.16-slim-trixie
+COPY --from=apache/spark:4.1.4-java21-python3 /opt/java/openjdk /opt/java/openjdk
+COPY --from=apache/spark:4.1.4-java21-python3 /opt/spark /opt/spark
+
+ARG MAVEN=https://repo1.maven.org/maven2
+# Iceberg tables, and their files in S3.
+ADD --chmod=644 --checksum=sha256:3123c3798af642dd537230923548e013ef41cc28b6626e5225808cf5670a0f82 \
+    $MAVEN/org/apache/iceberg/iceberg-spark-runtime-4.1_2.13/1.12.0/iceberg-spark-runtime-4.1_2.13-1.12.0.jar /opt/spark/jars/
+ADD --chmod=644 --checksum=sha256:dd7e49ffa4ac9b215bed846581991259e3aec9bb2fa08d6cec029c46cd66d957 \
+    $MAVEN/org/apache/iceberg/iceberg-aws-bundle/1.12.0/iceberg-aws-bundle-1.12.0.jar /opt/spark/jars/
+# s3a:// for the files of the generator. Two parts of the AWS SDK are enough; all of it is 600 MB.
+ADD --chmod=644 --checksum=sha256:d2d24e6b715b5656b9d238bf13b6682a07e2004dd36aad74a73aeb854319f4d9 \
+    $MAVEN/org/apache/hadoop/hadoop-aws/3.4.2/hadoop-aws-3.4.2.jar /opt/spark/jars/
+ADD --chmod=644 --checksum=sha256:7bef0ea4efd5e0860bab63e08317040951edb51b72a5be734284c28b8324ab87 \
+    $MAVEN/software/amazon/awssdk/s3-transfer-manager/2.54.17/s3-transfer-manager-2.54.17.jar /opt/spark/jars/
+ADD --chmod=644 --checksum=sha256:0b00ae3d55c3d1213ca47b5651dc4c2a0080fc9b6192dde3d53c3da6c1811bcb \
+    $MAVEN/software/amazon/awssdk/apache-client/2.54.17/apache-client-2.54.17.jar /opt/spark/jars/
+
+ENV JAVA_HOME=/opt/java/openjdk SPARK_HOME=/opt/spark PYTHONPATH=/app HOME=/tmp \
+    PATH=/opt/spark/bin:/opt/java/openjdk/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+RUN useradd --uid 185 --home-dir /tmp --no-create-home spark
+WORKDIR /app
+COPY lakehouse/spark lakehouse/spark
+USER 185
+ENTRYPOINT ["spark-submit"]
+CMD ["--version"]
