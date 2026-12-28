@@ -130,6 +130,10 @@
 - `small` makes 10% of the shop's requests, with the same latencies and shares. The full traffic would be about 140 GB in 90 days. The user approved this on 2026-12-28.
 - Files go to a new bucket `landing`, with an S3 key that opens nothing else.
 - T42: defects, incidents with truth, a drift day.
+  - One plan for all days (`generator/incidents.py`), from the seed alone: when what breaks, which changes happen, and the release. Every hour looks up what concerns it, so hours stay independent.
+  - A fault acts on the calls of one service. The trace around the call is built again: callers wait longer or fail, what would have come next is left out (`generator/traces.py`). So incidents follow the topology by themselves.
+  - Late spans go to a second file in the hour in which they arrive. Defects are counted when they are made, and measured again from the files.
+  - Truth goes from the plan straight to `truth.shop.fault_injections`, with the code of T40.
 
 **Result of T41:** 90 days in 6.4 GB and about 3 minutes. Over four weeks rate, p50 and p99 of all 14 services are within 5% of the measured hour (allowed: 10%). A day made alone gives the same bytes as in the full run.
 **Evidence:** docs/evidence/P2-03/

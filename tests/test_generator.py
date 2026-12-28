@@ -149,6 +149,22 @@ def test_the_access_log_of_the_proxy_becomes_one_template() -> None:
     )
 
 
+def test_a_wrong_clock_of_the_shop_is_not_learned() -> None:
+    """The clock of `quote` was 164 s behind. Its logs were right."""
+    spans, logs, metrics = shop()
+    for message in spans:
+        part = message["resourceSpans"][0]
+        if part["resource"] == resource("pay"):
+            [span] = part["scopeSpans"][0]["spans"]
+            for name in ("startTimeUnixNano", "endTimeUnixNano"):
+                span[name] = str(int(span[name]) - 164_000_000_000)
+    [group] = measure(spans, logs, metrics, START, MINUTES).groups
+    for shape in group.shapes:
+        (_, _, _, length), (_, _, start, took) = shape.spans
+        assert start == (length - took) // 2
+        assert [offset for _, _, offset in shape.logs] == [3000]
+
+
 def test_a_saved_profile_is_the_same_after_loading(profile: Profile, tmp_path: Path) -> None:
     """It is a file in git."""
     path = tmp_path / "profile.json"
@@ -158,7 +174,7 @@ def test_a_saved_profile_is_the_same_after_loading(profile: Profile, tmp_path: P
 
 def test_a_generated_hour_looks_like_the_shop(profile: Profile) -> None:
     """Same rates and latencies, measured in the same way as in the real one."""
-    made = generate_hour(profile, config(), SIZE, date(2026, 9, 22), 5)
+    made = generate_hour(profile, config(), SIZE, date(2026, 9, 22), 5).lines
     spans = [json.loads(line) for line in made["otel.spans"]]
     found = summary(calls(spans), 60)
     assert set(found) == {"web", "pay"}
@@ -170,7 +186,7 @@ def test_a_generated_hour_looks_like_the_shop(profile: Profile) -> None:
 
 def test_a_log_tells_the_same_as_its_span(profile: Profile) -> None:
     """The same new order id, and the time that the call really took. Braces stay as they are."""
-    made = generate_hour(profile, config(), SIZE, date(2026, 9, 22), 5)
+    made = generate_hour(profile, config(), SIZE, date(2026, 9, 22), 5).lines
     orders = {}
     for line in made["otel.spans"]:
         for r in json.loads(line)["resourceSpans"]:
@@ -193,7 +209,7 @@ def test_a_log_tells_the_same_as_its_span(profile: Profile) -> None:
 
 def test_only_the_metrics_that_jobs_use_are_made(profile: Profile) -> None:
     """CPU and memory, once per interval, with the unit and the type of the real ones."""
-    made = generate_hour(profile, config(), SIZE, date(2026, 9, 22), 5)
+    made = generate_hour(profile, config(), SIZE, date(2026, 9, 22), 5).lines
     assert len(made["otel.metrics"]) == 60
     [scope] = json.loads(made["otel.metrics"][0])["resourceMetrics"][0]["scopeMetrics"]
     cpu, memory = scope["metrics"]
@@ -217,8 +233,8 @@ def test_every_line_is_valid_and_can_be_made_again(
     size = Size(scale=scale, metrics_seconds=600)
     settings_ = config(seed=seed, jitter=0.2, swing=0.5, weekend=0.5)
     when = settings_.first_day + timedelta(days=day)
-    made = generate_hour(profile, settings_, size, when, hour)
-    assert made == generate_hour(profile, settings_, size, when, hour)
+    made = generate_hour(profile, settings_, size, when, hour).lines
+    assert made == generate_hour(profile, settings_, size, when, hour).lines
     begin = datetime(when.year, when.month, when.day, hour, tzinfo=UTC)
     for topic, lines in made.items():
         for line in lines:
@@ -241,13 +257,13 @@ def test_every_line_is_valid_and_can_be_made_again(
 def test_another_seed_or_hour_gives_other_data(profile: Profile) -> None:
     """Nothing repeats, so no id can appear twice."""
     day = date(2026, 9, 22)
-    first = generate_hour(profile, config(), SIZE, day, 5)["otel.spans"]
+    first = generate_hour(profile, config(), SIZE, day, 5).lines["otel.spans"]
     for other in (
         generate_hour(profile, config(seed=2), SIZE, day, 5),
         generate_hour(profile, config(), SIZE, day, 6),
         generate_hour(profile, config(), SIZE, day + timedelta(days=1), 5),
     ):
-        assert not set(first) & set(other["otel.spans"])
+        assert not set(first) & set(other.lines["otel.spans"])
 
 
 def test_the_rhythm_moves_traffic_but_does_not_change_a_working_day() -> None:
@@ -271,9 +287,9 @@ def test_the_profile_in_git_gives_valid_lines() -> None:
     """The real one: 14 services, and every kind of line fits its contract."""
     real, size = Profile.load(PROFILE), Size(scale=0.02, metrics_seconds=1800)
     assert len(real.services) == 14 and "change-publisher" not in real.services
-    made = generate_hour(real, load_config(), size, date(2026, 9, 23), 14)
+    made = generate_hour(real, load_config(), size, date(2026, 9, 23), 14).lines
     for topic, lines in made.items():
-        assert len(lines) > 90
+        assert len(lines) > 90 or topic in ("k8s.events", "change.events")
         for line in lines:
             message = json.loads(line)
             spans = message.get("resourceSpans", [{}])[0].get("scopeSpans", [{}])[0].get("spans")
@@ -295,9 +311,11 @@ def test_a_day_is_stored_by_topic_and_hour(tmp_path: Path) -> None:
     name = "otel.spans/day=2026-09-21/hour=03.jsonl.gz"
     assert file_name("otel.spans", *slot) == name
     content = (tmp_path / name).read_bytes()
-    assert make_hour(place, "small", slot) == first and len(list(tmp_path.rglob("*.gz"))) == 3
-    assert (tmp_path / name).read_bytes() == content and len(content) == first["otel.spans"]
-    assert len(read_hour(place, slot)) == 14
+    assert make_hour(place, "small", slot) == first and len(list(tmp_path.rglob("*.gz"))) == 7
+    late = tmp_path / "otel.spans/day=2026-09-21/hour=04.from-03.jsonl.gz"
+    assert (tmp_path / name).read_bytes() == content
+    assert len(content) + len(late.read_bytes()) == first["otel.spans"]
+    assert len(read_hour(place, slot).lengths) == 14
 
 
 def test_the_comparison_marks_what_is_off() -> None:

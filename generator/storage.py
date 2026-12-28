@@ -102,7 +102,8 @@ def landing() -> Iterator[tuple[str, str, str]]:
 
 def pack(lines: list[str]) -> bytes:
     """Lines as a gzip file without a date in it, so that equal lines give equal bytes."""
-    return gzip.compress(("\n".join(lines) + "\n").encode(), compresslevel=6, mtime=0)
+    text = "".join(f"{line}\n" for line in lines)
+    return gzip.compress(text.encode(), compresslevel=6, mtime=0)
 
 
 def unpack(content: bytes) -> list[str]:

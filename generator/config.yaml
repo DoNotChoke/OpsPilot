@@ -11,3 +11,22 @@ weekend: 0.7
 sizes:
   small: {scale: 0.1, metrics_seconds: 60}
   large: {scale: 1.0, metrics_seconds: 15}   # only on EKS
+# What makes the data dirty. The rates are measured again in the stored files.
+defects:
+  duplicate_spans: 0.01     # share of the spans that are sent twice
+  late_spans: 0.01          # share that arrives after the rest of its trace ...
+  late_minutes: [2, 55]     # ... by this much
+  json_logs_from: 2026-11-05   # from this day the services write JSON instead of plain text
+  hot_user: 0.2             # share of the user requests that come from a single user
+  skewed_hours: 0.05        # share of the hours in which the clock of one service is wrong ...
+  skew_seconds: [0.5, 5]    # ... by this much, forwards or backwards
+# Truth goes to truth.shop.fault_injections, never to the bucket landing.
+incidents:
+  per_day: 3
+  minutes: [10, 40]
+  with_change: 0.5          # share that a change caused; a bad deploy always has one
+  decoys: 0.3               # share of the others with a harmless change elsewhere just before
+  harmless_changes: 4       # per day, at any time
+  stray_errors: 0.001       # share of the traces in which a call fails without an incident
+# One version that is slower for good. That is the new normal and not an incident.
+release: {day: 2026-11-30, service: product-catalog, version: 3.3.0, slower: 1.5}

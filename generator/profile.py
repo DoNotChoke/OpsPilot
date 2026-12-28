@@ -24,6 +24,7 @@ SHAPES = 250  # example traces per kind of request
 TRIES, ROUNDS = 40, 2  # how long to look for examples with the right latencies
 TAIL = (0.5, 0.98, 0.985, 0.99, 0.993, 0.996)  # which latencies those are
 WEIGHTS = (4, 1, 1, 8, 1, 1)  # and how much each counts; p50 and p99 are what is compared
+FAR = 1_000_000  # us between a call and its caller that only a wrong clock explains
 STEPS = 20  # a metric is kept as this many equal steps of its distribution
 METRICS = {
     "container.cpu.usage",
@@ -376,6 +377,31 @@ def _choose(
     return best
 
 
+def aligned(shape: Shape, templates: Sequence[Template]) -> Shape:
+    """The trace as if all services had the same clock.
+
+    A runtime that does not notice that the machine slept is wrong by minutes: `quote` was. A
+    call that lies far outside of its caller is moved into the middle of it.
+    """
+    moved = [row[2] for row in shape.spans]
+    children: dict[int, list[int]] = defaultdict(list)
+    for n, row in enumerate(shape.spans):
+        children[row[1]].append(n)
+    waiting = [0]
+    while waiting:
+        parent = waiting.pop()
+        number, _, first, length = shape.spans[parent]
+        for child in children[parent]:
+            below, _, start, took = shape.spans[child]
+            if templates[below].service == templates[number].service:
+                moved[child] = start + moved[parent] - first
+            elif not moved[parent] - FAR <= start <= moved[parent] + length + FAR:
+                moved[child] = moved[parent] + (length - took) // 2
+            waiting.append(child)
+    rows = [(row[0], row[1], start, row[3]) for row, start in zip(shape.spans, moved, strict=True)]
+    return Shape(spans=rows, logs=shape.logs)  # logs have the time of the system
+
+
 def measure(
     spans: Iterable[Message],
     logs: Iterable[Message],
@@ -418,7 +444,7 @@ def measure(
                     service, scope, mark(record, LOG_TIMES, record["spanId"])
                 )
                 lines.append((number, places[record["spanId"]], _us(moment - first)))
-        return Shape(spans=rows, logs=lines)
+        return aligned(Shape(spans=rows, logs=lines), span_templates.items)
 
     names = sorted(by_root)
     grouped = [sorted(by_root[n], key=lambda t: (traces[t][0].length, t)) for n in names]

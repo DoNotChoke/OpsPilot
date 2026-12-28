@@ -104,8 +104,9 @@ chaos-stop: ## Remove the active fault, for example after a crash
 truth-sync: ## Copy finished truth records to the lakehouse (profile data; can be repeated)
 	uv run python -m target.truth_sync
 
-generate: ## Make days of synthetic history in the bucket landing, then compare (DAYS=90 FIRST=2026-09-21)
+generate: ## Make days of synthetic history and their truth, then compare (DAYS=90 FIRST=2026-09-21)
 	uv run python -m generator run --size $(SIZE) --days $(DAYS) $(if $(FIRST),--first $(FIRST))
+	uv run python -m generator truth --days $(DAYS) $(if $(FIRST),--first $(FIRST))
 	uv run python -m generator check --size $(SIZE) --days $(DAYS) $(if $(FIRST),--first $(FIRST))
 
 eval: ## Run the eval harness (SCENARIOS=S01..S10 RUNS=2, or RESUME=<ts>; MINUTES=100)

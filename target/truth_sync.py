@@ -6,6 +6,7 @@ The file in data/truth/ stays the source, so evals need no lakehouse (docs/lakeh
 import json
 import sys
 from collections.abc import Sequence
+from datetime import date
 from itertools import batched
 from pathlib import Path
 from typing import Any
@@ -51,7 +52,10 @@ def create(schema: str) -> str:
 def merge(schema: str, records: Sequence[dict[str, Any]]) -> str:
     """One statement that adds the records which the table does not have yet."""
     # each kind of fault has other parameters, so they stay JSON
-    rows = [{**{c: r.get(c) for c in COLUMNS}, "params": json.dumps(r["params"])} for r in records]
+    rows = [
+        {**{c: r.get(c) for c in COLUMNS}, "params": json.dumps(r.get("params") or {})}
+        for r in records
+    ]
     text = json.dumps(rows).replace("'", "''")
     kinds = ", ".join(f"{c} {'array(varchar)' if c == COLUMNS[-2] else 'varchar'}" for c in COLUMNS)
     values = [f"from_iso8601_timestamp(s.{c})" if c in TIMES else f"s.{c}" for c in COLUMNS]
@@ -66,6 +70,19 @@ def sync(sql: Sql, records: Sequence[dict[str, Any]], schema: str = SCHEMA) -> i
     sql(f"CREATE SCHEMA IF NOT EXISTS {schema}")
     sql(create(schema))
     return sum(sql(merge(schema, batch))[0][0] for batch in batched(records, BATCH))
+
+
+def replace(
+    sql: Sql, records: Sequence[dict[str, Any]], prefix: str, first: date, end: date
+) -> None:
+    """Put these records in the place of those with the same prefix that began in this time."""
+    sync(sql, [])
+    sql(
+        f"DELETE FROM {SCHEMA}.{TABLE} WHERE injection_id LIKE '{prefix}%'"
+        f" AND t_start >= TIMESTAMP '{first} 00:00:00 UTC'"
+        f" AND t_start < TIMESTAMP '{end} 00:00:00 UTC'"
+    )
+    sync(sql, records)
 
 
 def main() -> int:
