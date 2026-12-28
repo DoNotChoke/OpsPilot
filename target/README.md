@@ -94,7 +94,7 @@ make chaos-stop                       # remove the active fault after a crash
 
 If the shop already has the fault, the injection is refused, because there is no healthy state to restore. Cleanup is safe after an agent has already fixed the problem.
 
-**Truth.** Each finished injection adds one line to `data/truth/fault_injections.jsonl` (format in PROJECT §7.2). `active.json` in the same directory describes the running fault. If the fault never took effect, nothing is recorded. If the injector is killed, run `make chaos-stop` to close the record. Chaos Mesh faults without `repeat` end by themselves after their duration; repeated faults, flags and images stay until then.
+**Truth.** Each finished injection adds one line to `data/truth/fault_injections.jsonl` (format in PROJECT §7.2). `active.json` in the same directory describes the running fault. If the fault never took effect, nothing is recorded. If the injector is killed, run `make chaos-stop` to close the record. Chaos Mesh faults without `repeat` end by themselves after their duration; repeated faults, flags and images stay until then. `make truth-sync` copies finished records to the lakehouse (profile `data`).
 
 **Agents must not see the answer:**
 - Truth stays on the host, is git-ignored, and is never mounted into the cluster.

@@ -279,7 +279,7 @@ Enum `fault_type`: `latency | error_rate | crashloop | oom | cpu_saturation | ba
 | `*.dlq` | — | Flink / Spark | Airflow checks | records that violate the contract |
 
 ### 7.2 Ground truth
-`truth.fault_injections` (JSONL on SeaweedFS S3 object storage, **not** in the landing zone; no agent tool can read this table):
+The injector writes JSONL to `data/truth/`; `make truth-sync` copies it to the Iceberg table `truth.shop.fault_injections`, in the S3 bucket `truth`, **not** in the landing zone. No agent tool, Trino user or S3 key of an agent can read it (docs/lakehouse.md):
 
 ```json
 {"injection_id": "inj-0007", "scenario_id": "S01", "incident_hint": null,

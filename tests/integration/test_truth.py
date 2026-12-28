@@ -6,7 +6,7 @@ from collections.abc import Iterator
 import httpx2
 import pytest
 
-from lakehouse.trino import QueryFailed, Sql, client, connect, forward
+from lakehouse.trino import QueryFailed, Sql, client, connect, forward, run
 from target.truth_sync import TABLE, sync
 from tests.integration.support import kubectl_json, port_forward, s3_status
 
@@ -72,9 +72,10 @@ def test_the_sync_adds_only_what_is_missing(admin: Sql) -> None:
 
 
 def test_agents_see_their_tables_and_no_sign_of_the_truth(agents: Sql) -> None:
-    """Hidden, not only closed: the name of a catalog or schema would already tell something."""
+    """Trino shows `system` to everybody, but nothing in it."""
     assert agents(f"SELECT n FROM lake.bronze.{PROBE}") == [[7]]
-    assert agents("SHOW CATALOGS") == [["lake"]]
+    assert agents("SHOW CATALOGS") == [["lake"], ["system"]]
+    assert agents("SHOW SCHEMAS FROM system") == []
     assert [PROBE] not in agents("SHOW SCHEMAS FROM lake")
     assert agents(f"SELECT * FROM lake.information_schema.tables WHERE table_name='{TABLE}'") == []
 
@@ -86,6 +87,10 @@ def test_agents_see_their_tables_and_no_sign_of_the_truth(agents: Sql) -> None:
         f'SELECT * FROM {TRUTH}."{TABLE}$files"',
         f"EXPLAIN SELECT * FROM {TRUTH}.{TABLE}",
         f"DESCRIBE {TRUTH}.{TABLE}",
+        f"SHOW STATS FOR {TRUTH}.{TABLE}",
+        f"SHOW CREATE TABLE {TRUTH}.{TABLE}",
+        f"EXECUTE IMMEDIATE 'SELECT * FROM {TRUTH}.{TABLE}'",
+        f"SELECT * FROM TABLE(truth.system.table_changes('{PROBE}', '{TABLE}', 1, 2))",
         "SHOW SCHEMAS FROM truth",
         "SELECT * FROM truth.information_schema.tables",
         "SELECT * FROM system.runtime.queries",
@@ -117,25 +122,35 @@ def test_agents_do_not_see_what_others_ask(admin: Sql, agents: Sql) -> None:
         assert web.get(f"/v1/query/{query}").status_code == 200
 
 
-def test_nobody_gets_in_without_the_right_password(agents: Sql) -> None:
-    """Nor by naming another user after the login, nor without HTTPS."""
+def test_nobody_gets_in_without_the_right_password() -> None:
+    """Nor without HTTPS, where the name alone would be believed."""
+    as_admin = {"X-Trino-User": "admin"}
     with client("agents") as web:
-        as_admin = {"X-Trino-User": "admin"}
-        nobody = httpx2.Auth()  # sends nothing
-        own = web.post("/v1/statement", content="SELECT 1")
-        other = web.post("/v1/statement", content="SELECT 1", headers=as_admin)
-        wrong = web.post("/v1/statement", content="SELECT 1", auth=("admin", "admin"))
-        without = web.post("/v1/statement", content="SELECT 1", headers=as_admin, auth=nobody)
-        assert own.status_code == 200 and own.json()["stats"]
-        assert wrong.status_code == without.status_code == 401
-        refused = other.status_code == 403 or "Access Denied" in other.text
-        if not refused and "nextUri" in other.json():
-            refused = "Access Denied" in web.get(other.json()["nextUri"]).text
-        assert refused, other.text
+        for login in (httpx2.Auth(), ("admin", "admin")):  # the first sends nothing
+            answer = web.post("/v1/statement", content="SELECT 1", headers=as_admin, auth=login)
+            assert answer.status_code == 401
     with forward(8080) as address:
-        headers = {"X-Trino-User": "admin"}
-        plain = httpx2.post(f"http://{address}/v1/statement", content="SELECT 1", headers=headers)
+        plain = httpx2.post(f"http://{address}/v1/statement", content="SELECT 1", headers=as_admin)
         assert plain.status_code in (401, 403)
+
+
+@pytest.mark.parametrize(
+    ("statement", "headers"),
+    [
+        ("SELECT 1", {"X-Trino-User": "admin"}),
+        ("SELECT 1", {"X-Trino-User": "admin", "X-Trino-Original-User": "agents"}),
+        (
+            "SET SESSION AUTHORIZATION admin",
+            {"X-Trino-Client-Capabilities": "SESSION_AUTHORIZATION"},
+        ),
+    ],
+)
+def test_agents_cannot_act_as_admin(statement: str, headers: dict[str, str]) -> None:
+    """Logged in as itself, then asking to be somebody else."""
+    with client("agents") as web:
+        web.headers.update(headers)
+        with pytest.raises(QueryFailed, match=r"Access Denied.*(impersonate|cannot become)"):
+            run(web, statement)
 
 
 def test_only_the_keys_of_the_truth_open_its_bucket(admin: Sql) -> None:

@@ -123,7 +123,7 @@
 
 > Plan and tasks: `tasks/phase-2-plan.md` and `tasks/phase-2-todo.md` (T35 to T55).
 
-## P2-04 SeaweedFS + Iceberg + Trino — started 2026-12-27 (T39)
+## P2-04 SeaweedFS + Iceberg + Trino — 2026-12-28
 **Plan:**
 - T39: the four parts in one namespace `lakehouse`, from the pinned charts. The Postgres manifests become a base for two instances, so that `make down` of one profile spares the other.
 - `make up` creates one S3 key per client and keeps it. Lakekeeper gives no access to files, since signing for others is not safe with SeaweedFS.
@@ -132,8 +132,9 @@
 - T40: the truth bucket and a Trino user that cannot read it.
 
 **Result of T39:** Trino and Spark 4.1.4 read and write the same Iceberg table, older versions can be read, and tables survive a restart of all four pods as well as `make down` and `make up`. It worked without changes to the versions pinned before. Two open doors were closed: the ports of SeaweedFS that ask for no key, and a ClusterRole of its chart that could delete any pod. Profile `data` requests 8.10 of 12 GiB.
+**Result of T40:** `make truth-sync` copied 92 records, and none when repeated. The truth has its own bucket, S3 key and Trino catalog. Trino now asks for a password over HTTPS; its user `agents` was refused in 19 statements, 3 tries to become `admin` and with every S3 key but the two that need the bucket.
 **Evidence:** docs/evidence/P2-04/
-**Notes / tech debt:** the Spark test downloads its libraries on every run, until T43 builds an image.
+**Notes / tech debt:** ArgoCD does not notice a change that only touches a hook, so a new bucket is also named in an annotation. No agent has the password of `agents` yet (Phase 4). The Spark test downloads its libraries on every run, until T43 builds an image.
 
 ## P2-02 Telemetry, events and changes reach Kafka — 2026-12-25 (T37, T38)
 **Plan:**

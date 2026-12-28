@@ -65,7 +65,7 @@ After T43, tables (T44–T47) and `red_metrics` (T48) are independent. T50 also 
 - [x] T37: spans, logs, metrics and Kubernetes events reach Kafka (M)
 - [x] T38: changes reach Kafka without knowing the truth → closes **P2-02** (S)
 - [x] T39: an Iceberg table is written and read through Trino (M)
-- [ ] T40: truth bucket that agents cannot read → closes **P2-04** (S)
+- [x] T40: truth bucket that agents cannot read → closes **P2-04** (S)
 
 ### Checkpoint A — the riskiest assumptions are settled
 - [ ] Every profile is within 12 GiB, also in real use of the VM

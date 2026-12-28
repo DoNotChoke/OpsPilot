@@ -186,9 +186,9 @@ gantt
 - **Work:** `generator/` produces about 90 days of synthetic telemetry for the same topology as the shop, with profiles `small` (≤ 10 GB) and `large` (~100 GB, cloud only); injects defects at measurable rates: duplicate spans, late spans, a mid-period log format change (plaintext → JSON), hot keys, clock skew; synthetic incidents with truth; **one known drift day** (a v2 release of one service shifts the latency baseline); reports the actual defect rates.
 - **Acceptance:** rerunning with the same seed yields the same data; reported defect rates match the config (within ±10%).
 
-### [ ] P2-04 SeaweedFS (S3) + Iceberg (Lakekeeper) + Trino
+### [x] P2-04 SeaweedFS (S3) + Iceberg (Lakekeeper) + Trino
 - **Depends on:** P2-01
-- **Work:** SeaweedFS in allInOne mode + S3 (ADR 0002; buckets `landing`, `lake`, `truth`, `mlflow`, `postmortems`); Lakekeeper as the REST catalog; Trino connected to Iceberg; move truth from local files to the `truth` bucket.
+- **Work:** SeaweedFS in allInOne mode + S3 (ADR 0002; buckets `landing`, `lake`, `truth`, `mlflow`, `postmortems`); Lakekeeper as the REST catalog; Trino connected to Iceberg; copy truth from local files to the `truth` bucket. (Done: `lake` and `truth`; the other buckets come with the tasks that use them.)
 - **Acceptance:** create and query a test Iceberg table via Trino.
 
 ### [ ] P2-05 Spark: bronze → silver

@@ -111,12 +111,12 @@
 **Description:** Copy finished truth records to the bucket `truth` and expose them as a table in their own catalog namespace. Create the Trino user that agents will get in Phase 4, without access to it.
 
 **Acceptance criteria:**
-- [ ] The local file stays the source, so `make eval` works without the lakehouse; `make truth-sync` copies what is missing and can be repeated
-- [ ] The agents' user cannot list or read truth, neither in Trino nor with its S3 key
-- [ ] The existing test that no agent has a mount or tool for truth also covers S3 keys
+- [x] The local file stays the source, so `make eval` works without the lakehouse; `make truth-sync` copies what is missing and can be repeated
+- [x] The agents' user cannot list or read truth, neither in Trino nor with its S3 key
+- [x] The existing test that no agent has a mount or tool for truth also covers S3 keys
 
 **Verification:**
-- [ ] Integration test that tries to read as the agents' user
+- [x] Integration test that tries to read as the agents' user
 
 **Depends on:** T39
 **Files:** `target/truth_sync.py`, `infra/k8s/lakehouse/`, `tests/integration/`, `Makefile`
