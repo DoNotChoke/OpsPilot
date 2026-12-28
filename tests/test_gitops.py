@@ -1,6 +1,8 @@
+import hashlib
 import json
 import re
 import shutil
+import ssl
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -13,6 +15,7 @@ from scripts.gitops import (
     POSTGRES_ROLES,
     REPO_URL,
     S3_CLIENTS,
+    TRINO_USERS,
     alert_bridge_secret,
     branch_push_problem,
     conflicting,
@@ -33,6 +36,8 @@ from scripts.gitops import (
     s3_identities_secret,
     services_of,
     sync_operation,
+    trino_server_secret,
+    trino_users_secret,
     unsynced_manual_apps,
     without_profile,
 )
@@ -514,6 +519,48 @@ def test_an_s3_client_reads_its_own_key_only() -> None:
         "AWS_ACCESS_KEY_ID": key["accessKey"],
         "AWS_SECRET_ACCESS_KEY": key["secretKey"],
     }
+
+
+def test_only_two_s3_keys_open_the_truth() -> None:
+    """The key behind the catalog that agents query is not one of them."""
+    allowed = {name for name, buckets in S3_CLIENTS.items() if "truth" in buckets}
+    assert allowed == {"lakekeeper", "trino-truth"}
+    assert S3_CLIENTS["trino-truth"] == ("truth",)
+
+
+def test_trino_knows_the_password_of_each_user_only_as_a_hash() -> None:
+    """The form of Trino's password file: name:iterations:salt:hash."""
+    first = trino_users_secret({})["stringData"]
+    assert set(first) == {*TRINO_USERS, "password.db"} and set(TRINO_USERS) == {"admin", "agents"}
+    lines = dict(line.split(":", 1) for line in first["password.db"].splitlines())
+    for user in TRINO_USERS:
+        assert len(first[user]) >= 24 and first[user] not in first["password.db"]
+        iterations, salt, found = lines[user].split(":")
+        key = hashlib.pbkdf2_hmac(
+            "sha1", first[user].encode(), bytes.fromhex(salt), int(iterations), 64
+        )
+        assert key.hex() == found
+    assert trino_users_secret(first)["stringData"] == first
+
+
+def test_a_hash_that_does_not_fit_its_password_is_made_again() -> None:
+    """For example after somebody changed the password in the Secret, or for a new user."""
+    first = trino_users_secret({})["stringData"]
+    changed = trino_users_secret({**first, "agents": "another"})["stringData"]
+    before, after = (s["password.db"].splitlines() for s in (first, changed))
+    assert before[0] == after[0] and before[1] != after[1]
+
+
+@pytest.mark.skipif(shutil.which("openssl") is None, reason="openssl not installed")
+def test_trino_gets_a_certificate_that_clients_can_check() -> None:
+    """Made once; clients read `ca.crt`, the key stays with the server."""
+    first = trino_server_secret({})["stringData"]
+    assert set(first) == {"server.pem", "ca.crt", "shared-secret"}
+    assert "PRIVATE KEY" in first["server.pem"] and "PRIVATE KEY" not in first["ca.crt"]
+    assert first["ca.crt"] in first["server.pem"]
+    names = ssl.create_default_context(cadata=first["ca.crt"]).get_ca_certs()[0]["subjectAltName"]
+    assert {("DNS", "trino.lakehouse"), ("IP Address", "127.0.0.1")} <= set(names)
+    assert trino_server_secret(first)["stringData"] == first
 
 
 def test_the_key_that_encrypts_stored_credentials_never_changes() -> None:

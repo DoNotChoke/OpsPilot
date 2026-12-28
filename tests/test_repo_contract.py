@@ -20,6 +20,7 @@ STANDARD_TARGETS = [
     "llm-smoke",
     "chaos",
     "chaos-stop",
+    "truth-sync",
     "eval",
     "port-forward",
 ]

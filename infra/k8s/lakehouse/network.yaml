@@ -10,7 +10,7 @@ spec:
     - {ports: [{port: 8333}]}
     - from: [{podSelector: {matchLabels: {app.kubernetes.io/component: bucket-hook}}}]
 ---
-# Lakekeeper and Trino have no login: only pods of this namespace may use them.
+# Lakekeeper has no login: only pods of this namespace may use it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata: {name: lakekeeper}
@@ -19,10 +19,11 @@ spec:
   policyTypes: [Ingress]
   ingress: [{from: [{podSelector: {}}]}]
 ---
+# Port 8443 asks for a password. Agents get theirs in Phase 4.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata: {name: trino}
 spec:
   podSelector: {matchLabels: {app.kubernetes.io/name: trino}}
   policyTypes: [Ingress]
-  ingress: [{from: [{podSelector: {}}]}]
+  ingress: [{ports: [{port: 8443}]}]

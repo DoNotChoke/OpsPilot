@@ -10,7 +10,7 @@ allInOne:
     enableAuth: true
     existingConfigSecret: s3-identities   # one key per client, created by make up
     lancePort: 0
-    createBuckets: [{name: lake}]
+    createBuckets: [{name: lake}, {name: truth}]   # no key of an agent opens the second
     createBucketsHook: {resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 256Mi}}}
   data:
     type: persistentVolumeClaim

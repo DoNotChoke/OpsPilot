@@ -1,23 +1,21 @@
 """The lakehouse on the real cluster: one Iceberg table through Trino and Spark (P2-04)."""
 
-import base64
 import json
 import subprocess
 import time
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import httpx2
 import pytest
 import yaml
 
-from tests.integration.support import KUBECTL, eventually, kubectl_json, port_forward
+from lakehouse.trino import connect
+from tests.integration.support import KUBECTL, eventually, kubectl_json, port_forward, s3_status
 
 pytestmark = pytest.mark.integration
 
-Sql = Callable[[str], list[list[Any]]]
 NS = "lakehouse"
 PODS = ["seaweedfs-all-in-one", "postgres", "lakekeeper", "trino-coordinator"]
 
@@ -29,22 +27,11 @@ def kubectl(*args: str, stdin: str | None = None) -> str:
 
 
 def query(*statements: str) -> list[list[Any]]:
-    """Run statements in Trino and return the rows of the last one.
-
-    All over one connection: through a port-forward every new one costs a second.
-    """
+    """Run statements in Trino as admin and return the rows of the last one."""
     rows: list[list[Any]] = []
-    with (
-        port_forward(NS, {"trino": 8080}) as urls,
-        httpx2.Client(headers={"X-Trino-User": "test"}, timeout=30) as web,
-    ):
-        for sql in statements:
-            answer = web.post(f"{urls['trino']}/v1/statement", content=sql).json()
-            rows = answer.get("data", [])
-            while "nextUri" in answer:
-                answer = web.get(answer["nextUri"]).json()
-                rows += answer.get("data", [])
-            assert "error" not in answer, f"{sql}: {answer['error']['message']}"
+    with connect() as sql:
+        for statement in statements:
+            rows = sql(statement)
     return rows
 
 
@@ -106,20 +93,6 @@ def test_spark_reads_and_writes_the_same_table(table: str) -> None:
     assert query(f"SELECT * FROM {table} ORDER BY id") == [[1, "A"], [2, "B"], [3, "c"]]
 
 
-def s3_status(url: str, path: str, client: str | None, method: str = "GET") -> int:
-    """HTTP status of a request to S3, signed with the key of a client."""
-    config = [f'url = "{url}/{path}"', f'request = "{method}"']
-    if client:
-        data = kubectl_json(NS, "get", "secret", f"s3-{client}")["data"]
-        names = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")
-        user = ":".join(base64.b64decode(data[name]).decode() for name in names)
-        config += ['aws-sigv4 = "aws:amz:local:s3"', f'user = "{user}"']
-    command = ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-K", "-"]
-    text = "\n".join(config)  # over stdin, so that no key is in the list of processes
-    out = subprocess.run(command, input=text, capture_output=True, text=True, check=True).stdout
-    return int(out)
-
-
 def test_every_client_has_its_own_key_for_its_own_bucket() -> None:
     """Without a key nothing is visible, and no key can make another bucket."""
     secrets = [kubectl_json(NS, "get", "secret", f"s3-{c}")["data"] for c in ("trino", "spark")]
@@ -133,7 +106,7 @@ def test_every_client_has_its_own_key_for_its_own_bucket() -> None:
 
 
 def test_other_pods_reach_only_the_port_that_asks_for_a_key() -> None:
-    """From change-publisher: the filer would show every file, Lakekeeper and Trino every table."""
+    """From change-publisher: the filer would show every file, Lakekeeper every table."""
     code = """
 import socket, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -148,11 +121,11 @@ print(*ThreadPoolExecutor().map(reach, sys.argv[1:]))
 """
     s3 = "seaweedfs-all-in-one"
     targets = [f"{s3}:{port}" for port in (8333, 8888, 9333, 8080)]
-    targets += ["lakekeeper:8181", "trino:8080"]
+    targets += ["lakekeeper:8181", "trino:8080", "trino:8443"]
     command = [*KUBECTL, "-n", "opspilot", "exec", "deploy/change-publisher", "--"]
     command += ["python", "-c", code, *targets]
     out = subprocess.run(command, capture_output=True, text=True, check=True).stdout
-    assert out.split() == [f"{s3}:8333"]
+    assert out.split() == [f"{s3}:8333", "trino:8443"]
 
 
 def test_the_data_survives_a_restart_of_all_four_pods(table: str) -> None:

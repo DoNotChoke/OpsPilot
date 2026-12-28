@@ -16,7 +16,7 @@ CLUSTER := opspilot
 KUBE_CONTEXT := kind-$(CLUSTER)
 
 .PHONY: help hooks check-arm64 fmt lint typecheck test test-int \
-	cluster-up cluster-down up down status build llm-smoke kafka-smoke chaos chaos-stop eval port-forward grafana-password
+	cluster-up cluster-down up down status build llm-smoke kafka-smoke chaos chaos-stop truth-sync eval port-forward grafana-password
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | sort | \
@@ -97,6 +97,9 @@ chaos: ## Inject one fault, wait, clean up, record truth (SCENARIO=S01 DURATION=
 
 chaos-stop: ## Remove the active fault, for example after a crash
 	uv run python target/injector.py stop
+
+truth-sync: ## Copy finished truth records to the lakehouse (profile data; can be repeated)
+	uv run python -m target.truth_sync
 
 eval: ## Run the eval harness (SCENARIOS=S01..S10 RUNS=2, or RESUME=<ts>; MINUTES=100)
 	uv run python -m evals --scenarios "$(SCENARIOS)" --runs $(RUNS) \

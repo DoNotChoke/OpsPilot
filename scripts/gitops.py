@@ -2,11 +2,13 @@
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 import secrets
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
@@ -30,7 +32,14 @@ POSTGRES_ROLES = ("kagent", "rag_mcp", "action_mcp", "alert_bridge")
 # The lakehouse has a Postgres of its own, and one S3 key per client with the buckets it may use.
 LAKEHOUSE = "lakehouse"
 LAKEHOUSE_ROLES = ("lakekeeper",)
-S3_CLIENTS = {"lakekeeper": ("lake",), "trino": ("lake",), "spark": ("lake",)}
+# Agents will query with the key `trino`, so that one must never open the truth.
+S3_CLIENTS = {
+    "lakekeeper": ("lake", "truth"),
+    "trino": ("lake",),
+    "trino-truth": ("truth",),
+    "spark": ("lake",),
+}
+TRINO_USERS = ("admin", "agents")  # what each may do: infra/values/trino.yaml
 ARGOCD_CRDS = ["crd/applications.argoproj.io", "crd/appprojects.argoproj.io"]
 
 App = Mapping[str, Any]
@@ -275,6 +284,68 @@ def lakekeeper_secret(existing: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+def _password_line(user: str, password: str, salt: bytes) -> str:
+    """A line of Trino's password file: PBKDF2 with SHA-1, the only variant of it Trino reads."""
+    rounds = 10_000
+    key = hashlib.pbkdf2_hmac("sha1", password.encode(), salt, rounds, 64)
+    return f"{user}:{rounds}:{salt.hex()}:{key.hex()}"
+
+
+def trino_users_secret(existing: Mapping[str, str]) -> dict[str, Any]:
+    """Build the passwords of Trino's users, and the file with their hashes that it reads."""
+    passwords = {user: existing.get(user) or secrets.token_urlsafe(24) for user in TRINO_USERS}
+    before = [line.split(":") for line in existing.get("password.db", "").splitlines()]
+    salts = {parts[0]: bytes.fromhex(parts[2]) for parts in before}
+    lines = [
+        _password_line(user, password, salts.get(user) or secrets.token_bytes(16))
+        for user, password in passwords.items()
+    ]
+    return {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": "trino-users", "namespace": LAKEHOUSE},
+        "stringData": {**passwords, "password.db": "\n".join(lines) + "\n"},
+    }
+
+
+def _certificate() -> tuple[str, str]:
+    """A new private key and a certificate that Trino signs itself, valid for ten years."""
+    names = ["DNS:trino", "DNS:trino.lakehouse", "DNS:trino.lakehouse.svc.cluster.local"]
+    names += ["DNS:localhost", "IP:127.0.0.1"]  # port-forward
+    config = f"""[req]
+distinguished_name = name
+x509_extensions = extensions
+prompt = no
+[name]
+CN = trino
+[extensions]
+basicConstraints = critical, CA:TRUE
+subjectAltName = {", ".join(names)}
+"""
+    with tempfile.TemporaryDirectory() as folder:
+        key, cert, settings = (Path(folder) / name for name in ("key", "cert", "settings"))
+        settings.write_text(config)
+        command = ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256"]
+        command += ["-days", "3650", "-config", str(settings)]
+        _run([*command, "-keyout", str(key), "-out", str(cert)], quiet=True)
+        return key.read_text(), cert.read_text()
+
+
+def trino_server_secret(existing: Mapping[str, str]) -> dict[str, Any]:
+    """Build Trino's certificate, and the word its nodes know each other by; made once."""
+    entries = dict(existing)
+    if not entries:
+        key, cert = _certificate()
+        entries = {"server.pem": key + cert, "ca.crt": cert}
+        entries["shared-secret"] = secrets.token_urlsafe(48)
+    return {
+        "apiVersion": "v1",
+        "kind": "Secret",
+        "metadata": {"name": "trino-server", "namespace": LAKEHOUSE},
+        "stringData": entries,
+    }
+
+
 def database_secret(name: str, namespace: str, role: str, password: str) -> dict[str, Any]:
     """Build a Secret with the URL of a role's database in the shared Postgres."""
     url = f"postgres://{role}:{password}@postgres.postgres:5432/{role}?sslmode=disable"
@@ -408,23 +479,28 @@ def alert_bridge_secret(gateway_client: str) -> dict[str, Any]:
     }
 
 
+def _secret_entries(kubectl: list[str], namespace: str, name: str) -> dict[str, str]:
+    """Entries of a Secret, none if it does not exist."""
+    get = [*kubectl, "-n", namespace, "get", "secret", name, "--ignore-not-found", "-o", "json"]
+    found = _run(get, quiet=True).strip()
+    data = json.loads(found)["data"] if found else {}
+    return {key: base64.b64decode(value).decode() for key, value in data.items()}
+
+
 def _replace_secret(
     kubectl: list[str], build: Callable[[Mapping[str, str]], dict[str, Any]]
 ) -> dict[str, str]:
     """Create or update a Secret built from its current entries; return the new entries."""
     meta = build({})["metadata"]
     ns = meta["namespace"]
-    get = [*kubectl, "-n", ns, "get", "secret", meta["name"], "--ignore-not-found", "-o", "json"]
-    found = _run(get, quiet=True).strip()
-    data = json.loads(found)["data"] if found else {}
-    existing = {name: base64.b64decode(value).decode() for name, value in data.items()}
+    existing = _secret_entries(kubectl, ns, meta["name"])
     secret = build(existing)
     entries: dict[str, str] = secret["stringData"]
     if entries == existing:
         return entries
     namespace = {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": ns}}
     _run([*kubectl, "apply", "-f", "-"], stdin=json.dumps(namespace))
-    if found:  # delete first, so that removed entries disappear
+    if existing:  # delete first, so that removed entries disappear
         _run([*kubectl, "-n", ns, "delete", "secret", meta["name"]])
     _run([*kubectl, "create", "-f", "-"], stdin=json.dumps(secret))
     return entries
@@ -451,12 +527,19 @@ def _ensure_agent_secrets(kubectl: list[str]) -> None:
 
 
 def _ensure_lakehouse_secrets(kubectl: list[str]) -> None:
-    """Create or complete the Secrets of the lakehouse: Postgres, S3 clients, Lakekeeper."""
+    """Create or complete the Secrets of the lakehouse: Postgres, Lakekeeper, Trino, S3 clients."""
     _replace_secret(kubectl, lambda old: postgres_roles_secret(old, LAKEHOUSE, LAKEHOUSE_ROLES))
-    _replace_secret(kubectl, lakekeeper_secret)
-    config = _replace_secret(kubectl, s3_identities_secret)["seaweedfs_s3_config"]
+    for build in (lakekeeper_secret, trino_users_secret, trino_server_secret):
+        _replace_secret(kubectl, build)
+    before = _secret_entries(kubectl, LAKEHOUSE, "s3-identities")
+    after = _replace_secret(kubectl, s3_identities_secret)
     for name in S3_CLIENTS:
-        _replace_secret(kubectl, partial(s3_client_secret, name, config))
+        _replace_secret(kubectl, partial(s3_client_secret, name, after["seaweedfs_s3_config"]))
+    if before and before != after:  # SeaweedFS reads its clients only when it starts
+        name = "deployment.apps/seaweedfs-all-in-one"
+        ns = [*kubectl, "-n", LAKEHOUSE]
+        if _run([*ns, "get", name, "--ignore-not-found", "-o", "name"], quiet=True).strip():
+            _run([*ns, "rollout", "restart", name])
 
 
 def _connect_model(kubectl: list[str], settings: Settings) -> None:

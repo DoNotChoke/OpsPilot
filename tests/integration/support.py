@@ -89,3 +89,17 @@ def gateway_key(client: str) -> str:
     """Key of a gateway client."""
     data = kubectl_json("agentgateway", "get", "secret", "gateway-clients")["data"][client]
     return str(json.loads(base64.b64decode(data))["key"])
+
+
+def s3_status(url: str, path: str, client: str | None, method: str = "GET") -> int:
+    """HTTP status of a request to S3, signed with the key of a client."""
+    config = [f'url = "{url}/{path}"', f'request = "{method}"']
+    if client:
+        data = kubectl_json("lakehouse", "get", "secret", f"s3-{client}")["data"]
+        names = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")
+        user = ":".join(base64.b64decode(data[name]).decode() for name in names)
+        config += ['aws-sigv4 = "aws:amz:local:s3"', f'user = "{user}"']
+    command = ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-K", "-"]
+    text = "\n".join(config)  # over stdin, so that no key is in the list of processes
+    out = subprocess.run(command, input=text, capture_output=True, text=True, check=True).stdout
+    return int(out)

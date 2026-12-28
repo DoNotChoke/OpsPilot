@@ -1,4 +1,4 @@
-"""Prepare Lakekeeper: initialise it once and point the warehouse `lake` at its bucket.
+"""Prepare Lakekeeper: initialise it once and point each warehouse at its bucket.
 
 Runs in a pod after every sync. Only the standard library, since the image has nothing else.
 """
@@ -11,19 +11,19 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from typing import Any
 
-WAREHOUSE = "lake"
+WAREHOUSES = ("lake", "truth")  # no key of an agent opens the second
 Call = Callable[[str, str, Any], Any]
 
 
-def warehouse(env: Mapping[str, str]) -> dict[str, Any]:
-    """Where the warehouse lies and with which key.
+def storage(name: str, env: Mapping[str, str]) -> dict[str, Any]:
+    """Where a warehouse lies, in the bucket of the same name, and with which key.
 
     Clients get neither keys nor signatures from Lakekeeper: each has an S3 key of its own.
     """
     return {
         "storage-profile": {
             "type": "s3",
-            "bucket": WAREHOUSE,
+            "bucket": name,
             "key-prefix": "warehouse",
             "region": "local",
             "endpoint": env["S3_ENDPOINT_URL"],
@@ -41,16 +41,16 @@ def warehouse(env: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
-def prepare(call: Call, wanted: dict[str, Any]) -> str:
-    """Create what is missing and renew the rest; returns what was done."""
+def prepare(call: Call, name: str, wanted: dict[str, Any]) -> str:
+    """Create the warehouse or renew its key; returns what was done."""
     if not call("GET", "/management/v1/info", None)["bootstrapped"]:
         call("POST", "/management/v1/bootstrap", {"accept-terms-of-use": True})
     found = call("GET", "/management/v1/warehouse", None)["warehouses"]
-    ids = [item["warehouse-id"] for item in found if item["name"] == WAREHOUSE]
+    ids = [item["warehouse-id"] for item in found if item["name"] == name]
     if ids:
         call("POST", f"/management/v1/warehouse/{ids[0]}/storage", wanted)
         return "renewed"
-    call("POST", "/management/v1/warehouse", {"warehouse-name": WAREHOUSE, **wanted})
+    call("POST", "/management/v1/warehouse", {"warehouse-name": name, **wanted})
     return "created"
 
 
@@ -74,11 +74,12 @@ def http(url: str) -> Call:
 
 def main() -> None:
     """Try until everything is up: the other pods start at the same time."""
-    call, wanted = http(os.environ["LAKEKEEPER_URL"]), warehouse(os.environ)
+    call = http(os.environ["LAKEKEEPER_URL"])
     deadline = time.monotonic() + 600
     while True:
         try:
-            print(f"warehouse {WAREHOUSE} {prepare(call, wanted)}")
+            for name in WAREHOUSES:
+                print(f"warehouse {name} {prepare(call, name, storage(name, os.environ))}")
             return
         except OSError as err:
             print(f"not yet: {err}")

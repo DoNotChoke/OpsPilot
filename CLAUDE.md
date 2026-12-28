@@ -41,6 +41,7 @@ make llm-smoke                        # check the vLLM endpoint: chat + tool cal
 make kafka-smoke                      # one message per Kafka topic, written and read back
 make chaos SCENARIO=S01 [DURATION=10m] # inject 1 scenario, wait, clean up (records truth)
 make chaos-stop                       # remove a fault left behind by a crash
+make truth-sync                       # copy finished truth records to the lakehouse (profile data)
 make eval SCENARIOS=S01,S02 [RUNS=3]  # run the harness, output to evals/reports/<ts>/
 make port-forward                     # Grafana, kagent UI, Langfuse (if self-hosted), ArgoCD
 ```
