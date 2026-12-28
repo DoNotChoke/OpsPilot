@@ -61,7 +61,9 @@ jobs:
 
       - name: Name the failed tests
         if: failure()
-        run: grep -hE '^(FAILED|ERROR|E  ) *' test.log | head -9 | cut -c1-900 | sed 's/^/::error::/'
+        run: |
+          grep -hE '^(FAILED|ERROR)|^E .*(Error|Exception)|Caused by|Exception in thread' test.log \
+            | awk '!seen[$0]++' | head -9 | cut -c1-900 | sed 's/^/::error::/'
 
       - name: Secret scan (git history)
         run: gitleaks git --redact --verbose

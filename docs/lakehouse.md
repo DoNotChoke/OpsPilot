@@ -71,7 +71,7 @@ landing/otel.spans/day=…  ──raw_spans──►  bronze.raw_spans  ──st
 
 No job knows where Spark runs, so on EKS the same image can work with several pods. A new job is a function `(spark, day) -> counts`, listed in `JOBS` of `main.py`.
 
-Tests in `tests/spark` run on this machine with a lakehouse in a folder. They need Java (`brew install openjdk@21`) and, the first time, Maven for the Iceberg library (48 MB). `tests/integration/test_spark_on_cluster.py` runs the jobs in the cluster and compares them with what the generator reports.
+Tests in `tests/spark` run on this machine with a lakehouse in a folder. They need Java (`brew install openjdk@21`) and, the first time, Maven for the Iceberg library (48 MB, kept in `~/.cache/opspilot`). `tests/integration/test_spark_on_cluster.py` runs the jobs in the cluster and compares them with what the generator reports.
 
 `make down PROFILE=data` keeps the tables: the volumes of SeaweedFS and Postgres and the Secrets stay, and the next `make up` finds them. To start from nothing, delete the namespace `lakehouse`.
 
