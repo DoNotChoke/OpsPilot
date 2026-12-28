@@ -13,7 +13,17 @@ from hypothesis import strategies as st
 
 from generator.config import Config, Size, load_config
 from generator.days import PROFILE, compare, file_name, make_hour, read_hour
-from generator.profile import CHANGING, Profile, Service, calls, measure, summary
+from generator.profile import (
+    CHANGING,
+    TAIL,
+    Profile,
+    Service,
+    calls,
+    measure,
+    percentile,
+    summary,
+    weighted,
+)
 from generator.storage import pack, unpack
 from generator.telemetry import generate_hour
 from scripts.topics import problems
@@ -297,3 +307,12 @@ def test_the_comparison_marks_what_is_off() -> None:
     made = {"good": good, "slow": Service(per_minute=1, p50_ms=2, p99_ms=12)}
     _, *rows = compare(shop, made, 0.1)
     assert ["!" in row for row in rows] == [False, True, True]
+
+
+def test_examples_count_as_much_as_what_they_stand_for() -> None:
+    """The latencies of a choice are read like those of the shop, or rare calls would be off."""
+    values = [float(n * n) for n in range(900)]
+    everything = weighted([(value, 1.0) for value in values])
+    assert everything == pytest.approx([percentile(values, share) for share in TAIL], rel=0.002)
+    # three calls of which the last stands for half of the traffic
+    assert weighted([(1, 1), (2, 1), (30, 2)])[0] == pytest.approx(2 + 28 / 3)

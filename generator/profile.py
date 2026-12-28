@@ -23,6 +23,7 @@ OURS = {"change-publisher"}  # not part of the shop
 SHAPES = 250  # example traces per kind of request
 TRIES, ROUNDS = 40, 2  # how long to look for examples with the right latencies
 TAIL = (0.5, 0.98, 0.985, 0.99, 0.993, 0.996)  # which latencies those are
+WEIGHTS = (4, 1, 1, 8, 1, 1)  # and how much each counts; p50 and p99 are what is compared
 STEPS = 20  # a metric is kept as this many equal steps of its distribution
 METRICS = {
     "container.cpu.usage",
@@ -309,16 +310,22 @@ def _spread[T](items: Sequence[T], count: int, rng: Random) -> list[T]:
     return [items[int((n + rng.random()) * len(items) / count)] for n in range(count)]
 
 
-def _weighted(rows: list[tuple[float, float]]) -> list[float]:
-    """The values below which each share of `TAIL` of the weight lies."""
+def weighted(rows: list[tuple[float, float]]) -> list[float]:
+    """The values below which each share of `TAIL` lies, if values count differently.
+
+    Each value sits in the middle of its weight; between two values the line is straight.
+    """
     rows.sort()
     total, below = sum(weight for _, weight in rows), 0.0
+    last, last_place = rows[0][0], 0.0
     found: list[float] = []
     for value, weight in rows:
-        below += weight
-        while len(found) < len(TAIL) and below >= TAIL[len(found)] * total * (1 - 1e-9):
-            found.append(value)
-    return found
+        place = (below + weight / 2) / total
+        while len(found) < len(TAIL) and TAIL[len(found)] <= place:
+            step = (TAIL[len(found)] - last_place) / (place - last_place)
+            found.append(last + (value - last) * step)
+        last, last_place, below = value, place, below + weight
+    return found + [last] * (len(TAIL) - len(found))
 
 
 def _choose(
@@ -337,15 +344,17 @@ def _choose(
             for trace in examples:
                 for service, length in lengths[trace]:
                     rows[service].append((length, len(members) / len(examples)))
-        return {service: _weighted(found) for service, found in rows.items()}
+        return {service: weighted(found) for service, found in rows.items()}
 
     def error(chosen: Sequence[Sequence[str]]) -> float:
-        """Distance from the measured latencies, as the sum of squared ratios."""
+        """Distance from the measured latencies, as the weighted sum of squared ratios."""
         found = latencies(chosen)
         return sum(
-            math.log(max(ours, 1e-6) / max(real, 1e-6)) ** 2
+            weight * math.log(max(ours, 1e-6) / max(real, 1e-6)) ** 2
             for service, wanted in goal.items()
-            for ours, real in zip(found.get(service, [0.0] * len(TAIL)), wanted, strict=True)
+            for ours, real, weight in zip(
+                found.get(service, [0.0] * len(TAIL)), wanted, WEIGHTS, strict=True
+            )
         )
 
     rng = Random(0)
