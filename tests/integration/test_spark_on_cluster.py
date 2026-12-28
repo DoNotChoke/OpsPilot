@@ -97,7 +97,7 @@ def test_a_day_reaches_gold_and_a_second_run_changes_nothing(
 ) -> None:
     """Every copy that the generator made is removed, and nothing else; no log is lost."""
     reports = submit("bronze", "silver", "gold", *AROUND)
-    assert len(reports) == 33 and not any(report.get("dead_letters") for report in reports)
+    assert len(reports) == 34 and not any(report.get("dead_letters") for report in reports)
     own = f"origin LIKE 'otel.spans/day={DAY}/%' AND origin NOT LIKE '%.from-%'"
     late = " OR ".join(
         f"origin = 'otel.spans/day={DAY + timedelta(days=(h + 1) // 24)}"
@@ -120,6 +120,28 @@ def test_a_day_reaches_gold_and_a_second_run_changes_nothing(
     before = fingerprint(sql)
     submit("bronze", "silver", "gold", "--day", str(DAY))
     assert fingerprint(sql) == before
+
+
+def test_every_minute_finds_one_owner(sql: Sql) -> None:
+    """Also around the change of 4 November, and the job runs once for several days."""
+    [report] = submit("dim_service", *AROUND)
+    assert report["versions"] > report["services"]
+    found = sql("""
+        SELECT f.service, f.minute, count(d.owner) FROM lake.gold.fact_service_minute f
+        LEFT JOIN lake.silver.dim_service d ON d.service = f.service AND f.minute >= d.valid_from
+            AND (d.valid_to IS NULL OR f.minute < d.valid_to)
+        GROUP BY f.service, f.minute, f.source HAVING count(d.owner) <> 1
+    """)
+    assert found == []
+    owners = sql("""
+        SELECT d.owner, bool_and(f.minute < TIMESTAMP '2026-11-04 10:00:00 UTC'),
+            bool_or(f.minute < TIMESTAMP '2026-11-04 10:00:00 UTC')
+        FROM lake.gold.fact_service_minute f JOIN lake.silver.dim_service d
+        ON d.service = f.service AND f.minute >= d.valid_from
+            AND (d.valid_to IS NULL OR f.minute < d.valid_to)
+        WHERE f.service = 'currency' AND f.day = DATE '2026-11-04' GROUP BY d.owner ORDER BY 1
+    """)
+    assert owners == [["team-checkout", False, False], ["team-payments", True, True]]
 
 
 def probe(script: str) -> list[str]:

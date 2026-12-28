@@ -116,3 +116,40 @@ change.events  data must not contain {'by'} properties    kafka/_cVtNhtGSpy6j7rF
 ### Tests
 - `tests/spark`, 42 passed in 46 s: the same rows from a file and from the format of Kafka, old and new logs, levels, a new optional field, new columns in an old table, broken messages, gaps in offsets. The fast validator agrees with `jsonschema` on every example with each of its parts taken away.
 - `tests/integration/test_spark_on_cluster.py`, 3 passed in about 5 minutes. The template ids that `opsdata-mcp` finds in Loki are the ones in `stg_logs`.
+
+## T45: owners of services, and a very active user
+### History
+`make spark JOB=dim_service DAY=2026-11-02` finds 18 services with 21 versions. Every minute of `gold.fact_service_minute`, generated or real, has exactly one owner. `currency` changes its team on 4 November at 10:00:
+
+| Owner on that day | First minute with a request | Last | Minutes |
+|---|---|---|---|
+| `team-payments` | 00:01 | 09:59 | 384 |
+| `team-checkout` | 10:02 | 23:59 | 674 |
+
+2 to 8 November per team, answered by Trino in 0.2 s:
+
+| Team | Requests | Errors |
+|---|---|---|
+| `team-platform` | 756,858 | 0.005% |
+| `team-web` | 733,518 | 0.377% |
+| `team-catalog` | 303,253 | 0.023% |
+| `team-checkout` | 221,150 | 0.133% |
+| `team-payments` | 27,427 | 0.113% |
+
+### Skew
+```
+$ uv run python -m scripts.skew 2026-11-02 2026-11-02 docs/evidence/P2-05
+| Way | Requests | Seconds | Tasks | Largest | Median | Longest task | All tasks |
+|---|---|---|---|---|---|---|---|
+| broadcast | 97735 | 3.79 (3.76 to 4.46) | | | | | |
+| before | 97735 | 6.86 (6.34 to 7.12) | 4 | 77674 | 39809 | 6.8 s | 7.8 s |
+| split | 97735 | 2.48 (2.44 to 2.84) | 10 | 40244 | 27250 | 2.0 s | 9.0 s |
+| minute | 97735 | 0.29 (0.23 to 0.49) | 6 | 73775 | 37050 | 0.2 s | 0.8 s |
+```
+Seconds: median of three runs, with the fastest and the slowest. Partitions are counted in rows of both sides. The event logs of Spark are next to this file (`skew-before`, `skew-split`, `skew-minute`, as `.jsonl.gz`), one event per line. What it means is in `docs/lakehouse.md`.
+
+A first try with two days ran the same plan twice under two names, both with broadcast, and took 18.7 and 14.2 s. So differences below about a third say nothing here.
+
+### Tests
+- `tests/spark/test_dim_service.py`: for random changes every moment has the owner of the last change; any order and repeats give the same history; a late change splits a version; the file covers all services of the generator.
+- `tests/spark/test_skew.py`: both ways to join count the same as plain Python, also across minutes.

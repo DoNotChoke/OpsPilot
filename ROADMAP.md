@@ -191,7 +191,7 @@ gantt
 - **Work:** SeaweedFS in allInOne mode + S3 (ADR 0002; buckets `landing`, `lake`, `truth`, `mlflow`, `postmortems`); Lakekeeper as the REST catalog; Trino connected to Iceberg; copy truth from local files to the `truth` bucket. (Done: `lake` and `truth`; the other buckets come with the tasks that use them.)
 - **Acceptance:** create and query a test Iceberg table via Trino.
 
-### [ ] P2-05 Spark: bronze → silver
+### [x] P2-05 Spark: bronze → silver
 - **Depends on:** P2-03, P2-04
 - **Work:** ingest job landing → bronze (kept as-is, plus ingest metadata columns); bronze → silver (dedup `span_id`, parse logs + assign `template_id`, normalize units, handle schema evolution, `dim_service` SCD2); unit tests with local Spark.
 - **Acceptance:** duplicate rows in silver = 0; tests for schema evolution; measure before/after optimization (salting or AQE if there is skew) and record it in the docs.

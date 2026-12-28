@@ -14,7 +14,7 @@ spec:
   securityContext: {runAsNonRoot: true, runAsUser: 185, fsGroup: 185, seccompProfile: {type: RuntimeDefault}}
   containers:
     - name: spark
-      image: spark-jobs:0.2.0
+      image: spark-jobs:0.3.0
       imagePullPolicy: Never
       # Java may use as much again outside its heap, for buffers, unless told otherwise
       args:

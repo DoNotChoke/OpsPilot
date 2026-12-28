@@ -211,13 +211,13 @@
 **Description:** `dim_service` keeps every version of a service with its owner (SCD2), first from a file. Measure how the hot keys slow a join, then fix it.
 
 **Acceptance criteria:**
-- [ ] Each moment in time has exactly one version per service; changing an owner closes one and opens the next
-- [ ] Late and repeated changes give the same history as changes in order
-- [ ] Run time and largest partition before and after the fix are in the docs. If the size of the data makes no difference visible, that is what gets reported
+- [x] Each moment in time has exactly one version per service; changing an owner closes one and opens the next
+- [x] Late and repeated changes give the same history as changes in order
+- [x] Run time and largest partition before and after the fix are in the docs. If the size of the data makes no difference visible, that is what gets reported
 
 **Verification:**
-- [ ] Property tests for the history
-- [ ] Spark event log of both runs in `docs/evidence/P2-05/`
+- [x] Property tests for the history
+- [x] Spark event log of both runs in `docs/evidence/P2-05/`
 
 **Depends on:** T44
 **Files:** `lakehouse/spark/dim_service.py`, `docs/lakehouse.md`, tests

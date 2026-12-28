@@ -51,6 +51,7 @@ Kafka (the shop) ────raw_shop───┐
 landing (generator) ──raw_*─────┘    one row per            │ one row per span,       per service
                                      message                │ log, value, event       and minute
                                                             └► bronze.dead_letters
+services.jsonl ─────────────────────dim_service──────────────► silver.dim_service
 ```
 
 | Topic | Bronze | Silver | One row per |
@@ -73,6 +74,43 @@ landing (generator) ──raw_*─────┘    one row per            │ 
 - **What the shop adds is no problem, what we change is.** OTLP may get new fields, and the jobs ignore them. `change.events` is our own format and allows no unknown field; change the contract first.
 - A table gets new columns when its job wants them (`ensure`). Old rows have NULL there.
 
+### Services and their owners
+`silver.dim_service` has one row per service and time with the same owner (SCD2). `valid_to` is the first moment after it, NULL if it is still valid. So each moment has exactly one version, from the first change of a service until it is removed.
+
+| service | owner | valid_from | valid_to |
+|---|---|---|---|
+| `currency` | `team-payments` | 2026-01-05 09:00 | 2026-11-04 10:00 |
+| `currency` | `team-checkout` | 2026-11-04 10:00 | NULL |
+
+A fact belongs to the team that owned the service at that time:
+```sql
+SELECT d.owner, sum(f.requests) AS requests, 100.0 * sum(f.errors) / sum(f.requests) AS error_percent
+FROM lake.gold.fact_service_minute f
+JOIN lake.silver.dim_service d ON d.service = f.service
+    AND f.minute >= d.valid_from AND (d.valid_to IS NULL OR f.minute < d.valid_to)
+WHERE f.day BETWEEN DATE '2026-11-02' AND DATE '2026-11-08' GROUP BY d.owner
+```
+- **The teams are invented**, since the shop has none. The changes are in `lakehouse/spark/services.jsonl`, one per line: `service`, `owner` and `at`. An `owner` of null means that the service is gone from then on. Three services change their team during the generated 90 days.
+- **The job reads all changes and makes the whole table again**, once per run and not per day. So the order in which changes arrive, and how often, makes no difference. A late change splits an older version.
+- If two changes of a service have the same time, the owner that comes last in the alphabet wins. The file has no such case. Changes from the ITSM database (T54) have a real order.
+
+### When one key has most of the rows
+One user makes 20% of the generated requests. A join by user puts them all into one partition. Measured for "how many requests did the same user make in the minute before", for 97,735 requests of one day:
+
+| Way | Seconds, median of 3 | Tasks | Largest partition | Median partition | Longest task | All tasks |
+|---|---|---|---|---|---|---|
+| Spark's own choice: one side to every task (broadcast) | 3.8 | | | | | |
+| **Before:** by user, as with tables above 10 MB | 6.9 | 4 | 77,674 rows | 39,809 | 6.8 s | 7.8 s |
+| AQE splits the partition | 2.5 | 10 | 40,244 | 27,250 | 2.0 s | 9.0 s |
+| **After:** by user and minute | 0.3 | 6 | 73,775 | 37,050 | 0.2 s | 0.8 s |
+
+- **With so few rows the problem does not show by itself.** One side is below 10 MB, so Spark copies it to every task and nothing is partitioned by user. For the other ways this was turned off, as if there were more data.
+- **Splitting only shares the work, a better key removes it.** Each request was compared with all others of its user on that day. With the minute as a second key it meets only those of two minutes. The largest partition is as large as before, because Spark puts small ones together; the comparisons are what is gone.
+- **AQE does not find this by itself.** It looks at compressed bytes, and the same user over and over compresses well: 3 times the rows were only 1.8 times the bytes. Its limits (256 MB, 5 times the median) had to go down to 256 KB and 1.5. The jobs keep Spark's defaults.
+- So jobs that join by time windows take the time into the key (T47). Joins with `dim_service` are small enough to be copied to every task.
+
+`uv run python -m scripts.skew 2026-11-02 2026-11-02 docs/evidence/P2-05` repeats it in under a minute.
+
 ### Logs
 A service can write plain text or JSON; both end up in the same columns. The level comes from the number of OTLP, else from the word, else from the JSON: `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `unknown` (the access log of `frontend-proxy`). `template_id` is the function of `services/common/templates.py`, which `opsdata-mcp` uses too.
 
@@ -89,7 +127,9 @@ A service can write plain text or JSON; both end up in the same columns. The lev
 | `lakehouse/spark/bronze.py` | Files and Kafka to bronze |
 | `lakehouse/spark/contract.py` | Checks a message against its contract |
 | `lakehouse/spark/silver.py` | One function per topic, and `stage`, which all share |
+| `lakehouse/spark/dim_service.py` | Changes of owner to versions; the changes are in `services.jsonl` |
 | `lakehouse/spark/gold.py` | `fact_service_minute` |
+| `lakehouse/spark/skew.py`, `scripts/skew.py` | The measurement with the very active user: in the pod, and the start of it with the report |
 | `lakehouse/spark/main.py` | What `spark-submit` runs. Prints a line of JSON per job and day |
 | `lakehouse/spark/pod.yaml` | The pod: image and version, memory, S3 key |
 | `lakehouse/submit.py` | `make spark`: creates the pod, shows its log, removes it, returns its exit code |

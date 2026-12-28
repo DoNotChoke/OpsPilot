@@ -11,6 +11,7 @@ from functools import partial
 from pyspark.sql import SparkSession
 
 from lakehouse.spark.bronze import RAW, raw, raw_shop
+from lakehouse.spark.dim_service import dim_service
 from lakehouse.spark.gold import fact_service_minute
 from lakehouse.spark.session import start
 from lakehouse.spark.silver import STAGES, stage
@@ -19,9 +20,13 @@ Job = Callable[[SparkSession, date], dict[str, int]]
 BRONZE: dict[str, Job] = {
     table.rpartition(".")[2]: partial(raw, topic=topic) for topic, table in RAW.items()
 }
-SILVER: dict[str, Job] = {table.rpartition(".")[2]: partial(stage, table=table) for table in STAGES}
+SILVER: dict[str, Job] = {
+    **{table.rpartition(".")[2]: partial(stage, table=table) for table in STAGES},
+    "dim_service": dim_service,
+}
 GOLD: dict[str, Job] = {"fact_service_minute": fact_service_minute}
-KAFKA = "raw_shop"  # fills all tables of bronze and has no day
+KAFKA = "raw_shop"  # fills all tables of bronze
+ONCE = {KAFKA, "dim_service"}  # these have no day
 LAYERS = {"bronze": BRONZE, "silver": SILVER, "gold": GOLD}
 # A job is named after the table that it fills. In this order each finds what it reads.
 JOBS: dict[str, Job] = {
@@ -49,7 +54,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = arguments(argv)
     spark = start()
     for name in args.jobs:
-        for day in (args.day + timedelta(days=n) for n in range(1 if name == KAFKA else args.days)):
+        for day in (args.day + timedelta(days=n) for n in range(1 if name in ONCE else args.days)):
             begin = time.monotonic()
             found = JOBS[name](spark, day)
             seconds = round(time.monotonic() - begin, 1)

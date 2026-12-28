@@ -51,11 +51,12 @@ def start(settings: Mapping[str, str] | None = None) -> SparkSession:
     return builder.getOrCreate()
 
 
-def ensure(spark: SparkSession, table: str, columns: str, partitions: str) -> None:
+def ensure(spark: SparkSession, table: str, columns: str, partitions: str = "") -> None:
     """Create a table if it is not there yet, and add columns that came later."""
     spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {table.rpartition('.')[0]}")
+    partitioned = f"PARTITIONED BY ({partitions})" if partitions else ""
     spark.sql(f"""
-        CREATE TABLE IF NOT EXISTS {table} ({columns}) USING iceberg PARTITIONED BY ({partitions})
+        CREATE TABLE IF NOT EXISTS {table} ({columns}) USING iceberg {partitioned}
         TBLPROPERTIES ('write.distribution-mode' = 'none')
     """)
     known = set(spark.table(table).columns)
