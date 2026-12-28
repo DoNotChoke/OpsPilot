@@ -6,13 +6,13 @@ filer: {enabled: false}
 allInOne:
   enabled: true
   # The job that makes the buckets is a hook, and ArgoCD does not notice a change of a hook alone.
-  annotations: {opspilot.io/buckets: "lake truth"}
+  annotations: {opspilot.io/buckets: "lake truth landing"}
   s3:
     enabled: true
     enableAuth: true
     existingConfigSecret: s3-identities   # one key per client, created by make up
     lancePort: 0
-    createBuckets: [{name: lake}, {name: truth}]   # no key of an agent opens the second
+    createBuckets: [{name: lake}, {name: truth}, {name: landing}]   # no key of an agent opens `truth`
     createBucketsHook: {resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 256Mi}}}
   data:
     type: persistentVolumeClaim

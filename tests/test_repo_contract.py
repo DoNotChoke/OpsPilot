@@ -21,6 +21,7 @@ STANDARD_TARGETS = [
     "chaos",
     "chaos-stop",
     "truth-sync",
+    "generate",
     "eval",
     "port-forward",
 ]

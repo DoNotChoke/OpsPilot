@@ -38,6 +38,7 @@ S3_CLIENTS = {
     "trino": ("lake",),
     "trino-truth": ("truth",),
     "spark": ("lake",),
+    "generator": ("landing",),
 }
 TRINO_USERS = ("admin", "agents")  # what each may do: infra/values/trino.yaml
 ARGOCD_CRDS = ["crd/applications.argoproj.io", "crd/appprojects.argoproj.io"]

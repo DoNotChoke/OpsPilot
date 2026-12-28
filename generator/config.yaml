@@ -1,0 +1,13 @@
+# History that is made, not measured. The same values always give the same bytes.
+seed: 20260921
+first_day: 2026-09-21   # a Monday
+days: 90                # ends before the first real fault, on 2026-12-22
+jitter: 0.1             # spread of the latencies around the measured ones
+# The shop itself has constant traffic. Averaged over a working day these leave it unchanged.
+swing: 0.4              # 40% more at the peak, 40% less twelve hours later
+peak_hour: 14           # UTC
+weekend: 0.7
+# scale: share of the shop's requests. Multiply by 1/scale to compare with the real shop.
+sizes:
+  small: {scale: 0.1, metrics_seconds: 60}
+  large: {scale: 1.0, metrics_seconds: 15}   # only on EKS

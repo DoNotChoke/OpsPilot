@@ -86,7 +86,7 @@ def test_no_agent_or_service_refers_to_a_key_of_the_lakehouse() -> None:
     folders = ["agents", "gateway", "services", "infra/values", "infra/k8s", "infra/argocd"]
     files = [f for d in folders for f in (ROOT / d).rglob("*") if f.suffix in {".yaml", ".tpl"}]
     files = [f for f in files if "node_modules" not in f.parts and ".venv" not in f.parts]
-    secret = re.compile(r"s3-(identities|lakekeeper|trino|spark)|trino-users|data/truth")
+    secret = re.compile(r"s3-(identities|lakekeeper|trino|spark|generator)|trino-users|data/truth")
     found = {f.relative_to(ROOT).as_posix() for f in files if secret.search(f.read_text())}
     assert found == {
         "infra/k8s/lakehouse/setup.yaml",

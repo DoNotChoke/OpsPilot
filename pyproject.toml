@@ -9,6 +9,7 @@ dependencies = []
 dev = [
     "action-mcp",
     "alert-bridge",
+    "boto3>=1.45.8",
     "change-publisher",
     "hypothesis>=6",
     "jsonschema>=4.26.0",
@@ -62,8 +63,8 @@ plugins = ["pydantic.mypy"]
 explicit_package_bases = true
 exclude = ['^\.venv/', '^data/']
 
-[[tool.mypy.overrides]]   # has no types
-module = "aiokafka.*"
+[[tool.mypy.overrides]]   # have no types
+module = ["aiokafka.*", "boto3.*", "botocore.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
