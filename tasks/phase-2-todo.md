@@ -125,7 +125,7 @@
 ---
 
 ## Checkpoint A — the riskiest assumptions are settled
-- [ ] Every profile is within 12 GiB, also in real use of the VM. `data`: 8.10 GiB requested, 7.6 of 15.7 used. Still open: `data-stream` and `data-batch` are estimates until Flink and Airflow run
+- [ ] Every profile is within 12 GiB, also in real use of the VM. `data`: 8.10 GiB requested, 7.6 of 15.7 used. `data-stream`: 11.04 GiB requested with Flink, 10.0 used. Still open: Debezium in it, and `data-batch` is an estimate until Flink and Airflow run
 - [x] Five topics carry real data; SeaweedFS works with Iceberg, Spark and Trino
 - [x] User review (2026-12-28)
 
@@ -276,14 +276,14 @@
 **Description:** The Flink operator and one session cluster. The job reads `otel.spans`, computes RED per service and minute in event time, and writes to Iceberg and to `features.service_window`.
 
 **Acceptance criteria:**
-- [ ] After its TaskManager is killed, the job goes on from the last checkpoint, and no minute is counted twice or missing
-- [ ] Late spans within the limit correct their minute; later ones and broken ones go to `otel.spans.dlq`
-- [ ] `data-stream` stays within 12 GiB, with real use recorded
-- [ ] Flink's metrics are in Prometheus
+- [x] After its TaskManager is killed, the job goes on from the last checkpoint, and no minute is counted twice or missing
+- [x] Late spans within the limit correct their minute; later ones and broken ones go to `otel.spans.dlq`
+- [x] `data-stream` stays within 12 GiB, with real use recorded
+- [x] Flink's metrics are in Prometheus
 
 **Verification:**
-- [ ] Tests on the time logic without a cluster
-- [ ] Kill test on kind; screenshot of the Flink UI
+- [x] Tests on the time logic without a cluster
+- [x] Kill test on kind; screenshot of the Flink UI
 
 **Depends on:** T43, T37
 **Files:** `streaming/flink/red_metrics/`, `streaming/Dockerfile`, `infra/k8s/flink/`, tests

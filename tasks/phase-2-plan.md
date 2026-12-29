@@ -68,7 +68,7 @@ After T43, tables (T44–T47) and `red_metrics` (T48) are independent. T50 also 
 - [x] T40: truth bucket that agents cannot read → closes **P2-04** (S)
 
 ### Checkpoint A — the riskiest assumptions are settled
-- [ ] Every profile is within 12 GiB, also in real use of the VM. `data`: 8.10 GiB requested, 7.6 of 15.7 used. Still open: `data-stream` and `data-batch` are estimates until Flink and Airflow run
+- [ ] Every profile is within 12 GiB, also in real use of the VM. `data`: 8.10 GiB requested, 7.6 of 15.7 used. `data-stream`: 11.04 GiB requested with Flink, 10.0 used. Still open: Debezium in it, and `data-batch` is an estimate until Flink and Airflow run
 - [x] Five topics carry real data; SeaweedFS works with Iceberg and Trino
 - [x] User review (2026-12-28)
 

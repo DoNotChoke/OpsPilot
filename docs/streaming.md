@@ -89,4 +89,4 @@ In Prometheus, every 30 seconds. All carry `job_name`.
 
 ## Limitations
 - The operator reads its configuration only when it starts: after a change, `kubectl -n flink-operator rollout restart deploy`.
-- Python workers cost memory in the TaskManager outside the Java heap, about 100 MB per job.
+- Each job with Python code has a Python process of about 250 MB in the TaskManager, next to Java.

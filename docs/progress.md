@@ -132,6 +132,10 @@
 - Kill the TaskManager under traffic and compare with a count made straight from Kafka.
 - Record requests and real use of `data-stream`.
 
+**Result (T48):** `red_metrics` runs on a session cluster and writes to `lake.gold.stream_service_minute` and `features.service_window`. After its TaskManager was killed, all 65 minutes around the crash equal a count straight from Kafka, and none of 12,349 rows is there twice. Late spans correct their minute; later and broken ones are in `otel.spans.dlq` with a reason. Profile `data-stream` requests 11.04 of 12 GiB.
+**Evidence:** docs/evidence/P2-07/
+**Notes / tech debt:** a new row for a minute replaces the older one, so readers take the one with the most requests. Python takes 250 MB per job in the TaskManager; check it again with the jobs of T50. The operator needs a restart after a change of its configuration.
+
 ## P2-03 Historical generator — 2026-12-28 (T41, T42)
 **Plan:**
 - T41: measure one real hour from Kafka once, keep whole example traces with their logs, and make days from them. Whole traces keep the latencies of services related; T42 can slow down one call and everything above it follows.
