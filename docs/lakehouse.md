@@ -3,14 +3,14 @@
 Tables that keep the telemetry for good. Kafka forgets after a day or two; what Spark and Flink write here stays, and Trino answers SQL on it. Part of the data profiles, in the namespace `lakehouse`.
 
 ```
-Trino, Spark (later Flink) ── which files belong to the table? ──► Lakekeeper ──► Postgres
+Trino, Spark, Flink ───────── which files belong to the table? ──► Lakekeeper ──► Postgres
         │                                                              │
         └──────────── read and write the files (Parquet) ──────► SeaweedFS ◄┘ table metadata
 ```
 
 | Part | Job | Files |
 |---|---|---|
-| SeaweedFS | Stores files, spoken to like Amazon S3. Buckets `lake`, `truth` and `landing` (files of the generator, `docs/generator.md`) | `infra/values/seaweedfs.yaml` |
+| SeaweedFS | Stores files, spoken to like Amazon S3. Buckets `lake`, `truth`, `landing` (files of the generator, `docs/generator.md`) and `flink` (its checkpoints) | `infra/values/seaweedfs.yaml` |
 | Iceberg | No server but a format: a list of files makes a table, with changes and older versions | |
 | Lakekeeper | The catalog: knows each table's current version, so that two writers do not overwrite each other | `infra/values/lakekeeper.yaml` |
 | Postgres | Memory of Lakekeeper, later also of Airflow and ITSM. Not the one of profile `agent` | `infra/k8s/postgres/base`, `infra/k8s/lakehouse` |
@@ -160,7 +160,7 @@ A service can write plain text or JSON; both end up in the same columns. The lev
 |---|---|
 | `lakehouse/spark/session.py` | Catalog and S3 settings; `ensure`, `replace` |
 | `lakehouse/spark/bronze.py` | Files and Kafka to bronze |
-| `lakehouse/spark/contract.py` | Checks a message against its contract |
+| `lakehouse/spark/contract.py` | Checks messages against their contract with `services/common/contracts.py`, as Flink does |
 | `lakehouse/spark/silver.py` | One function per topic, and `stage`, which all share |
 | `lakehouse/spark/dim_service.py` | Changes of owner to versions; the changes are in `services.jsonl` |
 | `lakehouse/spark/calls.py` | `stg_calls` and `service_dependency_edge` |
@@ -187,7 +187,7 @@ Tests in `tests/spark` run on this machine with a lakehouse in a folder. They ne
 | Secret | For |
 |---|---|
 | `s3-identities` | SeaweedFS: all clients and their buckets (`S3_CLIENTS` and `S3_READERS` in `scripts/gitops.py`) |
-| `s3-lakekeeper`, `s3-trino`, `s3-trino-truth`, `s3-spark`, `s3-generator` | One S3 key each. No client may create a bucket or use another one, except that Spark may read `landing` (`S3_READERS`) |
+| `s3-lakekeeper`, `s3-trino`, `s3-trino-truth`, `s3-spark`, `s3-generator`, `s3-flink` | One S3 key each. No client may create a bucket or use another one, except that Spark may read `landing` (`S3_READERS`) |
 | `trino-users` | Passwords of `admin` and `agents`, and the file with their hashes that Trino reads |
 | `trino-server` | Trino's certificate, signed by itself for ten years, and the word its nodes know each other by |
 | `postgres-roles` | Passwords of Postgres, one role and database per component |

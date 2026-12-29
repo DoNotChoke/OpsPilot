@@ -7,6 +7,7 @@ Without a checkpoint the job begins with the oldest message and tells the same m
 """
 
 import os
+import sys
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
@@ -87,8 +88,13 @@ class Minute(KeyedProcessFunction):  # type: ignore[misc]
             self.told.clear()
 
 
-def tables(env: dict[str, str]) -> list[str]:
-    """The statements for everything that the job reads and writes."""
+def table(prefix: str) -> str:
+    """The table for the minutes; the prefix of a test ends with a dot, which a name cannot have."""
+    return f"lake.gold.{prefix.replace('.', '_')}stream_service_minute"
+
+
+def tables(env: dict[str, str], prefix: str = "") -> list[str]:
+    """The statements for everything that the job reads and writes. Tests give a prefix."""
     kafka = f"'connector' = 'kafka', 'properties.bootstrap.servers' = '{env['KAFKA_SERVERS']}'"
     return [
         f"""CREATE TEMPORARY TABLE spans (
@@ -97,25 +103,25 @@ def tables(env: dict[str, str]) -> list[str]:
             `offset` BIGINT METADATA VIRTUAL,
             came TIMESTAMP_LTZ(3) METADATA FROM 'timestamp' VIRTUAL,
             WATERMARK FOR came AS came - INTERVAL '5' SECOND
-        ) WITH ({kafka}, 'topic' = '{TOPIC}', 'format' = 'raw',
-            'properties.group.id' = '{NAME}', 'scan.startup.mode' = 'earliest-offset',
+        ) WITH ({kafka}, 'topic' = '{prefix}{TOPIC}', 'format' = 'raw',
+            'properties.group.id' = '{prefix}{NAME}', 'scan.startup.mode' = 'earliest-offset',
             'scan.watermark.idle-timeout' = '1 min')""",
         f"""CREATE TEMPORARY TABLE dead_letters (
             topic STRING, `partition` INT, `offset` BIGINT, job STRING, reason STRING,
             failed_at STRING, payload STRING
-        ) WITH ({kafka}, 'topic' = '{TOPIC}.dlq', 'format' = 'json')""",
+        ) WITH ({kafka}, 'topic' = '{prefix}{TOPIC}.dlq', 'format' = 'json')""",
         f"""CREATE TEMPORARY TABLE features (
             service STRING, `minute` STRING, job STRING, revision INT,
             features ROW<requests BIGINT, errors BIGINT, p50_ms DOUBLE, p95_ms DOUBLE,
                 p99_ms DOUBLE>
-        ) WITH ({kafka}, 'topic' = 'features.service_window', 'key.format' = 'raw',
+        ) WITH ({kafka}, 'topic' = '{prefix}features.service_window', 'key.format' = 'raw',
             'key.fields' = 'service', 'value.format' = 'json')""",
         f"""CREATE CATALOG lake WITH ('type' = 'iceberg', 'catalog-type' = 'rest',
             'uri' = '{env["CATALOG_URL"]}', 'warehouse' = 'lake',
             'io-impl' = 'org.apache.iceberg.aws.s3.S3FileIO',
             's3.endpoint' = '{env["S3_ENDPOINT_URL"]}', 's3.path-style-access' = 'true')""",
         "CREATE DATABASE IF NOT EXISTS lake.gold",
-        """CREATE TABLE IF NOT EXISTS lake.gold.stream_service_minute (
+        f"""CREATE TABLE IF NOT EXISTS {table(prefix)} (
             service STRING, `minute` TIMESTAMP_LTZ(6),
             revision INT COMMENT '1 if spans came after the minute was told',
             requests BIGINT COMMENT 'Of several rows for a minute, the one with the most counts',
@@ -125,25 +131,27 @@ def tables(env: dict[str, str]) -> list[str]:
     ]
 
 
-INSERTS = (
-    f"""INSERT INTO dead_letters
+def inserts(prefix: str = "") -> list[str]:
+    """What goes from the job to Kafka and to the lakehouse."""
+    return [
+        f"""INSERT INTO dead_letters
         SELECT '{TOPIC}', `partition`, `offset`, '{NAME}', reason, failed_at, payload
         FROM refused""",
-    f"""INSERT INTO features SELECT service,
+        f"""INSERT INTO features SELECT service,
         DATE_FORMAT(TO_TIMESTAMP_LTZ(minute_ms, 3), 'yyyy-MM-dd''T''HH:mm:ss''Z'''),
         '{NAME}', revision, ROW(requests, errors, p50_ms, p95_ms, p99_ms) FROM minutes""",
-    """INSERT INTO lake.gold.stream_service_minute SELECT service, TO_TIMESTAMP_LTZ(minute_ms, 3),
+        f"""INSERT INTO {table(prefix)} SELECT service, TO_TIMESTAMP_LTZ(minute_ms, 3),
         revision, requests, errors, p50_ms, p95_ms, p99_ms, CURRENT_TIMESTAMP,
         CAST(TO_TIMESTAMP_LTZ(minute_ms, 3) AS DATE) FROM minutes""",
-)
+    ]
 
 
-def main() -> None:
+def main(prefix: str = "") -> None:
     """Build the job and hand it to the cluster."""
     env = StreamExecutionEnvironment.get_execution_environment()
     sql = StreamTableEnvironment.create(env)
     sql.get_config().set("table.local-time-zone", "UTC")
-    for statement in tables(dict(os.environ)):
+    for statement in tables(dict(os.environ), prefix):
         sql.execute_sql(statement)
     messages = sql.to_data_stream(sql.from_path("spans"))
     spans = messages.process(Read(), SPAN).uid("read").name("read spans")
@@ -155,12 +163,12 @@ def main() -> None:
     )
     sql.create_temporary_view("refused", spans.get_side_output(DEAD))
     sql.create_temporary_view("minutes", minutes)
-    inserts = sql.create_statement_set()
-    for statement in INSERTS:
-        inserts.add_insert_sql(statement)
-    inserts.attach_as_datastream()
-    env.execute(NAME)
+    writes = sql.create_statement_set()
+    for statement in inserts(prefix):
+        writes.add_insert_sql(statement)
+    writes.attach_as_datastream()
+    env.execute(prefix + NAME)
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:])

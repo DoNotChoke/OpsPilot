@@ -20,9 +20,9 @@ Address inside the cluster: `events-kafka-bootstrap.kafka:9092`, without TLS or 
 - These schemas allow unknown fields, since OTLP grows. Our own formats (`change.events`, `alerts`, `*.dlq`) do not. So nothing about an injected fault can slip into `change.events`.
 - `k8s.events` accepts only the namespace `shop`.
 - A key is part of the contract where consumers rely on it: `trace_id`, `target`, `fingerprint`.
-- `itsm.public.*` gets its topics with Debezium (P2-09), `features.service_window` its contract with Flink (P2-07).
+- `itsm.public.*` gets its topics with Debezium (P2-09).
 
-To add a topic: schema, example and registry entry, then the `KafkaTopic` and its `.dlq` in `infra/k8s/kafka/topics.yaml`, and a row in PROJECT §7.1. `tests/test_topics.py` fails if one is missing.
+To add a topic: schema, example and registry entry, then the `KafkaTopic` and its `.dlq` in `infra/k8s/kafka/topics.yaml` (with `topicName` if the topic has an underscore, which Kubernetes does not accept in a name), and a row in PROJECT §7.1. `tests/test_topics.py` fails if one is missing.
 
 ## Who writes
 While profile `data` is up, the collector gets `observability/values/otel-collector-kafka.yaml` on top of its normal values. Without it nothing refers to Kafka. The first four topics come from the collector.
@@ -33,6 +33,7 @@ While profile `data` is up, the collector gets `observability/values/otel-collec
 | `otel.metrics` | The OTLP metrics, and for the shop's containers CPU and memory (`kubelet_stats`) and restarts and limits (`k8s_cluster`). These extra metrics go only to Kafka, since Prometheus has them already |
 | `k8s.events` | New events of the namespace `shop` (`k8s_objects`) |
 | `change.events` | `change-publisher`, which watches the shop (`docs/change-publisher.md`) |
+| `features.service_window`, `otel.spans.dlq` | Flink, profile `data-stream` (`docs/streaming.md`) |
 
 - The keys of logs and metrics are 16 raw bytes, not text. Read them as bytes.
 - If Kafka is away, the collector's messages wait for up to 5 minutes or 30 MB per signal and are dropped after that. Prometheus, Loki and Tempo have queues of their own and notice nothing.
@@ -44,7 +45,7 @@ The generator (`docs/generator.md`) writes the same lines to files, not to Kafka
 The collector gets a ClusterRole for this: read only, without secrets and config maps.
 
 ## Who reads
-`make spark JOB=raw_shop` copies everything new to the bronze tables of the lakehouse (`docs/lakehouse.md`, ADR 0011). Flink comes with P2-07.
+`make spark JOB=raw_shop` copies everything new to the bronze tables of the lakehouse (`docs/lakehouse.md`, ADR 0011). In profile `data-stream`, Flink reads `otel.spans` all the time (`docs/streaming.md`).
 
 Kafka's own command line tools start a Java of 100 MB in the broker's pod and count towards its limit. Run one at a time; five at once got the broker killed.
 
