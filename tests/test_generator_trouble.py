@@ -8,7 +8,7 @@ from functools import cache
 from typing import Any
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from evals.models import Truth
@@ -372,6 +372,7 @@ def test_the_new_version_is_slower_for_good() -> None:
     hot=st.floats(0.1, 0.9),
     wrong=st.floats(0, 1),
 )
+@example(seed=26, twice=0, late=0.28515625, hot=0.5, wrong=0)  # a first span with an empty user.id
 def test_what_is_made_is_found_again(
     seed: int, twice: float, late: float, hot: float, wrong: float
 ) -> None:

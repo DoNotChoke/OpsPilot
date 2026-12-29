@@ -124,8 +124,8 @@ def measure(
     users: dict[str, str] = {}
     for _, span in seen.values():
         for item in span.get("attributes", []):
-            if item["key"] in USERS:
-                users.setdefault(span["traceId"], item["value"]["stringValue"])
+            if item["key"] in USERS and (user := item["value"]["stringValue"]):  # can be empty
+                users.setdefault(span["traceId"], user)
     found["user_requests"] = len(users)
     found["hot_requests"] = max(Counter(users.values()).values(), default=0)
     found["skewed_hours"] = bool(wrong_clocks(seen))
