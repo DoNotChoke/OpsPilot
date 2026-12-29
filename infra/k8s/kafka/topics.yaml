@@ -108,16 +108,18 @@ spec:
 ---
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic
-metadata: {name: features.service_window, labels: {strimzi.io/cluster: events}}
+metadata: {name: features.service-window, labels: {strimzi.io/cluster: events}}
 spec:
+  topicName: features.service_window
   partitions: 1
   replicas: 1
   config: {retention.ms: 604800000, retention.bytes: 67108864, segment.bytes: 16777216}   # 64 MiB
 ---
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic
-metadata: {name: features.service_window.dlq, labels: {strimzi.io/cluster: events}}
+metadata: {name: features.service-window.dlq, labels: {strimzi.io/cluster: events}}
 spec:
+  topicName: features.service_window.dlq
   partitions: 1
   replicas: 1
   config: {retention.ms: 604800000, retention.bytes: 33554432, segment.bytes: 16777216}   # 32 MiB

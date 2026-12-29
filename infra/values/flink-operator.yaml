@@ -23,3 +23,7 @@ podSecurityContext:
   seccompProfile: {type: RuntimeDefault}
 operatorSecurityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
 jvmArgs: {operator: "-Xms128m -Xmx256m"}
+# Only jars from the disk above, none from the network.
+defaultConfiguration:
+  config.yaml: |
+    kubernetes.operator.user.artifacts.allowed-schemes: file

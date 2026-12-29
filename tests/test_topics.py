@@ -177,6 +177,8 @@ def test_the_manifests_create_every_topic_and_its_dead_letter_topic() -> None:
     expected = set(TOPICS) | {entry["dlq"] for entry in registry().values()}
     assert set(topic_specs()) == expected
     assert len(manifests("KafkaTopic")) == len(expected)
+    names = [doc["metadata"]["name"] for doc in manifests("KafkaTopic")]
+    assert [name for name in names if not re.fullmatch(r"[a-z0-9.-]+", name)] == []  # Kubernetes
     [kafka] = manifests("Kafka")
     assert kafka["spec"]["kafka"]["config"]["auto.create.topics.enable"] is False
 
