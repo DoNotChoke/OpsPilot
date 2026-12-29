@@ -268,7 +268,7 @@
 ## Checkpoint C — data that Phase 3 can use
 - [x] The counts of defects injected by the generator match what silver removed
 - [x] Point-in-time test passes; agents cannot read labels
-- [ ] User review
+- [x] User review (2026-12-29)
 
 ---
 

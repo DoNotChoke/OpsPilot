@@ -161,6 +161,7 @@
 
 **Result of T47:** all 90 days run through in 85 minutes: 64.6 million spans become 2.2 million rows of features and 1,867 suspects. Silver removed exactly the 646,472 copies that the generator made. 224 of 270 faults have an incident, each with the broken service among the suspects. 151 faults come with a change and 119 without. The agents cannot read the labels.
 **Notes / tech debt:** a change gives much away: a suspect that was just changed is the cause in 144 of 169 cases, so P3-03 has to report the ranker without these features too. `kafka_lag` never raises an alert, and `cpu_saturation` only with a CPU limit. 17 incidents are second ones of a fault and have no cause among their suspects. Nothing removes old versions of tables yet (P2-08).
+**Checkpoint C, reviewed by the user on 2026-12-29:** P3-03 reports the ranker with and without the features about changes; the 46 faults without an alert stay a known limit; incidents without a cause among their suspects are left out of training.
 
 ## P2-05 Spark: bronze → silver — 2026-12-28 (T43, T44, T45)
 **Plan:**
