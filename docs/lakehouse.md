@@ -52,6 +52,11 @@ landing (generator) ──raw_*─────┘    one row per            │ 
                                      message                │ log, value, event       and minute
                                                             └► bronze.dead_letters
 services.jsonl ─────────────────────dim_service──────────────► silver.dim_service
+
+silver.stg_spans ──► silver.stg_calls ──┬──────────────► gold.service_dependency_edge ─┐
+silver.stg_metrics ─────────────────────┴─► gold.fact_alert ──► gold.fact_incident ◄───┘
+alert-bridge ──alert-sync──► bronze.raw_alerts ──┘
+silver.stg_changes ──► gold.fact_deployment
 ```
 
 | Topic | Bronze | Silver | One row per |
@@ -62,7 +67,17 @@ services.jsonl ─────────────────────di
 | `k8s.events` | `raw_k8s_events` | `stg_k8s_events` | State of a Kubernetes event |
 | `change.events` | `raw_changes` | `stg_changes` | Change |
 
-`gold.fact_service_minute` has rate, errors and duration (RED) from the spans of kind `server`.
+`silver.stg_calls` has one row per call between two services, from the span of the caller. So it also has calls that never arrived; the name of the other side then comes from the attributes.
+
+| Gold | One row per |
+|---|---|
+| `fact_service_minute` | Service and minute: rate, errors and duration (RED) from the spans of kind `server`, as the service saw them |
+| `service_dependency_edge` | Caller, called service and minute: the same as the caller saw it |
+| `fact_deployment` | Change that starts new pods: `deploy`, `config` or `scale`, with the old and new image tag. Flags are only in `stg_changes` |
+| `fact_alert` | Alert with start and end |
+| `fact_incident` | Incident with its alerts and services |
+
+`lakehouse/queries/` has a sample query for each of them, named after the table. All answer in under a second.
 
 ### Rules for all jobs
 - **A job can always run again.** It replaces the day in its table in one step. Readers see the old day or the new one, never half of each. `raw_shop` adds instead, from the last offset in the table (ADR 0011).
@@ -74,6 +89,25 @@ services.jsonl ─────────────────────di
 - **What the shop adds is no problem, what we change is.** OTLP may get new fields, and the jobs ignore them. `change.events` is our own format and allows no unknown field; change the contract first.
 - A table gets new columns when its job wants them (`ensure`). Old rows have NULL there.
 
+### Alerts and incidents
+`fact_alert` has two sources, told apart by `source`:
+
+| | `shop` | `generator` |
+|---|---|---|
+| Found by | Prometheus, with `observability/rules/shop.yaml` | The job `fact_alert`, since these days never went through Prometheus |
+| Comes by | `make alert-sync`, once with profile `agent` and once with `data`. In between, the alerts are in `data/alerts/alerts.jsonl` | `make spark` |
+| `known_at` | When alert-bridge got the message | Same as `starts_at` |
+
+The job has the same seven alerts with the same thresholds (a test compares them), but it cannot be equal, because generated days have a tenth of the requests and one metric per minute:
+- It looks at five minutes together instead of two, and two calls have to fail or be slow. One bad call of eight would already be 13%.
+- "Requests are missing" counts traces and not calls, and only for services with 30 traces in five minutes. The calls of one trace come together, so their number jumps by chance. For quiet services like `payment` this alert therefore never comes.
+- A condition has to hold in two minutes in a row.
+- Only `ad` and `recommendation` have a CPU limit, as in the shop.
+
+**The job does not know the truth.** Of the 21 faults from 2 to 8 November it finds 18, and no incident without a fault. The three others are too small to see: two services that got 2 to 3 times slower but still answer in milliseconds, and `email` with a growing queue.
+
+`fact_incident` files the alerts in the order in which they got known, with the function of `alert-bridge` (`services/alert_bridge/grouping.py`). For the 169 alerts of the evals this gives the same 33 incidents. A fault can have several incidents, if its alerts pause or after half an hour. `first_service` had the first alert (of several in the same minute, the first in the alphabet). Often that is a caller and not the cause.
+
 ### Services and their owners
 `silver.dim_service` has one row per service and time with the same owner (SCD2). `valid_to` is the first moment after it, NULL if it is still valid. So each moment has exactly one version, from the first change of a service until it is removed.
 
@@ -82,14 +116,7 @@ services.jsonl ─────────────────────di
 | `currency` | `team-payments` | 2026-01-05 09:00 | 2026-11-04 10:00 |
 | `currency` | `team-checkout` | 2026-11-04 10:00 | NULL |
 
-A fact belongs to the team that owned the service at that time:
-```sql
-SELECT d.owner, sum(f.requests) AS requests, 100.0 * sum(f.errors) / sum(f.requests) AS error_percent
-FROM lake.gold.fact_service_minute f
-JOIN lake.silver.dim_service d ON d.service = f.service
-    AND f.minute >= d.valid_from AND (d.valid_to IS NULL OR f.minute < d.valid_to)
-WHERE f.day BETWEEN DATE '2026-11-02' AND DATE '2026-11-08' GROUP BY d.owner
-```
+A fact belongs to the team that owned the service at that time; `lakehouse/queries/fact_service_minute.sql` shows the join.
 - **The teams are invented**, since the shop has none. The changes are in `lakehouse/spark/services.jsonl`, one per line: `service`, `owner` and `at`. An `owner` of null means that the service is gone from then on. Three services change their team during the generated 90 days.
 - **The job reads all changes and makes the whole table again**, once per run and not per day. So the order in which changes arrive, and how often, makes no difference. A late change splits an older version.
 - If two changes of a service have the same time, the owner that comes last in the alphabet wins. The file has no such case. Changes from the ITSM database (T54) have a real order.
@@ -115,8 +142,8 @@ One user makes 20% of the generated requests. A join by user puts them all into 
 A service can write plain text or JSON; both end up in the same columns. The level comes from the number of OTLP, else from the word, else from the JSON: `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `unknown` (the access log of `frontend-proxy`). `template_id` is the function of `services/common/templates.py`, which `opsdata-mcp` uses too.
 
 ### Good to know
-- RED is seen by the service that was called. A call that never arrived, as in S03 or S09, is missing here. The view of the caller comes with `service_dependency_edge` (T46).
-- Rates of generated days are those of the shop times `scale` (`docs/generator.md`).
+- RED is seen by the service that was called. A call that never arrived, as in S03 or S09, is missing here. The view of the caller is in `service_dependency_edge`.
+- **Requests in gold compare with the real shop:** those of generated days are divided by `scale` (`GENERATOR_SCALE` in `pod.yaml`, see `docs/generator.md`). In silver they are as they came.
 - Histograms of the shop are not in `stg_metrics`: durations come from the spans. They stay in bronze.
 - The service of a container metric is the name of its container. `kafka.consumer_group.lag` has none, only the attribute `group`.
 - Messages of `make kafka-smoke` are left out of silver.
@@ -128,7 +155,10 @@ A service can write plain text or JSON; both end up in the same columns. The lev
 | `lakehouse/spark/contract.py` | Checks a message against its contract |
 | `lakehouse/spark/silver.py` | One function per topic, and `stage`, which all share |
 | `lakehouse/spark/dim_service.py` | Changes of owner to versions; the changes are in `services.jsonl` |
-| `lakehouse/spark/gold.py` | `fact_service_minute` |
+| `lakehouse/spark/calls.py` | `stg_calls` and `service_dependency_edge` |
+| `lakehouse/spark/alerts.py` | `fact_alert` with the rules for generated days, and `fact_incident` |
+| `lakehouse/spark/gold.py` | `fact_service_minute` and `fact_deployment` |
+| `lakehouse/alert_sync.py` | `make alert-sync` |
 | `lakehouse/spark/skew.py`, `scripts/skew.py` | The measurement with the very active user: in the pod, and the start of it with the report |
 | `lakehouse/spark/main.py` | What `spark-submit` runs. Prints a line of JSON per job and day |
 | `lakehouse/spark/pod.yaml` | The pod: image and version, memory, S3 key |
@@ -174,6 +204,8 @@ Between an agent and the truth there are four doors, and each is closed on its o
 | Secrets | No agent or service refers to one of the lakehouse or may read Secrets; a test checks the charts |
 
 A new schema in `lake` is hidden from agents until somebody adds it to the rules. No agent has the password of `agents` yet; Phase 4 hands it out.
+
+No column of gold comes from the truth: a test watches which tables the jobs read, and Spark has no key for the bucket. Only tests and reports compare the two.
 
 ## Local and EKS
 | | Local | EKS |

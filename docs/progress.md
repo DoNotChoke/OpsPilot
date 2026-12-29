@@ -140,6 +140,19 @@
 **Evidence:** docs/evidence/P2-03/
 **Notes / tech debt:** p99 of a service with 15 calls a minute is uncertain in the shop itself, so one day alone can miss the 10%. `kafka_lag` is invented (L18). `make generate` for 90 days takes about 10 minutes, most of it reading everything again. Features that count requests must divide by `scale` (T46, T47).
 
+## P2-06 Spark: silver → gold → features — in progress (T46)
+**Plan:**
+- `silver.stg_calls` first: one row per call between two services, as the caller saw it. Edges and alerts both need it, and only the caller knows about a call that never arrived.
+- `service_dependency_edge` and `fact_deployment` come from silver. Requests of generated days are divided by their scale, so that they compare with the shop.
+- Alerts of the shop are copied from `alert-bridge` (`make alert-sync`), by way of a file, since the profiles `agent` and `data` do not fit side by side.
+- Generated days never went through Prometheus. A job looks at them minute by minute with the thresholds of `observability/rules/shop.yaml`. It does not know the truth, so it can miss faults and raise false alarms.
+- `fact_incident` groups alerts with the function of `alert-bridge` itself.
+- Compare: edges with the profile of the generator, incidents with those of `alert-bridge`, alerts with the truth (only to report how many faults they find).
+
+**Result of T46:** the edges of a generated day are the 20 of its topology. The 169 alerts of past evals give the same 33 incidents as in `alert-bridge`. In seven generated days the job finds 18 of 21 faults and raises no false incident. All sample queries answer in under 0.3 s as the user of the agents. Seven days take about a minute.
+**Evidence:** docs/evidence/P2-06/
+**Notes / tech debt:** the first version had 34 false incidents, all from counting calls instead of traces. Only seven days were compared; T47 runs all 90.
+
 ## P2-05 Spark: bronze → silver — 2026-12-28 (T43, T44, T45)
 **Plan:**
 - T43: one signal through all three layers first, to settle how jobs are written, tested, built and started.

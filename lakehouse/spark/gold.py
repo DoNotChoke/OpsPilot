@@ -5,17 +5,25 @@ from datetime import date
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from lakehouse.spark.session import ensure, replace
-from lakehouse.spark.silver import STG_SPANS
+from lakehouse.spark.session import ensure, real_requests, replace
+from lakehouse.spark.silver import STG_CHANGES, STG_SPANS
 
 FACT_SERVICE_MINUTE = "lake.gold.fact_service_minute"
+FACT_DEPLOYMENT = "lake.gold.fact_deployment"
 COLUMNS = """
     service string, minute timestamp,
-    requests bigint COMMENT 'Calls that reached the service, seen by itself',
+    requests bigint COMMENT 'Calls that reached it; those of generator are divided by its scale',
     errors bigint COMMENT 'Those that it answered with an error',
     p50_ms double, p95_ms double, p99_ms double,
-    source string COMMENT 'generator or shop; the first makes 10% of the requests',
+    source string COMMENT 'generator or shop',
     day date
+"""
+DEPLOYMENTS = """
+    service string, time timestamp, kind string COMMENT 'deploy, config or scale',
+    detail string COMMENT 'What changed',
+    old_version string COMMENT 'Tag of the image; NULL if it stayed the same',
+    new_version string COMMENT 'Same',
+    source string COMMENT 'generator or shop', day date
 """
 
 
@@ -31,7 +39,8 @@ def service_minutes(spans: DataFrame) -> DataFrame:
             exact.alias("exact"),
         )
         .select(
-            *("service", "minute", "requests", "errors"),
+            *("service", "minute"),
+            *(real_requests(name).alias(name) for name in ("requests", "errors")),
             *(F.col("exact")[n].alias(f"p{share}_ms") for n, share in enumerate((50, 95, 99))),
             "source",
             F.to_date("minute").alias("day"),
@@ -55,3 +64,21 @@ def fact_service_minute(spark: SparkSession, day: date) -> dict[str, int]:
         .collect()
     )
     return {"rows": found.rows, "requests": found.requests}
+
+
+def deployments(changes: DataFrame) -> DataFrame:
+    """Changes that replace the pods of a service. The target of a flag is no service."""
+    tag = "nullif(regexp_extract(detail, '^image .+:([^ ]+) -> .+:([^ ]+)$', {}), '')"
+    return changes.where("kind IN ('deploy', 'config', 'scale')").selectExpr(
+        *("target AS service", "time", "kind", "detail"),
+        *(f"{tag.format(n)} AS {name}_version" for n, name in ((1, "old"), (2, "new"))),
+        *("source", "day"),
+    )
+
+
+def fact_deployment(spark: SparkSession, day: date) -> dict[str, int]:
+    """The deployments of a day."""
+    ensure(spark, FACT_DEPLOYMENT, DEPLOYMENTS, "day")
+    rows = deployments(spark.table(STG_CHANGES).where(F.col("day") == day))
+    replace(rows.coalesce(1).sortWithinPartitions("time"), FACT_DEPLOYMENT, day=str(day))
+    return {"rows": spark.table(FACT_DEPLOYMENT).where(F.col("day") == day).count()}

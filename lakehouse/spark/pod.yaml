@@ -14,7 +14,7 @@ spec:
   securityContext: {runAsNonRoot: true, runAsUser: 185, fsGroup: 185, seccompProfile: {type: RuntimeDefault}}
   containers:
     - name: spark
-      image: spark-jobs:0.3.0
+      image: spark-jobs:0.4.0
       imagePullPolicy: Never
       # Java may use as much again outside its heap, for buffers, unless told otherwise
       args:
@@ -27,6 +27,7 @@ spec:
         - {name: CATALOG_URL, value: "http://lakekeeper:8181/catalog"}
         - {name: KAFKA_SERVERS, value: "events-kafka-bootstrap.kafka:9092"}
         - {name: AWS_REGION, value: local}
+        - {name: GENERATOR_SCALE, value: "0.1"}  # of the size in generator/config.yaml
         - {name: MALLOC_ARENA_MAX, value: "2"}
       envFrom: [{secretRef: {name: s3-spark}}]
       resources: {requests: {cpu: "1", memory: 3Gi}, limits: {memory: 3Gi}}

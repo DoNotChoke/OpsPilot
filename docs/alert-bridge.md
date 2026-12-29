@@ -63,6 +63,9 @@ kubectl -n observability exec alertmanager-kps-0 -c alertmanager -- \
 
 Both Secrets are made by `make up PROFILE=agent`. The times are constants in `store.py` and `dispatcher.py`. The Alertmanager route is `chart/templates/route.yaml`; it lives in the namespace `shop`, because the Prometheus operator only gives an `AlertmanagerConfig` the alerts of its own namespace.
 
+## Past alerts
+`make alert-sync` copies all alerts to the lakehouse (`docs/lakehouse.md`), where `gold.fact_alert` and `gold.fact_incident` are made from them. Run it before `make down PROFILE=agent`.
+
 ## Who may do what
 - Only Alertmanager can send alerts, and only Prometheus can read metrics (NetworkPolicy).
 - On the gateway, only the key of `alert-bridge` may use `/a2a`, and only for the commander. Whoever may send to an agent can also approve its calls, so agents must not have this key. alert-bridge itself never answers an approval.

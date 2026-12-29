@@ -3,12 +3,15 @@
 import os
 from collections.abc import Mapping
 
-from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.types import StructType
 
 CATALOG = "lake"
 LANDING = "s3a://landing"
+SCALE = float(
+    os.environ.get("GENERATOR_SCALE", "0.1")
+)  # the generator makes this share of requests
 
 
 def always() -> dict[str, str]:
@@ -74,3 +77,8 @@ def replace(rows: DataFrame, table: str, **partition: str) -> None:
     for column, value in partition.items():
         condition = condition & (F.col(column) == value)
     rows.writeTo(table).overwrite(condition)
+
+
+def real_requests(count: str) -> Column:
+    """A number of requests as the real shop would have it. Needs the column `source`."""
+    return F.expr(f"CAST(round(if(source = 'generator', {count} / {SCALE}D, {count})) AS BIGINT)")

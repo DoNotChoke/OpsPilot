@@ -10,9 +10,11 @@ from functools import partial
 
 from pyspark.sql import SparkSession
 
+from lakehouse.spark.alerts import fact_alert, fact_incident
 from lakehouse.spark.bronze import RAW, raw, raw_shop
+from lakehouse.spark.calls import service_dependency_edge, stg_calls
 from lakehouse.spark.dim_service import dim_service
-from lakehouse.spark.gold import fact_service_minute
+from lakehouse.spark.gold import fact_deployment, fact_service_minute
 from lakehouse.spark.session import start
 from lakehouse.spark.silver import STAGES, stage
 
@@ -22,11 +24,18 @@ BRONZE: dict[str, Job] = {
 }
 SILVER: dict[str, Job] = {
     **{table.rpartition(".")[2]: partial(stage, table=table) for table in STAGES},
+    "stg_calls": stg_calls,
     "dim_service": dim_service,
 }
-GOLD: dict[str, Job] = {"fact_service_minute": fact_service_minute}
+GOLD: dict[str, Job] = {
+    "fact_service_minute": fact_service_minute,
+    "fact_deployment": fact_deployment,
+    "service_dependency_edge": service_dependency_edge,
+    "fact_alert": fact_alert,
+    "fact_incident": fact_incident,
+}
 KAFKA = "raw_shop"  # fills all tables of bronze
-ONCE = {KAFKA, "dim_service"}  # these have no day
+ONCE = {KAFKA, "dim_service", "fact_incident"}  # these have no day
 LAYERS = {"bronze": BRONZE, "silver": SILVER, "gold": GOLD}
 # A job is named after the table that it fills. In this order each finds what it reads.
 JOBS: dict[str, Job] = {

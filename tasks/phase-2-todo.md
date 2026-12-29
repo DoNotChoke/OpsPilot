@@ -229,15 +229,15 @@
 **Description:** `fact_deployment`, `fact_alert`, `service_dependency_edge`, and `fact_incident`, which is built from alerts and not from truth.
 
 **Acceptance criteria:**
-- [ ] The edges of a day equal the topology of the generator
-- [ ] The alerts of past evals are included, and their incidents match those of `alert-bridge`
-- [ ] No column in gold comes from truth; a test checks the lineage of the columns
-- [ ] Counts of requests from `generator` are divided by its `scale` (docs/generator.md)
-- [ ] Sample queries for each table are in the docs and answer in under 5 s
+- [x] The edges of a day equal the topology of the generator
+- [x] The alerts of past evals are included, and their incidents match those of `alert-bridge`
+- [x] No column in gold comes from truth; a test checks the lineage of the columns
+- [x] Counts of requests from `generator` are divided by its `scale` (docs/generator.md)
+- [x] Sample queries for each table are in the docs and answer in under 5 s
 
 **Verification:**
-- [ ] Unit tests per table
-- [ ] Sample queries through Trino
+- [x] Unit tests per table
+- [x] Sample queries through Trino
 
 **Depends on:** T45
 **Files:** `lakehouse/spark/gold.py`, `lakehouse/queries/`, tests

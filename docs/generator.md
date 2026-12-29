@@ -75,7 +75,7 @@ A fault acts on the calls of one service (`Incident.blow`). The trace around the
 `check` finds the defects without knowing how they were made, and compares three numbers: configured, made, found. It marks a rate with `!` if it is off by more than 10%, or if made and found differ at all.
 
 ## Traffic
-All requests of the shop would be about 60 GB in 90 days (0.74 GB for one working day), and this machine should hold 10. So `small` makes **10% of the requests** (`scale`), with the same latencies and the same shares between services. **A feature that counts requests must be divided by `scale`**, or the real shop looks overloaded to a model.
+All requests of the shop would be about 60 GB in 90 days (0.74 GB for one working day), and this machine should hold 10. So `small` makes **10% of the requests** (`scale`), with the same latencies and the same shares between services. **A feature that counts requests must be divided by `scale`**, or the real shop looks overloaded to a model. The tables of gold already are.
 
 The shop has constant traffic, because a load generator makes it. The history has a rhythm instead: 40% more at 14:00 UTC, 40% less at 02:00, and 30% less on weekends. It is our own assumption. CPU follows it, latency does not.
 

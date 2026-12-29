@@ -42,6 +42,7 @@ make kafka-smoke                      # one message per Kafka topic, written and
 make chaos SCENARIO=S01 [DURATION=10m] # inject 1 scenario, wait, clean up (records truth)
 make chaos-stop                       # remove a fault left behind by a crash
 make truth-sync                       # copy finished truth records to the lakehouse (profile data)
+make alert-sync                       # keep the alerts of alert-bridge (agent), copy them to the lakehouse (data)
 make generate [DAYS=90]                # synthetic history into the bucket landing (profile data)
 make spark JOB="..." DAY=... [DAYS=3]  # Spark jobs in a pod: raw_shop, bronze, silver, gold (profile data)
 make eval SCENARIOS=S01,S02 [RUNS=3]  # run the harness, output to evals/reports/<ts>/

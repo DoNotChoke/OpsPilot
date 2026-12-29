@@ -169,7 +169,7 @@ def test_a_minute_counts_what_reached_the_service(spark: SparkSession) -> None:
     found = {(row.service, row.minute.astimezone(UTC).minute): row for row in rows}
     assert set(found) == {("payment", 0), ("payment", 1), ("cart", 0)}
     first = found["payment", 0]
-    assert (first.requests, first.errors) == (11, 1)
+    assert (first.requests, first.errors) == (110, 10)  # the generator makes a tenth
     for share in (50, 95, 99):
         wanted = percentile(list(range(1, 12)), share / 100)
         assert first[f"p{share}_ms"] == pytest.approx(wanted)
@@ -243,12 +243,12 @@ def test_an_hour_of_the_generator(spark: SparkSession, tmp_path: Path) -> None:
     assert found["rows"] == made["spans"]
     total = fact_service_minute(spark, slot[0])
     durations = plain_count(tmp_path)
-    assert total["requests"] == sum(len(values) for values in durations.values()) > 1000
+    assert total["requests"] == 10 * sum(len(values) for values in durations.values()) > 10_000
     rows = spark.table(FACT_SERVICE_MINUTE).where(f"day = DATE'{slot[0]}'").collect()
     assert len(rows) == len(durations)
     for row in rows:
         values = durations[row.service, int(row.minute.timestamp()) // 60]
-        assert row.requests == len(values)
+        assert row.requests == 10 * len(values)
         assert row.p95_ms == pytest.approx(percentile(sorted(values), 0.95))
 
 

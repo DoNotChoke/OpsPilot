@@ -2,18 +2,21 @@
 
 import json
 import re
+import time
 import uuid
 from collections import Counter
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from generator.days import file_name
 from generator.storage import Bucket, landing, unpack
+from lakehouse.spark.main import GOLD
 from lakehouse.spark.silver import SMOKE, STAGES
 from lakehouse.submit import pod, run
 from lakehouse.trino import Sql, connect
@@ -30,8 +33,13 @@ TABLES = {
     "silver.stg_metrics": "service, pod, name, time, value, unit",
     "silver.stg_k8s_events": "object, reason, time",
     "silver.stg_changes": "target, time, detail",
+    "silver.stg_calls": "trace_id, span_id, caller, service, duration_ms, failed, arrived",
+    "gold.fact_deployment": "service, time, kind, detail",
+    "gold.service_dependency_edge": "caller, service, minute, requests, errors, p99_ms",
+    "gold.fact_alert": "name, service, starts_at, ends_at, summary",
     "gold.fact_service_minute": "service, minute, requests, errors, p50_ms, p95_ms, p99_ms",
 }
+QUERIES = Path(__file__).resolve().parents[2] / "lakehouse/queries"
 BROKER = "events-kafka-bootstrap.kafka:9092"
 COMPARE = """
 from pyspark.sql import functions as F
@@ -97,7 +105,7 @@ def test_a_day_reaches_gold_and_a_second_run_changes_nothing(
 ) -> None:
     """Every copy that the generator made is removed, and nothing else; no log is lost."""
     reports = submit("bronze", "silver", "gold", *AROUND)
-    assert len(reports) == 34 and not any(report.get("dead_letters") for report in reports)
+    assert len(reports) == 47 and not any(report.get("dead_letters") for report in reports)
     own = f"origin LIKE 'otel.spans/day={DAY}/%' AND origin NOT LIKE '%.from-%'"
     late = " OR ".join(
         f"origin = 'otel.spans/day={DAY + timedelta(days=(h + 1) // 24)}"
@@ -142,6 +150,55 @@ def test_every_minute_finds_one_owner(sql: Sql) -> None:
         WHERE f.service = 'currency' AND f.day = DATE '2026-11-04' GROUP BY d.owner ORDER BY 1
     """)
     assert owners == [["team-checkout", False, False], ["team-payments", True, True]]
+
+
+def test_the_alerts_of_generated_days_find_most_faults(sql: Sql) -> None:
+    """The truth is only used here, to count. Every incident belongs to a fault."""
+    faults = """SELECT injection_id, target_service AS service, t_start, t_end
+        FROM truth.shop.fault_injections WHERE injection_id LIKE 'gen-%'
+        AND t_start >= TIMESTAMP '2026-11-02 00:00:00 UTC'
+        AND t_start < TIMESTAMP '2026-11-09 00:00:00 UTC'"""
+    late = "INTERVAL '6' MINUTE"  # the last five minutes count together
+    both = f"""FROM (SELECT * FROM lake.gold.fact_incident WHERE source = 'generator'
+            AND day BETWEEN DATE '2026-11-02' AND DATE '2026-11-08') i
+        FULL JOIN ({faults}) f ON i.opened_at BETWEEN f.t_start AND f.t_end + {late}"""
+    [[found, wrong, named, wanted]] = sql(f"""
+        SELECT count(DISTINCT if(i.incident_id IS NOT NULL, f.injection_id)),
+            count_if(f.injection_id IS NULL),
+            count(DISTINCT if(contains(i.services, f.service), f.injection_id)),
+            count(DISTINCT f.injection_id) {both}
+    """)
+    assert wanted == 21 and found >= 17 and wrong <= 2
+    assert named == found  # the broken service is always among those with an alert
+
+
+def test_the_incidents_of_the_shop_are_those_of_alert_bridge(sql: Sql) -> None:
+    """Of the evals in December: the same alerts together, and the same ones apart."""
+    pairs = sql("""
+        SELECT DISTINCT i.incident_id, a.bridge_incident FROM lake.gold.fact_incident i
+        CROSS JOIN UNNEST(i.alerts) AS u (name, service, starts_at)
+        JOIN lake.gold.fact_alert a ON a.name = u.name AND a.service = u.service
+            AND a.starts_at = u.starts_at AND a.source = i.source
+        WHERE i.source = 'shop'
+    """)
+    if not pairs:
+        pytest.skip("no alerts of the shop in the lakehouse; run make alert-sync")
+    assert len(pairs) == len({mine for mine, _ in pairs}) == len({theirs for _, theirs in pairs})
+
+
+@pytest.mark.parametrize("path", sorted(QUERIES.glob("*.sql")), ids=lambda path: path.stem)
+def test_a_sample_query_answers_an_agent_quickly(path: Path) -> None:
+    """As the user that agents will have."""
+    with connect("agents") as ask:
+        ask("SELECT 1")  # opens the connection
+        begin = time.monotonic()
+        assert ask(path.read_text())
+        assert time.monotonic() - begin < 5
+
+
+def test_every_table_of_gold_has_a_sample_query() -> None:
+    """One file per table, with its name."""
+    assert {path.stem for path in QUERIES.glob("*.sql")} == set(GOLD)
 
 
 def probe(script: str) -> list[str]:

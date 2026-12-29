@@ -21,7 +21,7 @@ CLUSTER := opspilot
 KUBE_CONTEXT := kind-$(CLUSTER)
 
 .PHONY: help hooks check-arm64 fmt lint typecheck test test-int \
-	cluster-up cluster-down up down status build llm-smoke kafka-smoke chaos chaos-stop truth-sync generate spark eval port-forward grafana-password
+	cluster-up cluster-down up down status build llm-smoke kafka-smoke chaos chaos-stop truth-sync alert-sync generate spark eval port-forward grafana-password
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | sort | \
@@ -105,6 +105,9 @@ chaos-stop: ## Remove the active fault, for example after a crash
 
 truth-sync: ## Copy finished truth records to the lakehouse (profile data; can be repeated)
 	uv run python -m target.truth_sync
+
+alert-sync: ## Keep the alerts of alert-bridge in a file (profile agent) and copy them to the lakehouse (profile data)
+	uv run python -m lakehouse.alert_sync
 
 generate: ## Make days of synthetic history and their truth, then compare (DAYS=90 FIRST=2026-09-21)
 	uv run python -m generator run --size $(SIZE) --days $(DAYS) $(if $(FIRST),--first $(FIRST))
