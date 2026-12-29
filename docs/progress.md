@@ -123,6 +123,15 @@
 
 > Plan and tasks: `tasks/phase-2-plan.md` and `tasks/phase-2-todo.md` (T35 to T55).
 
+## P2-07 Flink streaming — T48 on 2026-12-29
+**Plan:**
+- ADR 0012: PyFlink, one session cluster that only the operator can start, and Kafka's time as the clock of a job.
+- The rules (what counts, when a minute is told) as plain Python with tests; the job around them only keeps state and timers.
+- A minute is told 15 s after its end, again after 120 s if more came. Later spans and broken messages go to `otel.spans.dlq` with a reason.
+- To the lakehouse exactly once by checkpoint, to `features.service_window` at least once. Both hold totals, so a repeated message does no harm.
+- Kill the TaskManager under traffic and compare with a count made straight from Kafka.
+- Record requests and real use of `data-stream`.
+
 ## P2-03 Historical generator — 2026-12-28 (T41, T42)
 **Plan:**
 - T41: measure one real hour from Kafka once, keep whole example traces with their logs, and make days from them. Whole traces keep the latencies of services related; T42 can slow down one call and everything above it follows.

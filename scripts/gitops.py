@@ -39,6 +39,7 @@ S3_CLIENTS = {
     "trino-truth": ("truth",),
     "spark": ("lake",),
     "generator": ("landing",),
+    "flink": ("lake", "flink"),
 }
 S3_READERS = {"spark": ("landing",)}  # these it may read but not change
 TRINO_USERS = ("admin", "agents")  # what each may do: infra/values/trino.yaml
@@ -621,7 +622,8 @@ def up(
         _ensure_agent_secrets(kubectl)
     if "data" in chain:
         _ensure_lakehouse_secrets(kubectl)
-    if services := services_of(chain, ROOT / "infra/argocd/apps/values.yaml"):
+    services = services_of(chain, ROOT / "infra/argocd/apps/values.yaml")
+    if services := services + ["flink"] * ("data-stream" in chain):
         _run([sys.executable, str(ROOT / "scripts/build.py"), "--missing", *services])
     others = [name for name in _enabled(kubectl) if name not in chain]
     enabled = [*chain, *sorted(others)]

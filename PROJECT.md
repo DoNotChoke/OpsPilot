@@ -273,7 +273,7 @@ Enum `fault_type`: `latency | error_rate | crashloop | oom | cpu_saturation | ba
 | `otel.metrics` | hash of the resource | OTel Collector | Spark DP1 | OTLP JSON; also CPU, memory and restarts of the shop |
 | `k8s.events` | - | OTel Collector | Flink `change_cep`, DP1 | Only the namespace `shop` |
 | `change.events` | target | `change-publisher` (ADR 0010) | Flink `change_cep`, DP1 | |
-| `features.service_window` | service | Flink | Feast push (P3) | |
+| `features.service_window` | service | Flink | Feast push (P3) | One message per service, minute and job |
 | `alerts` | fingerprint | alert-bridge | alert consumer → A2A | Phase 4 (MVP calls directly) |
 | `itsm.public.*` | id | Debezium | DP1 | CDC |
 | `*.dlq` | — | Flink / Spark | Airflow checks | records that violate the contract |

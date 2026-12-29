@@ -18,6 +18,9 @@ PLATFORMS = "linux/arm64,linux/amd64"
 NAMESPACE = "opspilot"
 SPARK = "spark"  # not a service: pods that `make spark` starts
 SPARK_POD = ROOT / "lakehouse/spark/pod.yaml"
+FLINK = "flink"  # the Flink cluster with its jobs
+FLINK_CLUSTER = ROOT / "infra/k8s/flink/cluster.yaml"
+OTHERS = {SPARK: "lakehouse", FLINK: "streaming"}  # folder of the Dockerfile
 
 
 def services() -> list[str]:
@@ -28,23 +31,27 @@ def services() -> list[str]:
 def find_service(name: str) -> str:
     """Folder of a service given as opsdata_mcp or opsdata-mcp."""
     folder = name.replace("-", "_")
-    if folder not in (*services(), SPARK):
-        raise ValueError(f"no service {name!r}; have: {', '.join(services())}, {SPARK}")
+    if folder not in (*services(), *OTHERS):
+        raise ValueError(f"no service {name!r}; have: {', '.join([*services(), *OTHERS])}")
     return folder
 
 
 def image_of(service: str) -> str:
-    """Image name and tag, from the service's pyproject.toml or the pod of the Spark jobs."""
+    """Image name and tag, from the service's pyproject.toml or the manifest that runs it."""
     if service == SPARK:
         return str(yaml.safe_load(SPARK_POD.read_text())["spec"]["containers"][0]["image"])
+    if service == FLINK:
+        found = yaml.safe_load_all(FLINK_CLUSTER.read_text())
+        [cluster] = [doc for doc in found if doc["kind"] == "FlinkDeployment"]
+        return str(cluster["spec"]["image"])
     project = tomllib.loads((ROOT / "services" / service / "pyproject.toml").read_text())["project"]
     return f"{project['name']}:{project['version']}"
 
 
 def _docker_build(service: str) -> list[str]:
     """The part of the build command that both builds share."""
-    folder = "lakehouse" if service == SPARK else "services"
-    args = [] if service == SPARK else ["--build-arg", f"SERVICE={service}"]
+    folder = OTHERS.get(service, "services")
+    args = [] if service in OTHERS else ["--build-arg", f"SERVICE={service}"]
     dockerfile = str(ROOT / folder / "Dockerfile")
     return ["docker", "buildx", "build", "-f", dockerfile, *args, "--provenance=false"]
 
@@ -103,7 +110,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         if not chosen:
             raise ValueError(
-                f"usage: make build SVC=<name>; have: {', '.join(services())}, {SPARK}"
+                f"usage: make build SVC=<name>; have: {', '.join([*services(), *OTHERS])}"
             )
         for service in chosen:
             for command in [platform_check(service), *load_commands(service, args.cluster)]:

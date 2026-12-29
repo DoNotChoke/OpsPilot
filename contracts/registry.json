@@ -33,5 +33,10 @@
     "schema": "topics/itsm.schema.json",
     "key": "id",
     "dlq": "itsm.dlq"
+  },
+  "features.service_window": {
+    "schema": "topics/features.service_window.schema.json",
+    "key": "service",
+    "dlq": "features.service_window.dlq"
   }
 }

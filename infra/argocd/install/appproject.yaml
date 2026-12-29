@@ -16,6 +16,7 @@ spec:
     - https://seaweedfs.github.io/seaweedfs/helm
     - https://lakekeeper.github.io/lakekeeper-charts/
     - https://trinodb.github.io/charts
+    - https://archive.apache.org/dist/flink/flink-kubernetes-operator-1.16.1/
     - cr.agentgateway.dev/charts   # OCI registry: no scheme
     - ghcr.io/kagent-dev/kagent/helm
   destinations:

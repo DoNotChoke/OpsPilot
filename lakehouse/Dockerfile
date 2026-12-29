@@ -35,7 +35,7 @@ ENV JAVA_HOME=/opt/java/openjdk SPARK_HOME=/opt/spark PYTHONPATH=/app HOME=/tmp 
 RUN useradd --uid 185 --home-dir /tmp --no-create-home spark
 WORKDIR /app
 COPY contracts contracts
-COPY services/common/templates.py services/common/
+COPY services/common/templates.py services/common/contracts.py services/common/
 COPY services/alert_bridge/grouping.py services/alert_bridge/
 COPY lakehouse/spark lakehouse/spark
 COPY lakehouse/spark/log4j2.properties /opt/spark/conf/

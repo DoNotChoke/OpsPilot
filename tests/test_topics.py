@@ -19,8 +19,6 @@ ROOT = Path(__file__).resolve().parents[1]
 KAFKA = ROOT / "infra/k8s/kafka"
 MIB = 1024**2
 TOPICS = [name for name in registry() if "*" not in name]
-# Topics of PROJECT 7.1 whose contract comes with the task that builds the producer.
-LATER = {"features.service_window"}
 
 Change = Callable[[dict[str, Any]], object]
 
@@ -43,7 +41,7 @@ def test_every_topic_of_the_design_has_a_contract() -> None:
     """PROJECT 7.1 and the registry list the same topics."""
     section = (ROOT / "PROJECT.md").read_text().split("### 7.1")[1].split("### 7.2")[0]
     designed = set(re.findall(r"^\| `([^`]+)`", section, re.M))
-    assert designed - {"*.dlq"} - LATER == set(registry())
+    assert designed - {"*.dlq"} == set(registry())
 
 
 def test_the_registry_points_to_valid_schemas() -> None:

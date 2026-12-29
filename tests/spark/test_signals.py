@@ -16,10 +16,10 @@ from generator.incidents import plan
 from generator.storage import unpack
 from lakehouse.spark import silver
 from lakehouse.spark.bronze import COLUMNS, RAW, raw, records, starts, stored
-from lakehouse.spark.contract import CONTRACTS, problem
 from lakehouse.spark.session import ensure
 from lakehouse.spark.silver import CAME, STAGES, stage
 from scripts.topics import example
+from services.common.contracts import CONTRACTS, problem
 from services.common.templates import template_id
 from services.opsdata_mcp.backends import loki
 

@@ -1,6 +1,6 @@
 # Retention is by size: a full disk would stop the broker. One more segment per partition can exist.
 # The numbers are for each partition; tests/test_topics.py adds them up.
-# Topics of ITSM come with Debezium (P2-09), features.service_window with Flink (P2-07).
+# Topics of ITSM come with Debezium (P2-09), features.service_window is written by Flink.
 ---
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic
@@ -101,6 +101,22 @@ spec:
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic
 metadata: {name: itsm.dlq, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 1
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 33554432, segment.bytes: 16777216}   # 32 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: features.service_window, labels: {strimzi.io/cluster: events}}
+spec:
+  partitions: 1
+  replicas: 1
+  config: {retention.ms: 604800000, retention.bytes: 67108864, segment.bytes: 16777216}   # 64 MiB
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata: {name: features.service_window.dlq, labels: {strimzi.io/cluster: events}}
 spec:
   partitions: 1
   replicas: 1

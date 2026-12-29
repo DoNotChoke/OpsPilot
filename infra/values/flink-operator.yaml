@@ -1,0 +1,25 @@
+# Flink operator: starts the cluster of infra/k8s/flink and hands it the jobs.
+watchNamespaces: [lakehouse]
+image: {repository: apache/flink-kubernetes-operator, tag: 1.16.1}
+webhook: {create: false}   # would need cert-manager
+rbac: {jobRole: {create: false}, jobRoleBinding: {create: false}}   # ours may do less
+jobServiceAccount: {create: false}
+operatorPod:
+  resources: {requests: {cpu: 50m, memory: 448Mi}, limits: {memory: 640Mi}}
+  # Every Python job starts through this jar, which the operator uploads from its own disk.
+  initContainers:
+    - name: flink-python
+      image: flink-jobs:0.1.0   # as in infra/k8s/flink/cluster.yaml
+      imagePullPolicy: Never
+      command: [cp, /opt/flink/lib/flink-python-2.3.1.jar, /artifacts/flink-python.jar]
+      volumeMounts: [{name: flink-artifacts-volume, mountPath: /artifacts}]
+      resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 256Mi}}
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 9999
+  runAsGroup: 9999
+  fsGroup: 9999
+  seccompProfile: {type: RuntimeDefault}
+operatorSecurityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+jvmArgs: {operator: "-Xms128m -Xmx256m"}

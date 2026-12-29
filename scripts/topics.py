@@ -44,7 +44,7 @@ def _keys(kind: str, message: Any) -> set[str] | None:
             for scope in resource["scopeSpans"]
             for span in scope["spans"]
         }
-    return {message[kind]} if kind in ("target", "fingerprint") else None
+    return {message[kind]} if kind in ("target", "fingerprint", "service") else None
 
 
 def problems(topic: str, key: str | None, message: Any) -> list[str]:

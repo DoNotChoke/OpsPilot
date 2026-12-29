@@ -163,6 +163,15 @@ components:
     - name: lakehouse   # Postgres, network policies, and the job that connects the three above
       namespace: lakehouse
       path: infra/k8s/lakehouse
-  data-stream: []
+  data-stream:
+    - name: flink-operator
+      namespace: flink-operator
+      chartRepo: https://archive.apache.org/dist/flink/flink-kubernetes-operator-1.16.1/   # stays, unlike downloads.apache.org
+      chart: flink-kubernetes-operator
+      version: 1.16.1
+      valuesFile: infra/values/flink-operator.yaml
+    - name: flink   # the cluster and its jobs
+      namespace: lakehouse
+      path: infra/k8s/flink
   data-batch: []
   ml: []

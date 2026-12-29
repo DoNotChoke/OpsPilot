@@ -1,0 +1,13 @@
+# The jobs. A changed `args` or `restartNonce` stops a job with a savepoint and starts it from there.
+apiVersion: flink.apache.org/v1beta1
+kind: FlinkSessionJob
+metadata: {name: red-metrics}
+spec:
+  deploymentName: flink
+  job:
+    jarURI: file:///opt/flink/artifacts/flink-python.jar
+    entryClass: org.apache.flink.client.python.PythonDriver
+    args: [-pyclientexec, python, -pyexec, python, -py, /app/streaming/flink/red_metrics/job.py]
+    parallelism: 1
+    upgradeMode: savepoint
+    state: running

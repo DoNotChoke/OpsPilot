@@ -47,7 +47,11 @@ def fresh(topic: str, now: datetime, run_id: str) -> tuple[str, Any]:
         return trace, json.loads(text.replace(str(key), trace))
     if topic.startswith(("otel.", "k8s.")):
         key = f"smoke-{run_id}"
-    return str(key), json.loads(text)
+    message = json.loads(text)
+    if topic == "features.service_window":  # its time is a whole minute, too coarse for a run
+        message["minute"] = f"{now:%Y-%m-%dT%H:%M}:00Z"
+        message["features"]["requests"] = 1 + int(run_id, 16)
+    return str(key), message
 
 
 def missing(sent: Sent, lines: Iterable[str]) -> list[str]:

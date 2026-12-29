@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ServiceWindow",
+  "description": "What a Flink job knows about a service in one minute. Each job sends its own features. If more data came for a minute, the same one follows with a higher revision. The newest message of a minute counts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["service", "minute", "job", "revision", "features"],
+  "properties": {
+    "service": {"type": "string", "minLength": 1},
+    "minute": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:00Z$",
+      "description": "Start of the minute, UTC"
+    },
+    "job": {"enum": ["red_metrics"]},
+    "revision": {"type": "integer", "minimum": 0, "description": "1 if data came after the minute was told"},
+    "features": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requests", "errors", "p50_ms", "p95_ms", "p99_ms"],
+      "properties": {
+        "requests": {"type": "integer", "minimum": 1},
+        "errors": {"type": "integer", "minimum": 0},
+        "p50_ms": {"type": "number", "minimum": 0},
+        "p95_ms": {"type": "number", "minimum": 0},
+        "p99_ms": {"type": "number", "minimum": 0}
+      }
+    }
+  }
+}

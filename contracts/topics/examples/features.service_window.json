@@ -1,0 +1,10 @@
+{
+  "key": "opspilot-smoke",
+  "message": {
+    "service": "opspilot-smoke",
+    "minute": "2026-12-25T07:59:00Z",
+    "job": "red_metrics",
+    "revision": 0,
+    "features": {"requests": 14, "errors": 1, "p50_ms": 4.2, "p95_ms": 9.8, "p99_ms": 12.5}
+  }
+}

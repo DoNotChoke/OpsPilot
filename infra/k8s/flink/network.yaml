@@ -1,0 +1,13 @@
+# Flink has no login, and whoever reaches port 8081 can run any code with the S3 key of Flink.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: flink}
+spec:
+  podSelector: {matchLabels: {app: flink}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: flink}}}]
+    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: flink-operator}}}]
+      ports: [{port: 8081}]
+    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: observability}}}]
+      ports: [{port: 9249}]
