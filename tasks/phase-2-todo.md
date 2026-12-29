@@ -249,15 +249,15 @@
 **Description:** `feat_service_window` for 5, 15 and 60 minutes, and `feat_incident_candidate` with one row per incident and suspect. Both get two features for the ranker of P3-03: time since the last change, with whether trouble followed it, and the number of new log templates. The labels are a separate table next to the truth.
 
 **Acceptance criteria:**
-- [ ] A feature at time t uses only data that had arrived by t, including late data; a test adds later data and nothing changes
-- [ ] Labels join on incident and service, and the agents' Trino user cannot read them
-- [ ] The two features exist for all 90 days; the share of faults with and without a change is reported, so that Phase 3 knows how much they give away
-- [ ] Each feature is described: formula, window, unit, and what an empty value means
-- [ ] 90 days run through, with time and size recorded
+- [x] A feature at time t uses only data that had arrived by t, including late data; a test adds later data and nothing changes
+- [x] Labels join on incident and service, and the agents' Trino user cannot read them
+- [x] The two features exist for all 90 days; the share of faults with and without a change is reported, so that Phase 3 knows how much they give away
+- [x] Each feature is described: formula, window, unit, and what an empty value means
+- [x] 90 days run through, with time and size recorded
 
 **Verification:**
-- [ ] Property test for point in time
-- [ ] Sample queries on Trino
+- [x] Property test for point in time
+- [x] Sample queries on Trino
 
 **Depends on:** T46, T42, T40
 **Files:** `lakehouse/spark/features.py`, `contracts/features/`, `docs/features.md`, tests
@@ -266,8 +266,8 @@
 ---
 
 ## Checkpoint C — data that Phase 3 can use
-- [ ] The counts of defects injected by the generator match what silver removed
-- [ ] Point-in-time test passes; agents cannot read labels
+- [x] The counts of defects injected by the generator match what silver removed
+- [x] Point-in-time test passes; agents cannot read labels
 - [ ] User review
 
 ---

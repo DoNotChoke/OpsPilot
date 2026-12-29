@@ -1,0 +1,83 @@
+{
+  "table": "lake.features.feat_incident_candidate",
+  "description": "One row per incident and suspect: a service with an alert, or a neighbour of one. As known two minutes after the first alert. Has all features of feat_service_window at that moment as well.",
+  "includes": "feat_service_window",
+  "keys": [
+    {
+      "name": "incident_id",
+      "type": "string",
+      "description": "As in lake.gold.fact_incident"
+    },
+    {
+      "name": "service",
+      "type": "string",
+      "description": "The suspect"
+    },
+    {
+      "name": "moment",
+      "type": "timestamp",
+      "description": "Everything was known before this time"
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "description": "generator or shop"
+    },
+    {
+      "name": "day",
+      "type": "date",
+      "description": "Day on which the incident opened"
+    }
+  ],
+  "features": [
+    {
+      "name": "alerts",
+      "type": "bigint",
+      "unit": "alerts",
+      "formula": "alerts of this service in the incident",
+      "empty": "never empty"
+    },
+    {
+      "name": "critical_alerts",
+      "type": "bigint",
+      "unit": "alerts",
+      "formula": "those of them that are critical",
+      "empty": "never empty"
+    },
+    {
+      "name": "alert_rank",
+      "type": "bigint",
+      "unit": "rank",
+      "formula": "1 if no service of the incident had an alert earlier, 2 if one had, and so on",
+      "empty": "it has no alert"
+    },
+    {
+      "name": "callers",
+      "type": "bigint",
+      "unit": "services",
+      "formula": "services that called it in the hour before moment",
+      "empty": "never empty"
+    },
+    {
+      "name": "callers_alerted",
+      "type": "bigint",
+      "unit": "services",
+      "formula": "those of them that have an alert in the incident",
+      "empty": "never empty"
+    },
+    {
+      "name": "callees",
+      "type": "bigint",
+      "unit": "services",
+      "formula": "services that it called in the hour before moment",
+      "empty": "never empty"
+    },
+    {
+      "name": "callees_alerted",
+      "type": "bigint",
+      "unit": "services",
+      "formula": "those of them that have an alert in the incident",
+      "empty": "never empty"
+    }
+  ]
+}

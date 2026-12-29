@@ -196,7 +196,7 @@ gantt
 - **Work:** ingest job landing → bronze (kept as-is, plus ingest metadata columns); bronze → silver (dedup `span_id`, parse logs + assign `template_id`, normalize units, handle schema evolution, `dim_service` SCD2); unit tests with local Spark.
 - **Acceptance:** duplicate rows in silver = 0; tests for schema evolution; measure before/after optimization (salting or AQE if there is skew) and record it in the docs.
 
-### [ ] P2-06 Spark: silver → gold → features
+### [x] P2-06 Spark: silver → gold → features
 - **Depends on:** P2-05
 - **Work:** `fact_service_minute`, `fact_incident`, `fact_deployment`, `fact_alert`, `service_dependency_edge`; `feat_service_window`, `feat_incident_candidate` (labels taken from truth, used for training **only**).
 - **Acceptance:** sample queries on Trino; point-in-time check (features must not leak information from the future).

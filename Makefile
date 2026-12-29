@@ -21,7 +21,7 @@ CLUSTER := opspilot
 KUBE_CONTEXT := kind-$(CLUSTER)
 
 .PHONY: help hooks check-arm64 fmt lint typecheck test test-int \
-	cluster-up cluster-down up down status build llm-smoke kafka-smoke chaos chaos-stop truth-sync alert-sync generate spark eval port-forward grafana-password
+	cluster-up cluster-down up down status build llm-smoke kafka-smoke chaos chaos-stop truth-sync alert-sync labels generate spark eval port-forward grafana-password
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | sort | \
@@ -109,12 +109,15 @@ truth-sync: ## Copy finished truth records to the lakehouse (profile data; can b
 alert-sync: ## Keep the alerts of alert-bridge in a file (profile agent) and copy them to the lakehouse (profile data)
 	uv run python -m lakehouse.alert_sync
 
+labels: ## Say for each suspect of an incident whether it was broken (profile data, after JOB=features)
+	uv run python -m lakehouse.labels
+
 generate: ## Make days of synthetic history and their truth, then compare (DAYS=90 FIRST=2026-09-21)
 	uv run python -m generator run --size $(SIZE) --days $(DAYS) $(if $(FIRST),--first $(FIRST))
 	uv run python -m generator truth --days $(DAYS) $(if $(FIRST),--first $(FIRST))
 	uv run python -m generator check --size $(SIZE) --days $(DAYS) $(if $(FIRST),--first $(FIRST))
 
-spark: ## Run Spark jobs on the cluster, one after the other (JOB="bronze silver gold" or raw_shop, DAY=2026-09-21 DAYS=1)
+spark: ## Run Spark jobs on the cluster, one after the other (JOB="bronze silver gold features" or raw_shop, DAY=2026-09-21 DAYS=1)
 	@test -n "$(JOB)" -a -n "$(DAY)" || { echo 'usage: make spark JOB="bronze silver gold" DAY=2026-09-21 [DAYS=3]'; exit 2; }
 	uv run python scripts/build.py spark --missing --cluster $(CLUSTER)
 	uv run python -m lakehouse.submit $(JOB) --day $(DAY) --days $(DAYS)

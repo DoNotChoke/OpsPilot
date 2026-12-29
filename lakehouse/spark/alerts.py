@@ -10,11 +10,11 @@ from collections.abc import Iterable, Set
 from datetime import UTC, date, datetime, timedelta
 from typing import NamedTuple
 
-from pyspark.sql import DataFrame, Row, SparkSession, Window
+from pyspark.sql import Column, DataFrame, Row, SparkSession, Window
 from pyspark.sql import functions as F
 
 from lakehouse.spark.bronze import GENERATOR, SHOP
-from lakehouse.spark.calls import SERVICE_DEPENDENCY_EDGE, STG_CALLS
+from lakehouse.spark.calls import SERVICE_DEPENDENCY_EDGE, STG_CALLS, as_known
 from lakehouse.spark.session import ensure, replace
 from lakehouse.spark.silver import STG_METRICS
 from services.alert_bridge.grouping import Alert, Call, file_alerts
@@ -106,6 +106,18 @@ RULES = {
 }
 
 
+def gauges(metrics: DataFrame, *keys: str | Column) -> DataFrame:
+    """The numbers of Kubernetes side by side, for each service and minute."""
+    return (
+        metrics.where(F.col("name").isin(*GAUGES) & F.col("service").isNotNull())
+        .withColumn("value", F.expr("if(name = 'k8s.container.ready', 1 - value, value)"))
+        .groupBy(*keys)
+        .pivot("name", list(GAUGES))
+        .agg(F.max("value"))
+        .withColumnsRenamed(GAUGES)
+    )
+
+
 def signals(calls: DataFrame, metrics: DataFrame, begin: datetime, end: datetime) -> DataFrame:
     """What the rules look at, for every service and minute; each value covers the time up to it."""
     spark, minute = calls.sparkSession, F.date_trunc("minute", "time").alias("minute")
@@ -119,16 +131,9 @@ def signals(calls: DataFrame, metrics: DataFrame, begin: datetime, end: datetime
             F.collect_list("duration_ms").alias("waits"),
         )
     )
-    gauges = (
-        metrics.where(F.col("name").isin(*GAUGES) & F.col("service").isNotNull())
-        .withColumn("value", F.expr("if(name = 'k8s.container.ready', 1 - value, value)"))
-        .groupBy("service", minute)
-        .pivot("name", list(GAUGES))
-        .agg(F.max("value"))
-        .withColumnsRenamed(GAUGES)
-    )
+    resources = gauges(metrics, "service", minute)
     times = F.sequence(F.lit(begin), F.lit(end - timedelta(minutes=1)), F.expr("INTERVAL 1 MINUTE"))
-    services = seen.select("service").union(gauges.select("service")).distinct()
+    services = seen.select("service").union(resources.select("service")).distinct()
     grid = spark.range(1).select(F.explode(times).alias("minute")).crossJoin(services)
     limits = F.create_map(*(F.lit(x) for pair in CPU_LIMITS.items() for x in pair))
     order = Window.partitionBy("service").orderBy("minute")
@@ -137,7 +142,7 @@ def signals(calls: DataFrame, metrics: DataFrame, begin: datetime, end: datetime
     rank = f"greatest({FEW}, CAST(ceil(calls / 100) AS INT))"  # p99, but never the only slow call
     return (
         grid.join(seen, ["service", "minute"], "left")
-        .join(gauges, ["service", "minute"], "left")
+        .join(resources, ["service", "minute"], "left")
         .withColumns(
             {
                 "calls": F.coalesce(F.sum("n").over(now), F.lit(0)),
@@ -215,7 +220,7 @@ def fact_alert(spark: SparkSession, day: date) -> dict[str, int]:
         for table in (STG_CALLS, STG_METRICS)
     )
     marked = F.sha2(F.concat_ws("\0", "name", "service"), 256)
-    found = firing(signals(calls, metrics, begin, end)).select(
+    found = firing(signals(as_known(calls), metrics, begin, end)).select(
         *("name", "service", "severity", "summary", "starts_at", "ends_at"),
         F.col("starts_at").alias("known_at"),
         F.substring(marked, 1, 16).alias("fingerprint"),

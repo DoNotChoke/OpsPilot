@@ -16,7 +16,7 @@ from pyspark.sql import Row, SparkSession
 from generator.days import late_name, make_hour, read_hour
 from generator.profile import percentile
 from lakehouse.spark import main
-from lakehouse.spark.bronze import RAW, raw
+from lakehouse.spark.bronze import RAW, files, raw
 from lakehouse.spark.gold import FACT_SERVICE_MINUTE, fact_service_minute, service_minutes
 from lakehouse.spark.silver import STG_SPANS, spans, stage
 
@@ -275,3 +275,15 @@ def test_jobs_run_in_the_order_given(monkeypatch: pytest.MonkeyPatch, capsys: An
         ("three", "2026-10-31", 5),
         ("three", "2026-11-01", 5),
     ]
+
+
+def test_a_late_span_has_its_own_time_of_arrival(spark: SparkSession, tmp_path: Path) -> None:
+    """The place in the file tells it; between two files only the hour is known."""
+    day, noon = date(2026, 9, 21), datetime(2026, 9, 21, 12, tzinfo=UTC)
+    minutes = (0, 10, 3, 20)  # the third came when the second had begun, or later
+    lines = [message(span(n, noon + timedelta(minutes=m))) for n, m in enumerate(minutes)]
+    store(tmp_path, f"day={day}/hour=12", *lines)
+    store(tmp_path, f"day={day}/hour=13.from-12", message(span(9, noon + timedelta(minutes=50))))
+    rows = files(spark, "otel.spans", day, str(tmp_path)).orderBy("arrived", "offset").collect()
+    came = [round((row.arrived.astimezone(UTC) - noon).total_seconds() / 60) for row in rows]
+    assert came == [0, 10, 10, 20, 120]

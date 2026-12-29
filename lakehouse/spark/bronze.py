@@ -4,7 +4,7 @@ import json
 from datetime import date
 from typing import Any
 
-from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
 from lakehouse.spark.session import LANDING, ensure, replace
@@ -21,24 +21,43 @@ COLUMNS = """
     message string COMMENT 'As it came, JSON',
     source string COMMENT 'generator or shop',
     origin string COMMENT 'File, or kafka/<cluster>/<topic>/<partition>',
-    offset bigint COMMENT 'Position in the partition; NULL for files',
-    arrived timestamp COMMENT 'When it came; for files only the hour',
+    offset bigint COMMENT 'Position in the partition; for files it only gives the order',
+    arrived timestamp COMMENT 'When it came; for files see bronze.files',
     day date COMMENT 'Day of arrival',
     ingested_at timestamp COMMENT 'When the job ran'
 """
 
 
 def files(spark: SparkSession, topic: str, day: date, landing: str = LANDING) -> DataFrame:
-    """The files of the generator that arrived on a day, one row per line."""
+    """The files of the generator that arrived on a day, one row per line.
+
+    Lines are in the order in which they arrive. So one came when the newest span before it began,
+    or a few seconds later. Of spans from the hour before (`from-`) only the hour is known; the end
+    of it is taken, so that nobody uses them too early. Other signals are never late.
+    """
     lines = spark.read.text(f"{landing}/{topic}/day={day}")
     origin = F.regexp_extract("_metadata.file_path", rf"({topic}/day=.*)$", 1)
     hour = F.regexp_extract("origin", r"/hour=(\d\d)", 1)
-    return lines.select(F.col("value").alias("message"), origin.alias("origin")).select(
+    first = F.regexp_extract("message", r'imeUnixNano": ?"(\d+)"', 1).try_cast("bigint")
+    before = Window.partitionBy("origin").orderBy("offset")
+    whole = F.to_timestamp(F.concat(F.lit(f"{day} "), hour, F.lit(":00:00")))
+    late = F.col("origin").contains(".from-")
+    newest = F.timestamp_micros(F.expr("newest DIV 1000"))
+    found = lines.select(
+        F.col("value").alias("message"),
+        origin.alias("origin"),
+        F.monotonically_increasing_id().alias("offset"),
+    ).withColumn("newest", F.max(first).over(before))
+    return found.select(
         "message",
         F.lit(GENERATOR).alias("source"),
         "origin",
-        F.lit(None).cast("bigint").alias("offset"),
-        F.to_timestamp(F.concat(F.lit(f"{day} "), hour, F.lit(":00:00"))).alias("arrived"),
+        "offset",
+        F.when(late, whole + F.expr("INTERVAL 1 HOUR"))
+        .otherwise(
+            F.greatest(whole, F.least(F.coalesce(newest, whole), whole + F.expr("INTERVAL 1 HOUR")))
+        )
+        .alias("arrived"),
         F.lit(day).alias("day"),
         F.current_timestamp().alias("ingested_at"),
     )

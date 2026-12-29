@@ -1,0 +1,166 @@
+{
+  "table": "lake.features.feat_service_window",
+  "description": "One row per service and minute. A window of n minutes holds what became known in the n minutes before `moment`.",
+  "windows": [
+    5,
+    15,
+    60
+  ],
+  "keys": [
+    {
+      "name": "service",
+      "type": "string",
+      "description": "Who it is about"
+    },
+    {
+      "name": "moment",
+      "type": "timestamp",
+      "description": "Everything was known before this time"
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "description": "generator or shop"
+    },
+    {
+      "name": "day",
+      "type": "date",
+      "description": "Day of moment"
+    }
+  ],
+  "features": [
+    {
+      "name": "requests_per_min",
+      "type": "double",
+      "unit": "requests per minute",
+      "formula": "server spans / minutes of the window; those of the generator are divided by its scale",
+      "empty": "no request in the window nor in the hour before it",
+      "windows": true
+    },
+    {
+      "name": "requests_change",
+      "type": "double",
+      "unit": "ratio, 1 = as before",
+      "formula": "requests per minute in the window / requests per minute in the hour before it",
+      "empty": "fewer than 10 spans in the hour before",
+      "windows": true
+    },
+    {
+      "name": "error_ratio",
+      "type": "double",
+      "unit": "share, 0 to 1",
+      "formula": "server spans with status error / server spans",
+      "empty": "no request in the window",
+      "windows": true
+    },
+    {
+      "name": "p95_ms",
+      "type": "double",
+      "unit": "ms",
+      "formula": "95th percentile (nearest rank) of the duration of server spans",
+      "empty": "no request in the window",
+      "windows": true
+    },
+    {
+      "name": "p95_change",
+      "type": "double",
+      "unit": "ratio, 1 = as before",
+      "formula": "p95 of the window / p95 of the hour before it",
+      "empty": "no request in the window or in the hour before",
+      "windows": true
+    },
+    {
+      "name": "out_error_ratio",
+      "type": "double",
+      "unit": "share, 0 to 1",
+      "formula": "client spans of the service with status error / its client spans",
+      "empty": "it called nobody in the window",
+      "windows": true
+    },
+    {
+      "name": "asked_error_ratio",
+      "type": "double",
+      "unit": "share, 0 to 1",
+      "formula": "client spans of others with status error that name this service / all that name it",
+      "empty": "nobody called it in the window",
+      "windows": true
+    },
+    {
+      "name": "error_logs_per_min",
+      "type": "double",
+      "unit": "records per minute",
+      "formula": "log records of level error or fatal / minutes of the window; those of the generator are divided by its scale",
+      "empty": "no log in the window nor in the hour before it",
+      "windows": true
+    },
+    {
+      "name": "new_templates",
+      "type": "bigint",
+      "unit": "templates",
+      "formula": "templates of log messages that this service never wrote before the window",
+      "empty": "it has no logs, or the first is less than a day old, so that everything would be new",
+      "windows": true
+    },
+    {
+      "name": "pods_unready",
+      "type": "double",
+      "unit": "pods",
+      "formula": "highest number of pods that were missing or not ready",
+      "empty": "no metrics in the window",
+      "windows": true
+    },
+    {
+      "name": "restarts",
+      "type": "double",
+      "unit": "restarts",
+      "formula": "container restarts in the window",
+      "empty": "no metrics in the window",
+      "windows": true
+    },
+    {
+      "name": "cpu_cores",
+      "type": "double",
+      "unit": "cores",
+      "formula": "average use of CPU",
+      "empty": "no metrics in the window",
+      "windows": true
+    },
+    {
+      "name": "cpu_change",
+      "type": "double",
+      "unit": "ratio, 1 = as before",
+      "formula": "average use in the window / average use in the hour before it",
+      "empty": "no metrics in the window or in the hour before",
+      "windows": true
+    },
+    {
+      "name": "memory_share",
+      "type": "double",
+      "unit": "share, 0 to 1",
+      "formula": "highest use of memory / its limit",
+      "empty": "no metrics in the window, or no limit",
+      "windows": true
+    },
+    {
+      "name": "in_trouble",
+      "type": "boolean",
+      "unit": "yes or no",
+      "formula": "in the last 5 minutes at least 2 and more than 5% of the requests failed, by its own spans or by those of its callers, or a pod is not ready for the second minute",
+      "empty": "never empty"
+    },
+    {
+      "name": "minutes_since_change",
+      "type": "double",
+      "unit": "minutes",
+      "formula": "time since the last deploy, config or scale of the service",
+      "empty": "no such change in the last 12 hours. A flag names no service, so it does not count"
+    },
+    {
+      "name": "trouble_after_change",
+      "type": "boolean",
+      "unit": "yes or no",
+      "formula": "in_trouble became true within 10 minutes after that change",
+      "empty": "no change in the last 12 hours"
+    }
+  ]
+}

@@ -17,7 +17,9 @@ CALLS = """
     duration_ms double COMMENT 'What the caller waited',
     failed boolean COMMENT 'Either side reports an error',
     arrived boolean COMMENT 'The called service has a span of it; databases have none',
-    source string COMMENT 'generator or shop', day date
+    source string COMMENT 'generator or shop', day date,
+    known_at timestamp COMMENT 'When the caller had its answer and its span was there',
+    known_failed boolean COMMENT 'Like failed, but only with what was there at known_at'
 """
 EDGES = """
     caller string, service string COMMENT 'Who was called', minute timestamp,
@@ -26,6 +28,7 @@ EDGES = """
     p50_ms double COMMENT 'What the caller waited', p95_ms double, p99_ms double,
     source string COMMENT 'generator or shop', day date
 """
+LATE = "INTERVAL 2 MINUTES"  # what comes later than this after its end counts nowhere below
 LATER = timedelta(hours=1)  # a call around midnight can reach the other service on the next day
 
 
@@ -44,17 +47,35 @@ TARGET = f"""coalesce(
 )"""
 
 
+def known_at(start: str, duration_ms: str) -> str:
+    """SQL for the time from which a span or call can be used: it is over, and it was there."""
+    return f"greatest(arrived, {start} + make_dt_interval(0, 0, 0, {duration_ms} / 1000))"
+
+
+def as_known(found: DataFrame) -> DataFrame:
+    """Calls as a watcher sees them live: at the time they become known, without late ones."""
+    end = "time + make_dt_interval(0, 0, 0, duration_ms / 1000)"
+    return found.where(f"known_at <= {end} + {LATE}").withColumns(
+        {"time": F.col("known_at"), "failed": F.col("known_failed")}
+    )
+
+
 def calls(spans: DataFrame) -> DataFrame:
     """One row per span of a caller whose other side is known, from it or from the caller."""
     arrived = (
         spans.where("kind IN ('server', 'consumer') AND parent_span_id IS NOT NULL")
         .groupBy("trace_id", F.col("parent_span_id").alias("span_id"))
-        .agg(F.min("service").alias("called"), F.max(F.expr("status = 'error'")).alias("broken"))
+        .agg(
+            F.min("service").alias("called"),
+            F.max(F.expr("status = 'error'")).alias("broken"),
+            F.max("arrived").alias("came"),
+        )
     )
     asked = spans.where("kind IN ('client', 'producer')").withColumn("target", F.expr(TARGET))
     is_name = "target RLIKE '[a-z]' AND target <> 'localhost'"
     return (
-        asked.join(arrived, ["trace_id", "span_id"], "left")
+        asked.withColumn("known_at", F.expr(known_at("start_time", "duration_ms")))
+        .join(arrived, ["trace_id", "span_id"], "left")
         .withColumn("target", F.expr(f"coalesce(called, if({is_name}, target, NULL))"))
         .where("target IS NOT NULL AND target <> service")
         .selectExpr(
@@ -62,7 +83,8 @@ def calls(spans: DataFrame) -> DataFrame:
             *("start_time AS time", "duration_ms"),
             "status = 'error' OR coalesce(broken, false) AS failed",
             "called IS NOT NULL AS arrived",
-            *("source", "to_date(start_time) AS day"),
+            *("source", "to_date(start_time) AS day", "known_at"),
+            "status = 'error' OR coalesce(broken AND came <= known_at, false) AS known_failed",
         )
     )
 

@@ -81,7 +81,7 @@ After T43, tables (T44–T47) and `red_metrics` (T48) are independent. T50 also 
 - [x] T44: all signals, from files and from Kafka (M)
 - [x] T45: service history (SCD2) and skew → closes **P2-05** (M)
 - [x] T46: facts and dependency edges (M)
-- [ ] T47: features and labels without a look into the future → closes **P2-06** (M)
+- [x] T47: features and labels without a look into the future → closes **P2-06** (M)
 
 ### Checkpoint C — data that Phase 3 can use
 - [ ] The counts of defects injected by the generator match what silver removed

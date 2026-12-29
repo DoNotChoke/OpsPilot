@@ -140,7 +140,7 @@
 **Evidence:** docs/evidence/P2-03/
 **Notes / tech debt:** p99 of a service with 15 calls a minute is uncertain in the shop itself, so one day alone can miss the 10%. `kafka_lag` is invented (L18). `make generate` for 90 days takes about 10 minutes, most of it reading everything again. Features that count requests must divide by `scale` (T46, T47).
 
-## P2-06 Spark: silver → gold → features — in progress (T46)
+## P2-06 Spark: silver → gold → features — 2026-12-29 (T46, T47)
 **Plan:**
 - `silver.stg_calls` first: one row per call between two services, as the caller saw it. Edges and alerts both need it, and only the caller knows about a call that never arrived.
 - `service_dependency_edge` and `fact_deployment` come from silver. Requests of generated days are divided by their scale, so that they compare with the shop.
@@ -148,10 +148,19 @@
 - Generated days never went through Prometheus. A job looks at them minute by minute with the thresholds of `observability/rules/shop.yaml`. It does not know the truth, so it can miss faults and raise false alarms.
 - `fact_incident` groups alerts with the function of `alert-bridge` itself.
 - Compare: edges with the profile of the generator, incidents with those of `alert-bridge`, alerts with the truth (only to report how many faults they find).
+- T47: first make the time of arrival exact. The lines of a generated file are in the order in which they arrive, so a late one is behind its neighbours. Every record gets `known_at`.
+- T47: a feature at time t counts what became known in the minutes before t, as Prometheus does. Then later data cannot change it, and a property test tries.
+- T47: `contracts/features/` lists every feature with formula, unit and the meaning of NULL. Tables are created from it, so that both cannot differ.
+- T47: a suspect is a service with an alert or a neighbour of one, two minutes after the first alert, when the commander starts.
+- T47: labels are written by Trino as `admin` next to the truth, since Spark has no key for it.
+- T47: all 90 days in portions, one pod at a time.
 
 **Result of T46:** the edges of a generated day are the 20 of its topology. The 169 alerts of past evals give the same 33 incidents as in `alert-bridge`. In seven generated days the job finds 18 of 21 faults and raises no false incident. All sample queries answer in under 0.3 s as the user of the agents. Seven days take about a minute.
 **Evidence:** docs/evidence/P2-06/
 **Notes / tech debt:** the first version had 34 false incidents, all from counting calls instead of traces. Only seven days were compared; T47 runs all 90.
+
+**Result of T47:** all 90 days run through in 85 minutes: 64.6 million spans become 2.2 million rows of features and 1,867 suspects. Silver removed exactly the 646,472 copies that the generator made. 224 of 270 faults have an incident, each with the broken service among the suspects. 151 faults come with a change and 119 without. The agents cannot read the labels.
+**Notes / tech debt:** a change gives much away: a suspect that was just changed is the cause in 144 of 169 cases, so P3-03 has to report the ranker without these features too. `kafka_lag` never raises an alert, and `cpu_saturation` only with a CPU limit. 17 incidents are second ones of a fault and have no cause among their suspects. Nothing removes old versions of tables yet (P2-08).
 
 ## P2-05 Spark: bronze → silver — 2026-12-28 (T43, T44, T45)
 **Plan:**

@@ -16,10 +16,11 @@ import pytest
 
 from generator.days import file_name
 from generator.storage import Bucket, landing, unpack
-from lakehouse.spark.main import GOLD
+from lakehouse import labels
+from lakehouse.spark.main import FEATURES, GOLD
 from lakehouse.spark.silver import SMOKE, STAGES
 from lakehouse.submit import pod, run
-from lakehouse.trino import Sql, connect
+from lakehouse.trino import QueryFailed, Sql, connect
 from scripts.kafka_smoke import kafka
 from services.opsdata_mcp.backends.loki import LokiLogs
 from tests.integration.support import kubectl_json, port_forward
@@ -37,6 +38,8 @@ TABLES = {
     "gold.fact_deployment": "service, time, kind, detail",
     "gold.service_dependency_edge": "caller, service, minute, requests, errors, p99_ms",
     "gold.fact_alert": "name, service, starts_at, ends_at, summary",
+    "features.feat_service_window": "service, moment, p95_change_60m, trouble_after_change",
+    "features.feat_incident_candidate": "incident_id, service, alert_rank, error_ratio_5m",
     "gold.fact_service_minute": "service, minute, requests, errors, p50_ms, p95_ms, p99_ms",
 }
 QUERIES = Path(__file__).resolve().parents[2] / "lakehouse/queries"
@@ -104,8 +107,8 @@ def test_a_day_reaches_gold_and_a_second_run_changes_nothing(
     sql: Sql, injected: Counter[str]
 ) -> None:
     """Every copy that the generator made is removed, and nothing else; no log is lost."""
-    reports = submit("bronze", "silver", "gold", *AROUND)
-    assert len(reports) == 47 and not any(report.get("dead_letters") for report in reports)
+    reports = submit("bronze", "silver", "gold", "features", *AROUND)
+    assert len(reports) == 54 and not any(report.get("dead_letters") for report in reports)
     own = f"origin LIKE 'otel.spans/day={DAY}/%' AND origin NOT LIKE '%.from-%'"
     late = " OR ".join(
         f"origin = 'otel.spans/day={DAY + timedelta(days=(h + 1) // 24)}"
@@ -126,7 +129,7 @@ def test_a_day_reaches_gold_and_a_second_run_changes_nothing(
     """)
     assert logs == injected["logs"] and injected["json_logs"] > 0 and still_json == 0
     before = fingerprint(sql)
-    submit("bronze", "silver", "gold", "--day", str(DAY))
+    submit("bronze", "silver", "gold", "features", "--day", str(DAY))
     assert fingerprint(sql) == before
 
 
@@ -196,9 +199,25 @@ def test_a_sample_query_answers_an_agent_quickly(path: Path) -> None:
         assert time.monotonic() - begin < 5
 
 
-def test_every_table_of_gold_has_a_sample_query() -> None:
+def test_every_table_for_agents_has_a_sample_query() -> None:
     """One file per table, with its name."""
-    assert {path.stem for path in QUERIES.glob("*.sql")} == set(GOLD)
+    assert {path.stem for path in QUERIES.glob("*.sql")} == {*GOLD, *FEATURES}
+
+
+def test_a_label_finds_its_suspect_but_no_agent_finds_the_label(sql: Sql) -> None:
+    """One label per suspect of an incident with a fault, and at most one of them is the cause."""
+    assert labels.write(sql) > 0
+    both = f"{labels.TABLE} JOIN {labels.CANDIDATES} USING (incident_id, service)"
+    [[joined]] = sql(f"SELECT count(*) FROM {both}")
+    [[rows, most]] = sql(f"""
+        SELECT sum(suspects), max(causes) FROM (SELECT count(*) AS suspects,
+            count_if(is_cause) AS causes FROM {labels.TABLE} GROUP BY incident_id)""")
+    assert joined == rows and most == 1
+    with connect("agents") as ask:
+        assert ask(f"SELECT count(*) FROM {labels.CANDIDATES}")[0][0] > 0
+        for statement in (f"SELECT * FROM {labels.TABLE}", "SHOW TABLES FROM truth.shop"):
+            with pytest.raises(QueryFailed, match="Access Denied"):
+                ask(statement)
 
 
 def probe(script: str) -> list[str]:

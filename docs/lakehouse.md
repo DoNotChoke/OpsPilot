@@ -40,10 +40,12 @@ SELECT * FROM lake.probe.t FOR VERSION AS OF <snapshot_id>;
 ```bash
 make spark JOB=raw_shop DAY=2026-12-28                          # everything new in Kafka
 make spark JOB="bronze silver gold" DAY=2026-11-02 DAYS=7       # generated days: about 45 s each
+make spark JOB=features DAY=2026-11-02 DAYS=7                   # needs the day before in silver
+make labels                                                     # the answers for training, next to the truth
 make spark JOB="stg_logs" DAY=2026-12-28                        # one table
 make build SVC=spark    # after a change of the code; `make spark` only builds an image that is missing
 ```
-A job fills one table for one day, and is named after it. `bronze`, `silver` and `gold` stand for all jobs of a layer.
+A job fills one table for one day, and is named after it. `bronze`, `silver`, `gold` and `features` stand for all jobs of a layer. Features and labels have their own page: `docs/features.md`.
 
 ```
 Kafka (the shop) ────raw_shop───┐
@@ -57,6 +59,9 @@ silver.stg_spans ──► silver.stg_calls ──┬─────────
 silver.stg_metrics ─────────────────────┴─► gold.fact_alert ──► gold.fact_incident ◄───┘
 alert-bridge ──alert-sync──► bronze.raw_alerts ──┘
 silver.stg_changes ──► gold.fact_deployment
+
+silver.stg_{spans,logs,metrics,changes} ──► features.feat_service_window ─┐
+gold.fact_incident + fact_alert, silver.stg_calls ────────────────────────┴─► features.feat_incident_candidate
 ```
 
 | Topic | Bronze | Silver | One row per |
@@ -67,7 +72,9 @@ silver.stg_changes ──► gold.fact_deployment
 | `k8s.events` | `raw_k8s_events` | `stg_k8s_events` | State of a Kubernetes event |
 | `change.events` | `raw_changes` | `stg_changes` | Change |
 
-`silver.stg_calls` has one row per call between two services, from the span of the caller. So it also has calls that never arrived; the name of the other side then comes from the attributes.
+`silver.stg_calls` has one row per call between two services, from the span of the caller. So it also has calls that never arrived; the name of the other side then comes from the attributes. `known_at` and `known_failed` say from when a call could be used and what was known about it then.
+
+`silver.log_templates` has the first time that a service wrote each template. It is made from all days at once.
 
 | Gold | One row per |
 |---|---|
@@ -77,12 +84,13 @@ silver.stg_changes ──► gold.fact_deployment
 | `fact_alert` | Alert with start and end |
 | `fact_incident` | Incident with its alerts and services |
 
-`lakehouse/queries/` has a sample query for each of them, named after the table. All answer in under a second.
+`lakehouse/queries/` has a sample query for each of them, named after the table, and also for the two of `features`. All answer in under a second.
 
 ### Rules for all jobs
 - **A job can always run again.** It replaces the day in its table in one step. Readers see the old day or the new one, never half of each. `raw_shop` adds instead, from the last offset in the table (ADR 0011).
 - **Bronze keeps messages as they came**, with `source` (`shop` or `generator`), `origin` (file or partition) and `arrived`. So silver can always be made again. The day of bronze is that of arrival, the day of silver that of the record itself.
 - **Silver needs the day after its own in bronze**, since late records arrive up to two hours later. With several days, `make spark` therefore finishes a job for all days before it starts the next one. The last day lacks its latest records until the following one is loaded.
+- **`arrived` is exact, also for files.** The lines of a generated file are in the order in which they arrive. So a line came when the newest span before it began. For spans in the file of the next hour only that hour is known, and its end is taken.
 - **One parser for real and generated messages.** So a model cannot learn the difference.
 - **Each thing is there once**, the copy that came first. `copies` says how many there were. Logs, metrics and changes have no id, so there only whole messages that came twice are removed; two equal lines in one message are two.
 - **A message that breaks its contract does not stop a job.** It goes to `bronze.dead_letters` with the reason and is counted in the report. The check uses the files in `contracts/`, so after a change of a contract just run silver again.
@@ -96,7 +104,7 @@ silver.stg_changes ──► gold.fact_deployment
 |---|---|---|
 | Found by | Prometheus, with `observability/rules/shop.yaml` | The job `fact_alert`, since these days never went through Prometheus |
 | Comes by | `make alert-sync`, once with profile `agent` and once with `data`. In between, the alerts are in `data/alerts/alerts.jsonl` | `make spark` |
-| `known_at` | When alert-bridge got the message | Same as `starts_at` |
+| `known_at` | When alert-bridge got the message | Same as `starts_at`. Calls count from the minute in which they were known, without those that came over two minutes late |
 
 The job has the same seven alerts with the same thresholds (a test compares them), but it cannot be equal, because generated days have a tenth of the requests and one metric per minute:
 - It looks at five minutes together instead of two, and two calls have to fail or be slow. One bad call of eight would already be 13%.
@@ -104,7 +112,7 @@ The job has the same seven alerts with the same thresholds (a test compares them
 - A condition has to hold in two minutes in a row.
 - Only `ad` and `recommendation` have a CPU limit, as in the shop.
 
-**The job does not know the truth.** Of the 21 faults from 2 to 8 November it finds 18, and no incident without a fault. The three others are too small to see: two services that got 2 to 3 times slower but still answer in milliseconds, and `email` with a growing queue.
+**The job does not know the truth.** Of the 270 faults of 90 days it finds 224, with one incident without a fault. The others cannot be seen by these rules: no alert looks at a growing queue (`kafka_lag`), and services without a CPU limit that get 2 to 3 times slower still answer in milliseconds (`cpu_saturation`).
 
 `fact_incident` files the alerts in the order in which they got known, with the function of `alert-bridge` (`services/alert_bridge/grouping.py`). For the 169 alerts of the evals this gives the same 33 incidents. A fault can have several incidents, if its alerts pause or after half an hour. `first_service` had the first alert (of several in the same minute, the first in the alphabet). Often that is a caller and not the cause.
 
@@ -134,7 +142,7 @@ One user makes 20% of the generated requests. A join by user puts them all into 
 - **With so few rows the problem does not show by itself.** One side is below 10 MB, so Spark copies it to every task and nothing is partitioned by user. For the other ways this was turned off, as if there were more data.
 - **Splitting only shares the work, a better key removes it.** Each request was compared with all others of its user on that day. With the minute as a second key it meets only those of two minutes. The largest partition is as large as before, because Spark puts small ones together; the comparisons are what is gone.
 - **AQE does not find this by itself.** It looks at compressed bytes, and the same user over and over compresses well: 3 times the rows were only 1.8 times the bytes. Its limits (256 MB, 5 times the median) had to go down to 256 KB and 1.5. The jobs keep Spark's defaults.
-- So jobs that join by time windows take the time into the key (T47). Joins with `dim_service` are small enough to be copied to every task.
+- So jobs that join by time windows take the time into the key. The features do not join single requests at all: they count per minute first. Joins with `dim_service` are small enough to be copied to every task.
 
 `uv run python -m scripts.skew 2026-11-02 2026-11-02 docs/evidence/P2-05` repeats it in under a minute.
 
@@ -157,6 +165,8 @@ A service can write plain text or JSON; both end up in the same columns. The lev
 | `lakehouse/spark/dim_service.py` | Changes of owner to versions; the changes are in `services.jsonl` |
 | `lakehouse/spark/calls.py` | `stg_calls` and `service_dependency_edge` |
 | `lakehouse/spark/alerts.py` | `fact_alert` with the rules for generated days, and `fact_incident` |
+| `lakehouse/spark/features.py` | `log_templates`, `feat_service_window` and `feat_incident_candidate` |
+| `lakehouse/labels.py` | `make labels` |
 | `lakehouse/spark/gold.py` | `fact_service_minute` and `fact_deployment` |
 | `lakehouse/alert_sync.py` | `make alert-sync` |
 | `lakehouse/spark/skew.py`, `scripts/skew.py` | The measurement with the very active user: in the pod, and the start of it with the report |
@@ -205,7 +215,7 @@ Between an agent and the truth there are four doors, and each is closed on its o
 
 A new schema in `lake` is hidden from agents until somebody adds it to the rules. No agent has the password of `agents` yet; Phase 4 hands it out.
 
-No column of gold comes from the truth: a test watches which tables the jobs read, and Spark has no key for the bucket. Only tests and reports compare the two.
+No column of gold or of the features comes from the truth: a test watches which tables the jobs read, and Spark has no key for the bucket. Only tests and reports compare the two. The labels for training are in `truth.shop.incident_labels`, behind the same four doors.
 
 ## Local and EKS
 | | Local | EKS |
@@ -220,7 +230,8 @@ No column of gold comes from the truth: a test watches which tables the jobs rea
 - `make down PROFILE=data` deletes what is only in Kafka. Run `raw_shop` before.
 - A record that arrives more than two hours before or after its own day is left out of silver, without a message.
 - One `make spark` at a time: two pods would need more memory than profile `data` has left (8.1 of 12 GiB are taken, a job needs 3).
-- A run leaves the files of the replaced day behind, as part of the older version of the table. Nothing removes them yet (about 100 MB per day and run). Airflow gets a job for it (T47).
+- A run leaves the files of the replaced day behind, as part of the older version of the table. Nothing removes them yet (about 100 MB per day and run). Airflow gets a job for it (P2-08).
+- With 90 days loaded, SeaweedFS holds 23.5 GB, more than the 20 GiB that its volume asks for. The local volume has no limit, so it goes on until the disk is full.
 - SeaweedFS reads its clients only when it starts, so `make up` restarts it after a change of `S3_CLIENTS`.
 - A new bucket must be named twice in `infra/values/seaweedfs.yaml`, in `createBuckets` and in the annotation, or ArgoCD does not run the job that makes it.
 - The error of Trino differs for a table that does not exist and one that is forbidden. So `agents` could find out by guessing that a table or column of the truth exists, but not what is in it.

@@ -28,6 +28,7 @@ from lakehouse.spark.calls import (
     service_dependency_edge,
     stg_calls,
 )
+from lakehouse.spark.features import FEAT_SERVICE_WINDOW
 from lakehouse.spark.gold import deployments
 from lakehouse.spark.session import SCALE, ensure
 from lakehouse.spark.silver import STAGES, STG_METRICS, STG_SPANS, stage
@@ -37,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[2]
 NOON = datetime(2026, 10, 1, 12, tzinfo=UTC)
 SPAN = """trace_id string, span_id string, parent_span_id string, service string, kind string,
     start_time timestamp, duration_ms double, status string, attributes map<string, string>,
-    source string"""
+    source string, arrived timestamp"""
 CALL = """trace_id string, caller string, service string, time timestamp, duration_ms double,
     failed boolean, source string"""
 VALUE = "service string, name string, time timestamp, value double"
@@ -56,12 +57,12 @@ DATABASES = {"valkey-cart", "astronomy-db"}  # have no spans of their own
 def client(number: int, caller: str, status: str = "ok", **attributes: str) -> tuple[Any, ...]:
     """A span that waits for another service; `a__b` is the attribute `a.b`."""
     names = {key.replace("__", "."): value for key, value in attributes.items()}
-    return ("t", str(number), None, caller, "client", NOON, 5.0, status, names, "shop")
+    return ("t", str(number), None, caller, "client", NOON, 5.0, status, names, "shop", NOON)
 
 
 def server(number: int, service: str, status: str = "ok") -> tuple[Any, ...]:
     """The other side of the call with this number."""
-    return ("t", f"s{number}", str(number), service, "server", NOON, 3.0, status, {}, "shop")
+    return ("t", f"s{number}", str(number), service, "server", NOON, 3.0, status, {}, "shop", NOON)
 
 
 def test_the_called_service_is_known_even_if_the_call_never_arrives(spark: SparkSession) -> None:
@@ -365,10 +366,10 @@ def test_every_alert_is_in_one_incident(
     assert len({row.incident_id for row in found}) == len(found)
 
 
-def test_no_column_in_gold_comes_from_the_truth(
+def test_no_column_in_gold_or_the_features_comes_from_the_truth(
     spark: SparkSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every job of gold reads only tables of silver and gold, and raw alerts. Follow them down."""
+    """These jobs read only tables of silver and later, and raw alerts. Follow them down."""
     day = date(2026, 9, 28)
     make_hour((str(tmp_path),), "small", (day, 20))
     for topic, table in RAW.items():
@@ -384,14 +385,17 @@ def test_no_column_in_gold_comes_from_the_truth(
 
     monkeypatch.setattr(SparkSession, "table", table_of)
     stg_calls(spark, day)
-    for each in main.GOLD.values():
+    for each in (*main.GOLD.values(), main.SILVER["log_templates"], *main.FEATURES.values()):
         each(spark, day)
     allowed = {f"lake.silver.{name}" for name in main.SILVER}
     allowed |= {f"lake.gold.{name}" for name in main.GOLD}
+    allowed |= {f"lake.features.{name}" for name in main.FEATURES}
     assert read <= allowed and {STG_CALLS, STG_METRICS, FACT_ALERT} <= read
-    words = {"injection_id", "scenario_id", "target_service", "fault_type", "params"}
-    for name in main.GOLD:
-        assert not words & set(spark.table(f"lake.gold.{name}").columns)
+    words = {"injection_id", "scenario_id", "target_service", "fault_type", "params", "is_cause"}
+    for name in sorted(allowed):
+        if not name.endswith("dim_service"):  # not made here
+            assert not words & set(original(spark, name).columns)
+    assert original(spark, FEAT_SERVICE_WINDOW).count() > 13 * 200
     for path in (ROOT / "lakehouse/spark").glob("*.py"):
         assert not re.search(r"\btruth\.|fault_injections", path.read_text()), path
 

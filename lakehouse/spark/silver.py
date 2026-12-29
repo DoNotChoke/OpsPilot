@@ -84,7 +84,7 @@ CAME = ("source", "origin", "arrived")
 ALWAYS = """
     source string COMMENT 'generator or shop',
     origin string COMMENT 'File or partition of the first copy',
-    arrived timestamp COMMENT 'When the first copy came; for files only the hour',
+    arrived timestamp COMMENT 'When the first copy came',
     copies bigint COMMENT 'How often it came; more than 1 means duplicates were removed',
     day date COMMENT 'Day of its own time, not of arrival'
 """
