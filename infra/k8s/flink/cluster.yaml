@@ -43,6 +43,8 @@ spec:
     s3.endpoint: http://seaweedfs-all-in-one:8333
     s3.path.style.access: "true"
     kubernetes.operator.jm-deployment.shutdown-ttl: "0"
+    kubernetes.jobmanager.cpu.limit-factor: "5"   # a limit far above the request, for starting and catching up
+    kubernetes.taskmanager.cpu.limit-factor: "4"
     metrics.reporters: prom
     metrics.reporter.prom.factory.class: org.apache.flink.metrics.prometheus.PrometheusReporterFactory
     metrics.reporter.prom.port: "9249"

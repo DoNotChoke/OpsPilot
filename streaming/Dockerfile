@@ -32,10 +32,11 @@ ADD --chmod=644 --checksum=sha256:607c0299f4df33013bd0a0f37c8cf255c635bbaddd247b
     $MAVEN/org/apache/hadoop/hadoop-client-api/3.4.2/hadoop-client-api-3.4.2.jar /opt/flink/lib/
 ADD --chmod=644 --checksum=sha256:18d071c7f72f8a946677b398a57af9c7afa2dd41a81023c310f99373fec200b3 \
     $MAVEN/org/apache/hadoop/hadoop-client-runtime/3.4.2/hadoop-client-runtime-3.4.2.jar /opt/flink/lib/
-# Checkpoints in S3, and Python in every job.
-RUN mkdir /opt/flink/plugins/s3 && mv /opt/flink/opt/flink-s3-fs-presto-2.3.1.jar /opt/flink/plugins/s3/ \
+# Checkpoints in S3, and Python in every job. The other S3 plugin (Presto) sets an ACL on each file,
+# which SeaweedFS refuses without a further right.
+RUN mkdir /opt/flink/plugins/s3 && mv /opt/flink/opt/flink-s3-fs-hadoop-2.3.1.jar /opt/flink/plugins/s3/ \
     && cp /opt/flink/opt/flink-python-2.3.1.jar /opt/flink/lib/ \
-    && rm -r /opt/flink/examples /opt/flink/opt/flink-*-fs-hadoop-2.3.1.jar /opt/flink/opt/python
+    && rm -r /opt/flink/examples /opt/flink/opt/flink-*-fs-*.jar /opt/flink/opt/python
 
 ENV JAVA_HOME=/opt/java/openjdk FLINK_HOME=/opt/flink PYTHONPATH=/app HOME=/tmp \
     PATH=/opt/flink/bin:/opt/java/openjdk/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
