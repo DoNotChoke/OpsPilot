@@ -5,7 +5,7 @@ kind: FlinkSessionJob
 metadata: {name: red-metrics}
 spec:
   deploymentName: flink
-  restartNonce: 1
+  restartNonce: 2
   job:
     jarURI: file:///opt/flink/artifacts/flink-python.jar
     entryClass: org.apache.flink.client.python.PythonDriver
@@ -19,7 +19,7 @@ kind: FlinkSessionJob
 metadata: {name: log-templates}
 spec:
   deploymentName: flink
-  restartNonce: 1
+  restartNonce: 2
   job:
     jarURI: file:///opt/flink/artifacts/flink-python.jar
     entryClass: org.apache.flink.client.python.PythonDriver
@@ -33,7 +33,7 @@ kind: FlinkSessionJob
 metadata: {name: change-cep}
 spec:
   deploymentName: flink
-  restartNonce: 2
+  restartNonce: 3
   job:
     jarURI: file:///opt/flink/artifacts/flink-python.jar
     entryClass: org.apache.flink.client.python.PythonDriver
