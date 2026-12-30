@@ -20,6 +20,7 @@ from lakehouse.spark.features import (
     log_templates,
 )
 from lakehouse.spark.gold import fact_deployment, fact_service_minute
+from lakehouse.spark.reconcile import reconcile
 from lakehouse.spark.session import start
 from lakehouse.spark.silver import STAGES, stage
 
@@ -54,6 +55,7 @@ JOBS: dict[str, Job] = {
     **SILVER,
     **GOLD,
     **FEATURES,
+    "reconcile": reconcile,
 }
 
 

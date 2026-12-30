@@ -18,6 +18,7 @@ from pyflink.datastream.functions import KeyedProcessFunction, ProcessFunction, 
 from pyflink.datastream.state import MapStateDescriptor, ValueStateDescriptor
 from pyflink.table import StreamTableEnvironment
 
+from streaming.flink.connect import catalog, kafka_options
 from streaming.flink.red_metrics.red import FIRST, LATE, MINUTE, TOPIC, read, red
 
 NAME = "red_metrics"
@@ -95,7 +96,7 @@ def table(prefix: str) -> str:
 
 def tables(env: dict[str, str], prefix: str = "") -> list[str]:
     """The statements for everything that the job reads and writes. Tests give a prefix."""
-    kafka = f"'connector' = 'kafka', 'properties.bootstrap.servers' = '{env['KAFKA_SERVERS']}'"
+    kafka = kafka_options(env)
     return [
         f"""CREATE TEMPORARY TABLE spans (
             message STRING,
@@ -116,10 +117,7 @@ def tables(env: dict[str, str], prefix: str = "") -> list[str]:
                 p99_ms DOUBLE>
         ) WITH ({kafka}, 'topic' = '{prefix}features.service_window', 'key.format' = 'raw',
             'key.fields' = 'service', 'value.format' = 'json')""",
-        f"""CREATE CATALOG lake WITH ('type' = 'iceberg', 'catalog-type' = 'rest',
-            'uri' = '{env["CATALOG_URL"]}', 'warehouse' = 'lake',
-            'io-impl' = 'org.apache.iceberg.aws.s3.S3FileIO',
-            's3.endpoint' = '{env["S3_ENDPOINT_URL"]}', 's3.path-style-access' = 'true')""",
+        catalog(env),
         "CREATE DATABASE IF NOT EXISTS lake.gold",
         f"""CREATE TABLE IF NOT EXISTS {table(prefix)} (
             service STRING, `minute` TIMESTAMP_LTZ(6),

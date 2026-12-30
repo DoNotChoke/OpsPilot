@@ -27,8 +27,8 @@ DEPLOYMENTS = """
 """
 
 
-def service_minutes(spans: DataFrame) -> DataFrame:
-    """Requests, errors and duration per service and minute. A minute without requests is absent."""
+def red(spans: DataFrame) -> DataFrame:
+    """Requests, errors and duration per service and minute, as they are in the spans."""
     exact = F.expr("percentile(duration_ms, array(0.5D, 0.95D, 0.99D))")
     return (
         spans.where("kind = 'server'")
@@ -39,12 +39,19 @@ def service_minutes(spans: DataFrame) -> DataFrame:
             exact.alias("exact"),
         )
         .select(
-            *("service", "minute"),
-            *(real_requests(name).alias(name) for name in ("requests", "errors")),
+            *("source", "service", "minute", "requests", "errors"),
             *(F.col("exact")[n].alias(f"p{share}_ms") for n, share in enumerate((50, 95, 99))),
-            "source",
-            F.to_date("minute").alias("day"),
         )
+    )
+
+
+def service_minutes(spans: DataFrame) -> DataFrame:
+    """The same as the real shop would have it. A minute without requests is absent."""
+    return red(spans).select(
+        *("service", "minute"),
+        *(real_requests(name).alias(name) for name in ("requests", "errors")),
+        *("p50_ms", "p95_ms", "p99_ms", "source"),
+        F.to_date("minute").alias("day"),
     )
 
 
