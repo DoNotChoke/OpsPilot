@@ -164,6 +164,7 @@ def test_a_minute_counts_what_reached_the_service(spark: SparkSession) -> None:
             span(20, NOON, kind=3), span(21, NOON, kind=1), span(22, end + timedelta(seconds=1))
         ),
         message(span(30), service="cart"),
+        message(span(40, name="flagd.evaluation.v2.Service/EventStream", **error)),
     ]
     rows = service_minutes(spans(arrived(spark, *((m, "f", NOON) for m in messages)))).collect()
     found = {(row.service, row.minute.astimezone(UTC).minute): row for row in rows}

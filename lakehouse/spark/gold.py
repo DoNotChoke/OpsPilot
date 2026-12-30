@@ -7,6 +7,7 @@ from pyspark.sql import functions as F
 
 from lakehouse.spark.session import ensure, real_requests, replace
 from lakehouse.spark.silver import STG_CHANGES, STG_SPANS
+from services.common.requests import OPEN_CALL
 
 FACT_SERVICE_MINUTE = "lake.gold.fact_service_minute"
 FACT_DEPLOYMENT = "lake.gold.fact_deployment"
@@ -27,11 +28,16 @@ DEPLOYMENTS = """
 """
 
 
+def requests(spans: DataFrame) -> DataFrame:
+    """The calls that a service answered, without connections that stay open."""
+    return spans.where(F.col("kind") == "server").where(~F.col("name").endswith(OPEN_CALL))
+
+
 def red(spans: DataFrame) -> DataFrame:
     """Requests, errors and duration per service and minute, as they are in the spans."""
     exact = F.expr("percentile(duration_ms, array(0.5D, 0.95D, 0.99D))")
     return (
-        spans.where("kind = 'server'")
+        requests(spans)
         .groupBy("service", F.date_trunc("minute", "start_time").alias("minute"), "source")
         .agg(
             F.count("*").alias("requests"),

@@ -12,7 +12,7 @@ from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from lakehouse.spark.bronze import GENERATOR, SHOP
-from lakehouse.spark.gold import red
+from lakehouse.spark.gold import red, requests
 from lakehouse.spark.session import ensure, replace
 from lakehouse.spark.silver import STG_SPANS
 
@@ -56,7 +56,7 @@ def _same(one: str, other: str) -> Column:
 
 def compared(spans: DataFrame, stream: DataFrame) -> DataFrame:
     """Each minute of each service on both sides, with the reason if they differ."""
-    served = spans.where("kind = 'server'")
+    served = requests(spans)
     told = stream.groupBy(*KEY).agg(
         *(F.max_by(n, "requests").alias(n) for n in NUMBERS)  # of several rows the fullest counts
     )

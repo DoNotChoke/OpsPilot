@@ -15,11 +15,11 @@ from typing import Any
 from pyflink.common import Row, Types
 from pyflink.datastream import OutputTag, StreamExecutionEnvironment
 from pyflink.datastream.functions import KeyedProcessFunction, ProcessFunction, RuntimeContext
-from pyflink.datastream.state import MapStateDescriptor, ValueStateDescriptor
+from pyflink.datastream.state import MapStateDescriptor
 from pyflink.table import StreamTableEnvironment
 
 from streaming.flink.connect import catalog, kafka_options
-from streaming.flink.red_metrics.red import FIRST, LATE, MINUTE, TOPIC, read, red
+from streaming.flink.red_metrics.red import FIRST, LATE, MINUTE, TOPIC, Minutes, read
 
 NAME = "red_metrics"
 SPAN = Types.TUPLE([Types.STRING(), Types.LONG(), Types.STRING(), Types.DOUBLE(), Types.BOOLEAN()])
@@ -52,41 +52,35 @@ class Read(ProcessFunction):  # type: ignore[misc]
             yield tuple(span)
 
 
-class Minute(KeyedProcessFunction):  # type: ignore[misc]
-    """One minute of one service. It is told soon after its end, and again if more spans came."""
+class Tell(KeyedProcessFunction):  # type: ignore[misc]
+    """The minutes of one service. Each is told soon after its end, and again if more spans came."""
 
     def open(self, runtime_context: RuntimeContext) -> None:
-        """The spans so far, each once, and with how many of them the minute was told."""
-        both = Types.TUPLE([Types.DOUBLE(), Types.BOOLEAN()])
-        spans = MapStateDescriptor("spans", Types.STRING(), both)
-        told = ValueStateDescriptor("told", Types.TUPLE([Types.INT(), Types.INT()]))
-        self.spans = runtime_context.get_map_state(spans)
-        self.told = runtime_context.get_state(told)
+        """What Flink keeps for each service."""
+        span = Types.TUPLE([Types.DOUBLE(), Types.BOOLEAN()])
+        told = Types.TUPLE([Types.INT(), Types.INT()])
+        self.minutes = Minutes(
+            runtime_context.get_map_state(MapStateDescriptor("spans", Types.STRING(), span)),
+            runtime_context.get_map_state(MapStateDescriptor("told", Types.LONG(), told)),
+        )
         self.missed = runtime_context.get_metrics_group().counter("missed_spans")
 
     def process_element(self, value: Any, ctx: KeyedProcessFunction.Context) -> None:
-        """Keep a span, unless it is a copy."""
-        _, minute, name, ms, failed = value
+        """Keep a span and set the two times at which its minute is told."""
+        _, minute, *span = value
         end, clock = minute + MINUTE, ctx.timer_service()
         if clock.current_watermark() >= end + LATE:  # a partition was silent and then had old ones
             self.missed.inc()
-        elif not self.spans.contains(name):
-            self.spans.put(name, (ms, failed))
-            for moment in (end + FIRST, end + LATE):
-                if clock.current_watermark() < moment:
-                    clock.register_event_time_timer(moment)
+            return
+        self.minutes.add(minute, *span)
+        for moment in (end + FIRST, end + LATE):
+            if clock.current_watermark() < moment:
+                clock.register_event_time_timer(moment)
 
     def on_timer(self, timestamp: int, ctx: KeyedProcessFunction.OnTimerContext) -> Iterator[Row]:
-        """Tell the minute if there is something new, and forget it when it is closed."""
-        service, minute = ctx.get_current_key()
-        found = list(self.spans.values())
-        revision, count = self.told.value() or (-1, 0)
-        if len(found) > count:
-            self.told.update((revision + 1, len(found)))
-            yield Row(service, minute, revision + 1, *red(found))
-        if timestamp >= minute + MINUTE + LATE:
-            self.spans.clear()
-            self.told.clear()
+        """Tell what is due."""
+        for minute, revision, numbers in self.minutes.due(timestamp):
+            yield Row(ctx.get_current_key(), minute, revision, *numbers)
 
 
 def table(prefix: str) -> str:
@@ -154,9 +148,9 @@ def main(prefix: str = "") -> None:
     messages = sql.to_data_stream(sql.from_path("spans"))
     spans = messages.process(Read(), SPAN).uid("read").name("read spans")
     minutes = (
-        spans.key_by(lambda span: (span[0], span[1]), Types.TUPLE([Types.STRING(), Types.LONG()]))
-        .process(Minute(), MINUTES)
-        .uid("minute")
+        spans.key_by(lambda span: span[0], Types.STRING())
+        .process(Tell(), MINUTES)
+        .uid("minutes")
         .name("minutes of services")
     )
     sql.create_temporary_view("refused", spans.get_side_output(DEAD))

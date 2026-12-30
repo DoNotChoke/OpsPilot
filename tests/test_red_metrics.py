@@ -12,7 +12,17 @@ from hypothesis import strategies as st
 from generator.profile import percentile as of_generator
 from scripts.build import image_of
 from scripts.topics import example
-from streaming.flink.red_metrics.red import FIRST, LATE, MINUTE, Span, percentile, read, red
+from streaming.flink.red_metrics.red import (
+    FIRST,
+    LATE,
+    MINUTE,
+    Minutes,
+    Red,
+    Span,
+    percentile,
+    read,
+    red,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 NOON = 1_798_200_000_000  # a full minute, in ms
@@ -55,6 +65,8 @@ def test_only_answered_requests_count() -> None:
         ("payment", NOON, 3000.0, True),
     ]
     assert read(message(span(), service="opspilot-smoke"), NOON) == ([], None)
+    listens = span(ms=600_000, name="flagd.evaluation.v2.Service/EventStream", status={"code": 2})
+    assert read(message(listens), NOON + 600_000) == ([], None)
 
 
 @pytest.mark.parametrize(
@@ -140,3 +152,50 @@ def test_every_job_has_a_file_and_keeps_its_state() -> None:
         spec = job["spec"]["job"]
         script = Path(spec["args"][-1]).relative_to("/app")
         assert (ROOT / script).exists() and spec["upgradeMode"] == "savepoint"
+
+
+class State(dict[Any, Any]):
+    """A `MapState` in memory."""
+
+    contains = dict.__contains__
+    put = dict.__setitem__
+    remove = dict.__delitem__
+
+
+def told(minutes: Minutes, *moments: int) -> list[tuple[int, int, int]]:
+    """Minute, revision and requests of all that is told at these times."""
+    return [(m, r, found.requests) for at in moments for m, r, found in minutes.due(at)]
+
+
+def test_a_minute_is_told_soon_and_again_only_if_more_came() -> None:
+    """Copies are not more. Afterwards nothing is left."""
+    spans, state = State(), State()
+    minutes = Minutes(spans, state)
+    end = NOON + MINUTE
+    minutes.add(NOON, "a", 5, False)
+    assert told(minutes, end + FIRST - 1, end + FIRST, end + FIRST + 1) == [(NOON, 0, 1)]
+    minutes.add(NOON, "a", 5, False)
+    minutes.add(end, "c", 5, False)
+    assert told(minutes, end + LATE) == [(end, 0, 1)]
+    minutes.add(end, "d", 5, True)
+    assert list(minutes.due(end + MINUTE + LATE)) == [(end, 1, Red(2, 1, 5, 5, 5))]
+    assert not spans and not state
+
+
+@given(
+    st.lists(st.tuples(st.integers(0, 4), st.integers(0, 60)), min_size=1, max_size=40),
+    st.sets(st.integers(0, 9)),
+)
+def test_any_later_timer_tells_what_a_lost_one_should_have(
+    spans: list[tuple[int, int]], lost: set[int]
+) -> None:
+    """Whichever timers are lost, the last row of each minute has all its spans."""
+    state = State()
+    minutes = Minutes(State(), state)
+    timers = {NOON + n * MINUTE + MINUTE + wait: n for n in range(5) for wait in (FIRST, LATE)}
+    kept = [at for number, at in enumerate(sorted(timers)) if number not in lost]
+    for n, name in spans:
+        minutes.add(NOON + n * MINUTE, str(name), 1, False)
+    rows = {m: count for m, _, count in told(minutes, *kept, CLOSED + 9 * MINUTE)}
+    wanted = {NOON + n * MINUTE: len({b for a, b in spans if a == n}) for n, _ in spans}
+    assert rows == wanted and not state

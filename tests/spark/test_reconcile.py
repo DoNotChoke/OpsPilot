@@ -18,8 +18,8 @@ DAY = date(2026, 11, 2)
 NOON = datetime(2026, 11, 2, 12, tzinfo=UTC)
 STREAM = """service string, minute timestamp, requests long, errors long,
     p50_ms double, p95_ms double, p99_ms double"""
-SPANS = """service string, start_time timestamp, arrived timestamp, kind string, status string,
-    duration_ms double, source string"""
+SPANS = """service string, name string, start_time timestamp, arrived timestamp,
+    kind string, status string, duration_ms double, source string"""
 
 Arrival = tuple[int, str, datetime, datetime, float, bool]  # number, service, start, came, ms, bad
 
@@ -39,7 +39,7 @@ def shop(seed: int = 1) -> list[Arrival]:
 def by_spark(spark: SparkSession, arrivals: list[Arrival]) -> DataFrame:
     """The spans as they are in silver."""
     rows = [
-        (service, start, came, "server", "error" if bad else "ok", ms, GENERATOR)
+        (service, "charge", start, came, "server", "error" if bad else "ok", ms, GENERATOR)
         for _, service, start, came, ms, bad in arrivals
     ]
     return spark.createDataFrame(rows, SPANS)
