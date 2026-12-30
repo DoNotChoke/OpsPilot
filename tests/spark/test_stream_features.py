@@ -15,7 +15,7 @@ import pytest
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from lakehouse.spark import alerts, features, silver
+from lakehouse.spark import alerts, features, reconcile_features, silver
 from streaming.flink.change_cep import trouble
 from streaming.flink.change_cep.trouble import Counts, Seen, Sign, step
 from streaming.flink.log_templates import templates
@@ -173,6 +173,11 @@ def by_spark(spark: SparkSession, stream: list[Came]) -> dict[str, list[tuple[An
     }
 
 
+def when(ms: int) -> datetime:
+    """A time in ms as a timestamp."""
+    return datetime.fromtimestamp(ms / 1000, UTC)
+
+
 @pytest.mark.parametrize("seed", range(3))
 def test_both_find_the_same(spark: SparkSession, seed: int) -> None:
     """Each beginning of trouble, each change that is blamed, and each first template."""
@@ -189,3 +194,37 @@ def test_both_sides_have_the_same_limits() -> None:
     ready = {"k8s.container.ready", "k8s.deployment.desired", "k8s.deployment.available"}
     assert set(trouble.GAUGES) == ready <= set(alerts.GAUGES)
     assert json.dumps(sorted(trouble.KINDS)) == '["config", "deploy", "scale"]'
+
+
+def test_the_comparison_names_what_differs(spark: SparkSession) -> None:
+    """Equal numbers have no reason. A change without its trouble has one, and so has a count."""
+    minute, begin = when(NOON), when(NOON + 90_000)
+    logs = [("cart", when(NOON + n), "t1", "x", "shop", when(NOON + n)) for n in (0, 5, 70_000)]
+    columns = "service string, time timestamp, template_id string, message string, source string"
+    frame = spark.createDataFrame(logs, f"{columns}, arrived timestamp")
+    told = "service string, minute timestamp, template_id string, records long, first_at timestamp"
+    rows = [
+        ("cart", minute, "t1", 1, None),
+        ("cart", minute, "t1", 2, minute),  # told again after a start without a state
+        ("cart", when(NOON + MINUTE), "t1", 2, None),
+    ]
+    found = reconcile_features.templates(frame, spark.createDataFrame(rows, told)).orderBy("at")
+    assert [(r.stream, r.batch, r.reason) for r in found.collect()] == [
+        ("2 new", "2 new", None),
+        ("2", "1", "unexplained"),
+    ]
+    moments = [(n, 0.5 + n, n >= 3) for n in range(5)]
+    windows = spark.createDataFrame(
+        [("cart", when(NOON + (2 + n) * MINUTE), m, bad) for n, m, bad in moments],
+        "service string, moment timestamp, minutes_since_change double,"
+        " trouble_after_change boolean",
+    )
+    schema = "service string, changed_at timestamp, trouble_at timestamp"
+    trouble_at = when(NOON + 5 * MINUTE)
+    for end, stream in ((trouble_at, "no trouble"), (when(NOON + 9 * MINUTE), "trouble at")):
+        both = [("cart", begin, None), ("cart", begin, trouble_at)]
+        [row] = reconcile_features.changes(
+            windows, spark.createDataFrame(both, schema), end
+        ).collect()
+        assert row.batch.startswith("trouble at") and row.stream.startswith(stream)
+        assert (row.reason is None) == (row.stream == row.batch)

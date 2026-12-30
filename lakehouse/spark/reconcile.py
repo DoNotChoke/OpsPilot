@@ -80,14 +80,14 @@ def compared(spans: DataFrame, stream: DataFrame) -> DataFrame:
     )
 
 
-def both_know(spans: DataFrame, stream: DataFrame) -> Column:
-    """Minutes that are over on both sides. In the first one, Flink may have missed the start."""
+def both_know(records: DataFrame, stream: DataFrame) -> tuple[datetime, datetime] | None:
+    """Between which minutes both sides are complete. Flink may have missed a part of its first."""
     [told] = stream.agg(F.min("minute").alias("first"), F.max("minute").alias("last")).collect()
-    [came] = spans.agg(F.max("arrived").alias("last")).collect()
+    [came] = records.agg(F.max("arrived").alias("last")).collect()
     if told.first is None or came.last is None:
-        return F.lit(False)
+        return None
     end = min(told.last - timedelta(minutes=2), came.last - timedelta(minutes=3))
-    return (F.col("minute") > F.lit(told.first)) & (F.col("minute") < F.lit(end))
+    return told.first + timedelta(minutes=1), end
 
 
 def reconcile(spark: SparkSession, day: date) -> dict[str, int]:
@@ -100,10 +100,12 @@ def reconcile(spark: SparkSession, day: date) -> dict[str, int]:
         if not spark.catalog.tableExists(table) or spans.isEmpty():
             continue
         stream = spark.table(table)
+        if (known := both_know(spans, stream)) is None:
+            continue
         inside = F.col("minute").between(begin, begin + timedelta(days=1, minutes=-1))
         rows = (
             compared(spans, stream.where(inside))
-            .where(both_know(spans, stream))
+            .where((F.col("minute") >= F.lit(known[0])) & (F.col("minute") < F.lit(known[1])))
             .select(
                 F.lit(source).alias("source"),
                 *KEY,

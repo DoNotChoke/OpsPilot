@@ -71,15 +71,53 @@ def test_a_replay_leaves_nothing_behind(fails: bool, monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(submit, "start", lambda name, *_: seen.append(f"start {name}"))
     monkeypatch.setattr(submit, "remove", lambda name: seen.append(f"remove {name}"))
     monkeypatch.setattr(submit, "wait", wait)
-    trino = Trino([[1]])
+    monkeypatch.setattr(reconcile, "_until_read", lambda group: seen.append(f"read {group}"))
+    trino = Trino()
     try:
         with reconcile.replayed(trino, DAY):
             assert not fails
     except submit.SubmitError:
         assert fails
-    assert ("start replay-red-metrics" in seen) is not fails
-    assert seen[-3:] == ["remove replay-red-metrics", "remove replay", "--delete replay[.].*"]
-    assert trino.sent[-1] == f"DROP TABLE IF EXISTS {reconcile.REPLAYED}"
+    runs = [
+        "start replay-log-templates",
+        "read replay.log_templates",
+        "remove replay-log-templates",
+    ]
+    assert ("\n".join(runs) in "\n".join(seen)) is not fails
+    names = ["red-metrics", "log-templates", "change-cep"]
+    gone = [*(f"remove replay-{name}" for name in names), "remove replay"]
+    assert seen[-5:] == [*gone, "--delete replay[.].*"]
+    assert trino.sent[-3:] == [
+        f"DROP TABLE IF EXISTS lake.gold.replay_stream_{name}"
+        for name in ("service_minute", "template_minute", "change")
+    ]
+
+
+def test_a_job_has_read_all_when_nothing_is_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Before its first checkpoint a job says nothing about where it is."""
+    row = "replay.change_cep replay.{} 0 {} 9 {} - - -"
+    answers = [
+        "Consumer group 'replay.change_cep' has no active members.\n",
+        row.format("otel.spans", "-", "-"),
+        "\n".join([row.format("otel.spans", 9, 0), row.format("otel.metrics", 2, 7)]),
+        "\n".join([row.format("otel.spans", 9, 0), row.format("otel.metrics", 9, 0)]),
+    ]
+    monkeypatch.setattr(reconcile, "kafka", lambda *_: answers.pop(0))
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    reconcile._until_read("replay.change_cep")
+    assert not answers
+
+
+def test_one_feature_that_differs_is_named() -> None:
+    """Features have to be equal, not only close."""
+    counts = [["change", 3, 0, 1, 1], ["template", 900, 4, 0, 0]]
+    odd = [["change", "cart", "2026-11-02 06:06:00 UTC", "", "no trouble", "trouble at 06:09"]]
+    lines, good = reconcile.features(Trino(counts, odd), DAY)
+    assert not good and "| template | 900 | 4 | 0 | 0 |" in lines
+    assert lines[-1].endswith("Flink no trouble, Spark trouble at 06:09")
+    assert reconcile.features(Trino(counts, []), DAY)[1]
+    with pytest.raises(QueryFailed, match="no features"):
+        reconcile.features(Trino([]), DAY)
 
 
 def test_an_extra_job_differs_only_in_script_and_state() -> None:
