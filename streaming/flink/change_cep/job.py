@@ -95,7 +95,7 @@ def inserts(prefix: str) -> list[str]:
     return [
         *refuse(NAME, METRICS, CHANGES),
         f"""INSERT INTO features SELECT service,
-        {iso("at_ms - MOD(at_ms, 60000)")}, '{NAME}', IF(trouble, 1, 0),
+        {iso("in_ms - MOD(in_ms, 60000)")}, '{NAME}', IF(trouble, 1, 0),
         ROW({iso("changed_ms")}, trouble) FROM changes""",
         f"""INSERT INTO {table(TABLE, prefix)} SELECT service, TO_TIMESTAMP_LTZ(changed_ms, 3),
         detail, IF(trouble, TO_TIMESTAMP_LTZ(at_ms, 3), CAST(NULL AS TIMESTAMP_LTZ(3))),
@@ -120,9 +120,10 @@ def build(sql: StreamTableEnvironment, prefix: str = "") -> None:
     sql.create_temporary_view("blamed", sql.sql_query(MATCH))
     sql.create_temporary_view(
         "changes",  # each change, and once more with the trouble after it
-        sql.sql_query("""SELECT service, at_ms AS changed_ms, detail, at_ms, FALSE AS trouble
-        FROM events WHERE what = 'change'
-        UNION ALL SELECT service, changed_ms, detail, trouble_ms, TRUE FROM blamed"""),
+        sql.sql_query("""SELECT service, at_ms AS changed_ms, detail, at_ms, FALSE AS trouble,
+            at_ms AS in_ms FROM events WHERE what = 'change'
+        UNION ALL SELECT service, changed_ms, detail, trouble_ms, TRUE,
+            trouble_ms - 1 FROM blamed"""),
     )
 
 

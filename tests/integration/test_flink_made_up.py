@@ -79,9 +79,11 @@ def test_a_change_with_trouble_soon_after_it_is_found() -> None:
     found = run("change_cep", "changes", [*stream, ("otel.metrics", "{", NOON)])
     changes = [
         (service, (int(changed) - NOON) / 1000, (int(at) - NOON) / MINUTE)
-        for service, changed, _, at, trouble in found["changes"]
+        for service, changed, _, at, trouble, _ in found["changes"]
         if trouble == "True"
     ]
+    minutes = {(row[0], int(row[5]) // MINUTE - NOON // MINUTE) for row in found["changes"]}
+    assert {("broken", 2), ("broken", 4)} <= minutes  # trouble at 5 is known from minute 4
     first, second = 2 * 60 + 33, 5 * 60 + 33
     assert sorted(changes) == [
         ("asked", first, 7),
