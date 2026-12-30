@@ -23,15 +23,15 @@ apiVersion: flink.apache.org/v1beta1
 kind: FlinkDeployment
 metadata: {name: flink}
 spec:
-  image: flink-jobs:0.2.0   # scripts/build.py takes the name and version from here
+  image: flink-jobs:0.3.0   # scripts/build.py takes the name and version from here
   imagePullPolicy: Never
   flinkVersion: v2_3
   mode: standalone
   serviceAccount: flink
   jobManager: {replicas: 1, resource: {cpu: 0.2, memory: 1024m}}
-  taskManager: {replicas: 1, resource: {cpu: 0.5, memory: 1536m}}
+  taskManager: {replicas: 1, resource: {cpu: 0.5, memory: 2304m}}
   flinkConfiguration:
-    taskmanager.numberOfTaskSlots: "3"   # one per job
+    taskmanager.numberOfTaskSlots: "4"   # one per job, and one for a replay or a test
     parallelism.default: "1"
     execution.checkpointing.interval: 60 s
     execution.checkpointing.mode: EXACTLY_ONCE

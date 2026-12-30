@@ -17,6 +17,7 @@ from lakehouse.spark.alerts import FACT_ALERT, FACT_INCIDENT, FEW, gauges
 from lakehouse.spark.calls import LATE, STG_CALLS, TARGET, as_known, known_at
 from lakehouse.spark.session import SCALE, ensure, replace
 from lakehouse.spark.silver import STG_CHANGES, STG_LOGS, STG_METRICS, STG_SPANS
+from services.common.requests import OPEN_CALL
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts/features"
 LOG_TEMPLATES = "lake.silver.log_templates"
@@ -100,13 +101,16 @@ def _spans(spans: DataFrame, lists_from: datetime) -> DataFrame:
         for side in ("in", "out", "asked")
         for ok in (True, False)
     ]
+    called = spans.where("kind IN ('server', 'client', 'producer')").where(
+        ~F.col("name").endswith(OPEN_CALL)
+    )
     names = ("n", "n_bad", "outgoing", "outgoing_bad", "asked", "asked_bad")
     return (
-        live(spans.where("kind IN ('server', 'client', 'producer')"), "start_time", "duration_ms")
+        live(called, "start_time", "duration_ms")
         .select(
             "source", "minute", F.col("duration_ms").alias("took"), F.explode(sides).alias("side")
         )
-        .where("side.service IS NOT NULL")
+        .where("side.service <> ''")
         .groupBy("source", F.col("side.service").alias("service"), "minute")
         .agg(
             *(count.alias(name) for count, name in zip(counts, names, strict=True)),

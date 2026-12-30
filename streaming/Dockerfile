@@ -42,7 +42,7 @@ ENV JAVA_HOME=/opt/java/openjdk FLINK_HOME=/opt/flink PYTHONPATH=/app HOME=/tmp 
     PATH=/opt/flink/bin:/opt/java/openjdk/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 COPY contracts contracts
-COPY services/common/contracts.py services/common/requests.py services/common/
+COPY services/common/contracts.py services/common/requests.py services/common/templates.py services/common/
 COPY streaming/flink streaming/flink
 USER 9999
 RUN python -c "import pyflink.fn_execution.coder_impl_fast, pyflink.table"
