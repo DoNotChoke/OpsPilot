@@ -153,6 +153,7 @@ In Prometheus, every 30 seconds. All carry `job_name`. The last two appear only 
 | Parallelism | 1 | Up to the partitions of the topic |
 
 ## Limitations
+- **Flink cannot take two Python jobs at once.** One of them is refused, and the retries can fill up the JobManager until it is killed. So the operator works on one thing at a time (`reconcile.parallelism: 1`) and waits up to 2 minutes for an answer. A job that you start by hand while the operator starts one can still be refused; try again.
 - The operator reads its configuration only when it starts: after a change, `kubectl -n flink-operator rollout restart deploy`.
 - **Memory is tight.** Each job has a Python process of 150 to 200 MB in the TaskManager, next to Java. Flink does not limit it. The three jobs and one more for a replay or a test fit, a fifth does not. `cluster.yaml` divides the memory between Java and Python; after a change there, let `change_cep` read everything once and look at the memory.
 - If one job runs out of memory, all restart, since they share the TaskManager.

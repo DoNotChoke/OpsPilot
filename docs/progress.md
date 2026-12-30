@@ -123,7 +123,7 @@
 
 > Plan and tasks: `tasks/phase-2-plan.md` and `tasks/phase-2-todo.md` (T35 to T55).
 
-## P2-07 Flink streaming — T48 on 2026-12-29, T49 on 2026-12-30
+## P2-07 Flink streaming — T48 on 2026-12-29, T49 and T50 on 2026-12-30
 **Plan:**
 - ADR 0012: PyFlink, one session cluster that only the operator can start, and Kafka's time as the clock of a job.
 - The rules (what counts, when a minute is told) as plain Python with tests; the job around them only keeps state and timers.
@@ -145,6 +145,17 @@
 
 **Result (T49):** Flink and Spark differ by 0.50% to 0.61% of the requests over two days of the shop (17 hours), and by 1.01% on a generated day with 1% late spans; errors by at most 1.72%, p99 by at most 0.39%. Every single minute that differs is explained by its late spans. The comparison found a fault in the job of T48: PyFlink loses timers that were set just before a checkpoint, so one minute was missing after a restart. Fixed, with a test, and no minute was lost in further kills.
 **Notes / tech debt (T49):** `EventStream` of `flagd` no longer counts as a request; `feat_service_window` still counts it, to be aligned in T50, where both sides must give the same features. The jobs of T50 must not rely on single timers (L19).
+
+**Plan (T50):**
+- ADR 0013: `template_id` instead of Drain3, as the user decided, so that Flink and Spark find the same new templates.
+- Python reads messages and applies rules, SQL counts per minute. No timers of our own (L19).
+- Trouble is defined as in the features of Spark, so S05, in which no request fails, counts too. `MATCH_RECOGNIZE` only finds "a change, then trouble within 10 minutes".
+- Compare in three ways: made-up streams through a small Flink, random messages through both sets of rules, whole days on the cluster.
+- `EventStream` leaves `feat_service_window` too; compute all days again.
+- Extend `make reconcile` to all three jobs; every difference must be explained.
+
+**Result (T50):** both runs of S05 are matched, 8 to 9 seconds after the trouble began. Flink and Spark say the same about 153,896 templates in minutes and 17 changes, over three days of the shop and a generated one. No template was reported twice in all crashes and restarts. All three jobs run in one TaskManager; the profile requests 11.79 of 12 GiB. Under way the TaskManager and the JobManager ran out of memory; both causes are found and fixed (evidence). 1,009 unit tests.
+**Notes / tech debt (T50):** the TaskManager needs 2.25 GiB, and the profile is at 11.79 of 12 GiB, so T54 has to make room for Debezium. A change reaches the features up to a minute late, because its topic is mostly silent. A job whose SQL changes may have to start without state. A new image and a new `restartNonce` belong in two commits.
 
 ## P2-03 Historical generator — 2026-12-28 (T41, T42)
 **Plan:**

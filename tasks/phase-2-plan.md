@@ -34,7 +34,7 @@ Items marked **[accepted]** changed PROJECT.md or ROADMAP.md (ADR 0007 to 0010).
 - **The truth gets its own bucket, S3 key and Iceberg namespace.** Trino has a user for agents that cannot see it, tested in the task that creates it. The injector keeps writing its local file, because evals run in profile `agent` without the lakehouse; a copy goes to the bucket.
 - **A Postgres of its own** for the data profiles (Lakekeeper, Airflow, ITSM), so that `make down` of one profile never touches the other, and only this one needs logical replication.
 - **Great Expectations checks through Trino**, which it supports directly. So it does not depend on the Spark version.
-- **One deterministic `template_id`** for logs everywhere: the hash of the text without its variable parts, as `opsdata-mcp` does today. Drain3 only decides whether a template is new. Its cluster numbers depend on the order of the logs, so batch and stream would never agree on them.
+- **One deterministic `template_id`** for logs everywhere: the hash of the text without its variable parts, as `opsdata-mcp` does today. Drain3 was meant only to decide whether a template is new; T50 does without it (ADR 0013). Its cluster numbers depend on the order of the logs, so batch and stream would never agree on them.
 
 - **[accepted 2026-12-25] `log_templates` and `change_cep` become features of the ranker** (P3-03): a service that was just changed, or that suddenly logs something new, is a stronger suspect. Spark computes both for the history, Flink for the present, by the same definition. Neither raises an alert: detection stays with Prometheus, Alertmanager and `alert-bridge`.
 
@@ -91,7 +91,7 @@ After T43, tables (T44–T47) and `red_metrics` (T48) are independent. T50 also 
 ### Phase D — Streaming
 - [x] T48: `red_metrics` runs with checkpoints and a dead-letter topic (M)
 - [x] T49: batch and stream differ by less than 2% (S)
-- [ ] T50: `log_templates` and `change_cep` as features, S05 is matched → closes **P2-07** (M)
+- [x] T50: `log_templates` and `change_cep` as features, S05 is matched → closes **P2-07** (M)
 
 ### Phase E — Orchestration and governance
 - [ ] T51: Airflow runs DP1 (M)

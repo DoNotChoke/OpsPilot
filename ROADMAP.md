@@ -201,7 +201,7 @@ gantt
 - **Work:** `fact_service_minute`, `fact_incident`, `fact_deployment`, `fact_alert`, `service_dependency_edge`; `feat_service_window`, `feat_incident_candidate` (labels taken from truth, used for training **only**).
 - **Acceptance:** sample queries on Trino; point-in-time check (features must not leak information from the future).
 
-### [ ] P2-07 Flink streaming
+### [x] P2-07 Flink streaming
 - **Depends on:** P2-02, P2-04
 - **Work:** `red_metrics` (event-time, watermark, allowed lateness, side output → DLQ); `log_templates` (counts new templates by `template_id`, ADR 0013); `change_cep` (MATCH_RECOGNIZE "deploy → error spike ≤ 10 minutes"); sink to Iceberg and to the topic `features.service_window`; Redis follows with Feast in P3-01. The last two jobs give features for the ranker of P3-03, not alerts.
 - **Acceptance:** batch–stream reconciliation: RED from Flink and from Spark differ by < 2% over the same window; Flink UI shows successful checkpoints; S05 triggers `change_cep`.

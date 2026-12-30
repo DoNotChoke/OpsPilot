@@ -90,3 +90,67 @@ The TaskManager was killed twice while `red_metrics` read this day.
 | Errors 76% off, p99 of `flagd` up to 78% | `EventStream`, a call that stays open for ten minutes and ends with an error. It came too late for Flink, but Spark counted it | It does not count as a request on either side. `fact_service_minute` was computed again for all days |
 | 1 minute of `quote` missing in Flink, although its span had come in time | **A fault in `red_metrics`:** PyFlink does not save timers that were set just before a checkpoint (L19). The pods were restarted right after it | Each timer tells all minutes of its service that are due. A test with lost timers covers it. The two kills above and those in the table of 2026-12-30 lost no minute |
 | 2 minutes of `flagd` with one request too many | Rows of the old job, which had counted a short `EventStream` | The two old rows were deleted. All other 12,600 minutes that both the old and the new job had written had the same number of requests |
+
+## T50: New log templates, and trouble after a change
+2026-12-30. Three jobs on one TaskManager.
+
+### S05 is matched
+`make chaos SCENARIO=S05`: `currency` gets an image that does not exist. No request fails, only a pod does not become ready. Two runs, all times UTC:
+
+| | Change | Trouble began | Match written |
+|---|---|---|---|
+| First | 09:00:33 | 09:02:00 | 09:02:08 |
+| Second, after a restart of the job with a savepoint | 09:50:58 | 09:53:00 | 09:53:09 |
+
+The end of each run rolls the image back. That is another change, and no trouble followed it.
+```json
+{"service":"currency","minute":"2026-12-30T09:50:00Z","job":"change_cep","revision":0,"features":{"last_change":"2026-12-30T09:50:58Z","trouble_after_change":false}}
+{"service":"currency","minute":"2026-12-30T09:52:00Z","job":"change_cep","revision":1,"features":{"last_change":"2026-12-30T09:50:58Z","trouble_after_change":true}}
+```
+
+### Made-up streams
+`tests/integration/test_flink_made_up.py` runs both jobs in a small Flink in Docker, with messages whose times are made up.
+
+| Stream | Expected and found |
+|---|---|
+| Deploy, then failed requests | Match |
+| Deploy, then a pod that does not start | Match |
+| Deploy without errors | No match |
+| Errors without a deploy | No match |
+| Deploy, errors only after more than 10 minutes | No match |
+| Errors that began before the deploy | No match |
+| Two deploys, then errors | Match with the second one |
+
+`tests/spark/test_stream_features.py` sends random messages through Spark's features and through the rules of the Flink jobs, and both must say the same. Four faults that were put into the rules on purpose were all found.
+
+### Next to Spark
+`make reconcile DAY=...`. A template is compared per service and minute, with its count and whether it was new; a change with the minute in which trouble began.
+
+| Day | | Templates compared | New ones | Changes | Followed by trouble | Unexplained |
+|---|---|---|---|---|---|---|
+| 2026-12-28 | Shop | 39,955 | 33 | 0 | 0 | 0 |
+| 2026-12-29 | Shop | 32,547 | 17 | 2 | 0 | 0 |
+| 2026-12-30, 05:14 to 10:16 | Shop, two runs of S05, about ten crashes and restarts | 21,362 | 2 | 5 | 2 | 0 |
+| 2026-11-17 | Generated, with defects, sent through Kafka | 60,032 | 17 | 10 | 3 | 0 |
+
+No value differs. On 2026-12-30 all 3,937 minutes of `red_metrics` are the same too; on 2026-11-17 it is 0.99% off, all of it late spans. That generated day took 7:04 minutes.
+
+### Reported once
+124 templates in the table have a first time, and none has two. That is after the kills of two test runs, two kills for want of memory, and three restarts with a savepoint. `test_no_template_is_new_again_after_the_crash` checks it with each kill.
+
+### Memory
+| | Requested | Used |
+|---|---|---|
+| Profile `data-stream` | 11.79 of 12 GiB | 12.4 of 15.7 GiB in the VM, with everything else |
+| TaskManager, three jobs | 2304 MiB | 1490 MiB; 1590 while `change_cep` reads all of Kafka |
+| JobManager | 1024 MiB | 760 MiB |
+
+Reading everything in Kafka, 4 million messages, takes `change_cep` 25 minutes next to the other jobs.
+
+### Trouble on the way
+| Found | Cause | Now |
+|---|---|---|
+| TaskManager killed for want of memory, twice, while a job read all of Kafka again | Java took 1.9 GB of 2.25. Windows in SQL take managed memory inside of Java, by default 70 parts to the 30 of Python | Weights 20 to 80, smaller network buffers. The same reading of 4 million messages stayed at 1.6 GB |
+| JobManager killed twice, when two jobs were started at once | Flink cannot take two Python jobs at once. One was refused, the operator tried again and again, and each try starts Python in the JobManager | The operator does one thing after the other. Then all three jobs started at once from savepoints: submitted in 16 s, nothing refused |
+| `change_cep` lost, `Job Not Found` | A new image and a new `restartNonce` in one commit: the JobManager went away while it stopped the job | Two commits, see `docs/streaming.md` |
+| In a replay, one change without its trouble | The topic of changes ended three hours before the others, and held back Flink's time | The replay ends with one more change |

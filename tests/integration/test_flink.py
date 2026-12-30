@@ -237,13 +237,17 @@ def test_no_minute_of_the_shop_is_missing_or_counted_twice(story: Story) -> None
 def test_no_template_is_new_again_after_the_crash(story: Story) -> None:
     """`log_templates` went on from its checkpoint, so it still knows what it has seen."""
     killed = f"from_unixtime({story.killed / 1000})"
-    rows = query(f"""SELECT count_if(minute > {killed}), count_if(before.service IS NOT NULL
-            AND told.first_at > {killed})
-        FROM lake.gold.stream_template_minute told LEFT JOIN (
-            SELECT DISTINCT service, template_id FROM lake.gold.stream_template_minute
-            WHERE minute < {killed} - INTERVAL '2' MINUTE
-        ) before USING (service, template_id)""")
-    [[after, again]] = rows
+    after, again = 0, 0
+    for _ in range(24):  # rows are visible with the next checkpoint
+        [[after, again]] = query(f"""SELECT count_if(minute > {killed}),
+                count_if(before.known AND told.first_at > {killed})
+            FROM lake.gold.stream_template_minute told LEFT JOIN (
+                SELECT DISTINCT service, template_id, true AS known
+                FROM lake.gold.stream_template_minute WHERE minute < {killed} - INTERVAL '2' MINUTE
+            ) before USING (service, template_id)""")
+        if after > 20:
+            break
+        time.sleep(10)
     assert after > 20 and again == 0
 
 
