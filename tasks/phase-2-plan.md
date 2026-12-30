@@ -84,13 +84,13 @@ After T43, tables (T44–T47) and `red_metrics` (T48) are independent. T50 also 
 - [x] T47: features and labels without a look into the future → closes **P2-06** (M)
 
 ### Checkpoint C — data that Phase 3 can use
-- [ ] The counts of defects injected by the generator match what silver removed
-- [ ] Point-in-time test passes
-- [ ] User review
+- [x] The counts of defects injected by the generator match what silver removed
+- [x] Point-in-time test passes
+- [x] User review
 
 ### Phase D — Streaming
-- [ ] T48: `red_metrics` runs with checkpoints and a dead-letter topic (M)
-- [ ] T49: batch and stream differ by less than 2% (S)
+- [x] T48: `red_metrics` runs with checkpoints and a dead-letter topic (M)
+- [x] T49: batch and stream differ by less than 2% (S)
 - [ ] T50: `log_templates` and `change_cep` as features, S05 is matched → closes **P2-07** (M)
 
 ### Phase E — Orchestration and governance

@@ -98,7 +98,7 @@ SELECT * FROM lake.gold.red_reconciliation WHERE source = 'shop' AND day = DATE 
 - The operator takes jobs only from its own disk, not from the network.
 
 ## Metrics
-In Prometheus, every 30 seconds. All carry `job_name`.
+In Prometheus, every 30 seconds. All carry `job_name`. The last two appear only once they have counted something, so a missing one means 0.
 
 | Metric | |
 |---|---|

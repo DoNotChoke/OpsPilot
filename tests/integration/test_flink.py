@@ -154,8 +154,7 @@ def story() -> Iterator[Story]:
         wait_until(end + 24_000)
         tick = message(span(9, end), service="cart")
         send(topics[0], tick)
-        done = before[mine]["completed"]
-        watch(lambda found: found[mine]["completed"] >= done + 2 if mine in found else False)
+        eventually(lambda: query(f"SELECT 1 FROM {table(prefix)}"), 90)  # told and in a checkpoint
         pods = kubectl_json(NS, "get", "pods", "-l", "app=flink,component=taskmanager")["items"]
         killed = now()
         kill = ["delete", "pod", pods[0]["metadata"]["name"], "--grace-period=0", "--force"]
@@ -235,13 +234,14 @@ def test_no_minute_of_the_shop_is_missing_or_counted_twice(story: Story) -> None
     print(f"{len(found)} minutes of services, {len(refused)} messages refused")
 
 
-def test_the_metrics_of_flink_are_in_prometheus() -> None:
-    """Checkpoints from the JobManager, our own counters from the TaskManager."""
-    names = ["flink_jobmanager_job_numberOfCompletedCheckpoints"]
-    names += ["flink_taskmanager_job_task_operator_refused_messages"]
+def test_the_metrics_of_flink_are_in_prometheus(story: Story) -> None:
+    """Checkpoints from the JobManager, and our own counter from the probe, which refused two."""
+    assert len(story.dead) == 2
+    queries = ['flink_jobmanager_job_numberOfCompletedCheckpoints{job_name="red_metrics"}']
+    refused = "flink_taskmanager_job_task_operator_refused_messages"
+    queries += [f'max_over_time({refused}{{job_name=~"probe_.*_red_metrics"}}[20m])']
     with port_forward("observability", {"kps-prometheus": 9090}) as urls:
-        for name in names:
-            query = f'{name}{{job_name="red_metrics"}}'
+        for query in queries:
             assert eventually(partial(prom, urls, query))
 
 

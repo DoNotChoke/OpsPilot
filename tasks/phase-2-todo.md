@@ -295,12 +295,12 @@
 **Description:** Compare RED from Flink with RED from Spark for the same hours, per service and minute.
 
 **Acceptance criteria:**
-- [ ] Over 2 hours of real data and one replayed day with defects, rate, errors and p99 differ by less than 2% in total
-- [ ] Every larger difference of a single minute is listed with its reason
-- [ ] `make reconcile` repeats the comparison
+- [x] Over 2 hours of real data and one replayed day with defects, rate, errors and p99 differ by less than 2% in total
+- [x] Every larger difference of a single minute is listed with its reason
+- [x] `make reconcile` repeats the comparison
 
 **Verification:**
-- [ ] Table in `docs/evidence/P2-07/`
+- [x] Table in `docs/evidence/P2-07/`
 
 **Depends on:** T48, T44
 **Files:** `lakehouse/spark/reconcile.py`, `Makefile`, `docs/streaming.md`

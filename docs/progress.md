@@ -123,7 +123,7 @@
 
 > Plan and tasks: `tasks/phase-2-plan.md` and `tasks/phase-2-todo.md` (T35 to T55).
 
-## P2-07 Flink streaming — T48 on 2026-12-29
+## P2-07 Flink streaming — T48 on 2026-12-29, T49 on 2026-12-30
 **Plan:**
 - ADR 0012: PyFlink, one session cluster that only the operator can start, and Kafka's time as the clock of a job.
 - The rules (what counts, when a minute is told) as plain Python with tests; the job around them only keeps state and timers.
@@ -135,6 +135,16 @@
 **Result (T48):** `red_metrics` runs on a session cluster and writes to `lake.gold.stream_service_minute` and `features.service_window`. After its TaskManager was killed, all 65 minutes around the crash equal a count straight from Kafka, and none of 12,349 rows is there twice. Late spans correct their minute; later and broken ones are in `otel.spans.dlq` with a reason. Profile `data-stream` requests 11.04 of 12 GiB.
 **Evidence:** docs/evidence/P2-07/
 **Notes / tech debt:** a new row for a minute replaces the older one, so readers take the one with the most requests. Python takes 250 MB per job in the TaskManager; check it again with the jobs of T50. The operator needs a restart after a change of its configuration.
+
+**Plan (T49):**
+- A Spark job compares per service and minute and writes all minutes to a table, each with its reason.
+- Prove "late" instead of assuming it: count again with only the spans that came in time by Kafka's clock.
+- Add up differences without their sign, so that they cannot cancel out.
+- Send a generated day through Kafka with its original arrival times, read by a second `red_metrics`; remove everything afterwards.
+- `make reconcile` does all of it and fails at 2% or at one unexplained minute.
+
+**Result (T49):** Flink and Spark differ by 0.50% to 0.61% of the requests over two days of the shop (17 hours), and by 1.01% on a generated day with 1% late spans; errors by at most 1.72%, p99 by at most 0.39%. Every single minute that differs is explained by its late spans. The comparison found a fault in the job of T48: PyFlink loses timers that were set just before a checkpoint, so one minute was missing after a restart. Fixed, with a test, and no minute was lost in further kills.
+**Notes / tech debt (T49):** `EventStream` of `flagd` no longer counts as a request; `feat_service_window` still counts it, to be aligned in T50, where both sides must give the same features. The jobs of T50 must not rely on single timers (L19).
 
 ## P2-03 Historical generator — 2026-12-28 (T41, T42)
 **Plan:**
