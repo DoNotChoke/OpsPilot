@@ -157,13 +157,14 @@ def test_nothing_is_lost_and_nothing_stays_twice(
 def test_a_minute_counts_what_reached_the_service(spark: SparkSession) -> None:
     """Calls to others do not count, and a second later is another minute."""
     end = NOON + timedelta(seconds=59)
-    error = {"status": {"code": 2}}
+    error: dict[str, Any] = {"status": {"code": 2}}
     messages = [
         message(*(span(n, end, ms=n) for n in range(1, 11)), span(11, end, ms=11, **error)),
         message(
             span(20, NOON, kind=3), span(21, NOON, kind=1), span(22, end + timedelta(seconds=1))
         ),
         message(span(30), service="cart"),
+        message(span(40, name="flagd.evaluation.v2.Service/EventStream", **error)),
     ]
     rows = service_minutes(spans(arrived(spark, *((m, "f", NOON) for m in messages)))).collect()
     found = {(row.service, row.minute.astimezone(UTC).minute): row for row in rows}

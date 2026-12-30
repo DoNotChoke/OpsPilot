@@ -21,7 +21,7 @@ CLUSTER := opspilot
 KUBE_CONTEXT := kind-$(CLUSTER)
 
 .PHONY: help hooks check-arm64 fmt lint typecheck test test-int \
-	cluster-up cluster-down up down status build llm-smoke kafka-smoke chaos chaos-stop truth-sync alert-sync labels generate spark eval port-forward grafana-password
+	cluster-up cluster-down up down status build llm-smoke kafka-smoke chaos chaos-stop truth-sync alert-sync labels generate spark reconcile eval port-forward grafana-password
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | sort | \
@@ -121,6 +121,11 @@ spark: ## Run Spark jobs on the cluster, one after the other (JOB="bronze silver
 	@test -n "$(JOB)" -a -n "$(DAY)" || { echo 'usage: make spark JOB="bronze silver gold" DAY=2026-09-21 [DAYS=3]'; exit 2; }
 	uv run python scripts/build.py spark --missing --cluster $(CLUSTER)
 	uv run python -m lakehouse.submit $(JOB) --day $(DAY) --days $(DAYS)
+
+reconcile: ## Compare Flink with Spark, minute by minute (DAY=2026-12-28, profile data-stream)
+	@test -n "$(DAY)" || { echo 'usage: make reconcile DAY=2026-12-28'; exit 2; }
+	uv run python scripts/build.py spark --missing --cluster $(CLUSTER)
+	uv run python -m lakehouse.reconcile $(DAY)
 
 eval: ## Run the eval harness (SCENARIOS=S01..S10 RUNS=2, or RESUME=<ts>; MINUTES=100)
 	uv run python -m evals --scenarios "$(SCENARIOS)" --runs $(RUNS) \

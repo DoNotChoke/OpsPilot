@@ -45,6 +45,7 @@ make truth-sync                       # copy finished truth records to the lakeh
 make alert-sync                       # keep the alerts of alert-bridge (agent), copy them to the lakehouse (data)
 make generate [DAYS=90]                # synthetic history into the bucket landing (profile data)
 make spark JOB="..." DAY=... [DAYS=3]  # Spark jobs in a pod: raw_shop, bronze, silver, gold, features (profile data)
+make reconcile DAY=...                # Flink against Spark, minute by minute (profile data-stream)
 make labels                           # which suspect of an incident was broken, next to the truth (profile data)
 make eval SCENARIOS=S01,S02 [RUNS=3]  # run the harness, output to evals/reports/<ts>/
 make port-forward                     # Grafana, kagent UI, Langfuse (if self-hosted), ArgoCD

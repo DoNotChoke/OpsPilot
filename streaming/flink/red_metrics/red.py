@@ -6,10 +6,11 @@ or after a crash, finds the same numbers.
 """
 
 import json
-from collections.abc import Collection
-from typing import NamedTuple
+from collections.abc import Collection, Iterable, Iterator
+from typing import Any, NamedTuple, Protocol
 
 from services.common.contracts import problem
+from services.common.requests import is_request
 
 TOPIC = "otel.spans"
 SMOKE = "opspilot-smoke"  # what `make kafka-smoke` sends
@@ -48,7 +49,7 @@ def read(message: str, came: int) -> tuple[list[Span], str | None]:
         names = {a["key"]: a.get("value", {}) for a in part["resource"]["attributes"]}
         service = names["service.name"]["stringValue"]
         for each in (span for scope in part["scopeSpans"] for span in scope["spans"]):
-            if each.get("kind") != SERVER or service == SMOKE:
+            if each.get("kind") != SERVER or service == SMOKE or not is_request(each["name"]):
                 continue
             start, end = int(each["startTimeUnixNano"]), int(each["endTimeUnixNano"])
             minute = start // 1_000_000 // MINUTE * MINUTE
@@ -89,3 +90,53 @@ def red(spans: Collection[tuple[float, bool]]) -> Red:
     ordered = sorted(ms for ms, _ in spans)
     p50, p95, p99 = (percentile(ordered, share) for share in (0.5, 0.95, 0.99))
     return Red(len(ordered), sum(failed for _, failed in spans), p50, p95, p99)
+
+
+class Table(Protocol):
+    """What we need of the `MapState` of Flink."""
+
+    def contains(self, key: Any) -> bool:
+        """Whether there is a value."""
+
+    def put(self, key: Any, value: Any) -> None:
+        """Set a value."""
+
+    def remove(self, key: Any) -> None:
+        """Forget a value."""
+
+    def items(self) -> Iterable[tuple[Any, Any]]:
+        """All keys with their values."""
+
+
+class Minutes:
+    """The open minutes of one service: the spans of each, and what was told about it.
+
+    PyFlink 2.3.1 can lose a timer: one set just before a checkpoint is not in it, while the span
+    is. So each timer looks at all minutes that are due, not only at its own (docs/streaming.md).
+    """
+
+    def __init__(self, spans: Table, told: Table) -> None:
+        """Both tables are kept by Flink and are in each checkpoint."""
+        self.spans, self.told = spans, told
+
+    def add(self, minute: int, name: str, ms: float, failed: bool) -> None:
+        """Keep a span. A copy replaces the first one, which is the same."""
+        if not self.told.contains(minute):
+            self.told.put(minute, (-1, 0))
+        self.spans.put(f"{minute}/{name}", (ms, failed))
+
+    def due(self, now: int) -> Iterator[tuple[int, int, Red]]:
+        """Minute, revision and numbers of what has to be told now. Closed minutes are forgotten."""
+        for minute, (revision, count) in sorted(self.told.items()):
+            closed = now >= minute + MINUTE + LATE
+            if not closed and (revision >= 0 or now < minute + MINUTE + FIRST):
+                continue
+            mine = {key: v for key, v in self.spans.items() if key.startswith(f"{minute}/")}
+            if closed:
+                self.told.remove(minute)
+                for key in mine:
+                    self.spans.remove(key)
+            else:
+                self.told.put(minute, (revision + 1, len(mine)))
+            if len(mine) > count:
+                yield minute, revision + 1, red(mine.values())

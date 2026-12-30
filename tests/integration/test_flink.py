@@ -11,15 +11,14 @@ import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from functools import partial
-from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
-import yaml
 
 from lakehouse.trino import connect
 from scripts.kafka_smoke import kafka
 from scripts.topics import problems
+from streaming.flink import submit
 from streaming.flink.red_metrics.red import LATE, MINUTE, Red, read, red
 from tests.integration.support import KUBECTL, eventually, http, kubectl_json, port_forward, prom
 from tests.test_red_metrics import message, span
@@ -27,7 +26,6 @@ from tests.test_red_metrics import message, span
 pytestmark = pytest.mark.integration
 
 NS, SPANS, FEATURES = "lakehouse", "otel.spans", "features.service_window"
-JOBS = Path(__file__).resolve().parents[2] / "infra/k8s/flink/jobs.yaml"
 ACCOUNT = f"system:serviceaccount:{NS}:flink"
 
 
@@ -142,16 +140,12 @@ def story() -> Iterator[Story]:
     """The probe tells a minute, the TaskManager dies, and more spans come for the same minute."""
     prefix = f"probe_{uuid.uuid4().hex[:6]}."
     topics = [prefix + name for name in (SPANS, f"{SPANS}.dlq", FEATURES)]
-    job = yaml.safe_load(JOBS.read_text())
-    job["metadata"] = {"name": prefix.strip(".").replace("_", "-"), "namespace": NS}
-    job["spec"]["job"]["args"].append(prefix)
-    job["spec"]["job"]["upgradeMode"] = "stateless"
+    name = prefix.strip(".").replace("_", "-")
     mine, shop = f"{prefix}red_metrics", "red_metrics"
-    command = [*KUBECTL, "apply", "-f", "-"]
     try:
         for topic in topics:
             kafka("kafka-topics", "--create", "--topic", topic, "--partitions", "1")
-        subprocess.run(command, input=json.dumps(job), text=True, check=True)
+        submit.start(name, "red_metrics/job.py", prefix)
         before = watch(lambda found: {mine, shop} <= found.keys())
         minute = now() // MINUTE * MINUTE
         end = minute + MINUTE
@@ -160,8 +154,7 @@ def story() -> Iterator[Story]:
         wait_until(end + 24_000)
         tick = message(span(9, end), service="cart")
         send(topics[0], tick)
-        done = before[mine]["completed"]
-        watch(lambda found: found[mine]["completed"] >= done + 2 if mine in found else False)
+        eventually(lambda: query(f"SELECT 1 FROM {table(prefix)}"), 90)  # told and in a checkpoint
         pods = kubectl_json(NS, "get", "pods", "-l", "app=flink,component=taskmanager")["items"]
         killed = now()
         kill = ["delete", "pod", pods[0]["metadata"]["name"], "--grace-period=0", "--force"]
@@ -188,8 +181,7 @@ def story() -> Iterator[Story]:
             {name: after[name]["restored"] - before[name]["restored"] for name in (mine, shop)},
         )
     finally:
-        gone = ["delete", "flinksessionjob", job["metadata"]["name"], "--ignore-not-found"]
-        subprocess.run([*KUBECTL, "-n", NS, *gone], check=True, timeout=120)
+        submit.remove(name)
         kafka("kafka-topics", "--delete", "--topic", f"{prefix.replace('.', '[.]')}.*")
         query(f"DROP TABLE IF EXISTS {table(prefix)}")
 
@@ -242,13 +234,14 @@ def test_no_minute_of_the_shop_is_missing_or_counted_twice(story: Story) -> None
     print(f"{len(found)} minutes of services, {len(refused)} messages refused")
 
 
-def test_the_metrics_of_flink_are_in_prometheus() -> None:
-    """Checkpoints from the JobManager, our own counters from the TaskManager."""
-    names = ["flink_jobmanager_job_numberOfCompletedCheckpoints"]
-    names += ["flink_taskmanager_job_task_operator_refused_messages"]
+def test_the_metrics_of_flink_are_in_prometheus(story: Story) -> None:
+    """Checkpoints from the JobManager, and our own counter from the probe, which refused two."""
+    assert len(story.dead) == 2
+    queries = ['flink_jobmanager_job_numberOfCompletedCheckpoints{job_name="red_metrics"}']
+    refused = "flink_taskmanager_job_task_operator_refused_messages"
+    queries += [f'max_over_time({refused}{{job_name=~"probe_.*_red_metrics"}}[20m])']
     with port_forward("observability", {"kps-prometheus": 9090}) as urls:
-        for name in names:
-            query = f'{name}{{job_name="red_metrics"}}'
+        for query in queries:
             assert eventually(partial(prom, urls, query))
 
 
