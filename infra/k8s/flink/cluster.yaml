@@ -23,7 +23,7 @@ apiVersion: flink.apache.org/v1beta1
 kind: FlinkDeployment
 metadata: {name: flink}
 spec:
-  image: flink-jobs:0.3.0   # scripts/build.py takes the name and version from here
+  image: flink-jobs:0.3.1   # scripts/build.py takes the name and version from here
   imagePullPolicy: Never
   flinkVersion: v2_3
   mode: standalone

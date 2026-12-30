@@ -66,7 +66,7 @@ def statements(env: dict[str, str], prefix: str) -> list[str]:
     """Everything that the job reads and writes. Tests give a prefix."""
     return [
         messages(env, NAME, prefix, TOPIC),
-        dead_letters(env, prefix, TOPIC),
+        *dead_letters(env, prefix, TOPIC),
         service_window(env, prefix, "logs BIGINT, templates BIGINT, new_templates INT"),
         catalog(env),
         "CREATE DATABASE IF NOT EXISTS lake.gold",
@@ -81,7 +81,7 @@ def statements(env: dict[str, str], prefix: str) -> list[str]:
 def inserts(prefix: str) -> list[str]:
     """What goes from the job to Kafka and to the lakehouse."""
     return [
-        refuse(NAME, prefix),
+        *refuse(NAME, TOPIC),
         f"""INSERT INTO features SELECT service,
         {iso("minute_ms")}, '{NAME}', 0, ROW(SUM(records), COUNT(*), SUM(fresh))
         FROM TABLE(TUMBLE(TABLE counted, DESCRIPTOR(told), INTERVAL '1' MINUTE))

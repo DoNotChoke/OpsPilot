@@ -34,21 +34,30 @@ def messages(env: Mapping[str, str], job: str, prefix: str, *topics: str) -> str
             'scan.startup.mode' = 'earliest-offset', 'scan.watermark.idle-timeout' = '1 min')"""
 
 
-def dead_letters(env: Mapping[str, str], prefix: str, *topics: str) -> str:
-    """The statement for the topics of what they refuse, one for each that they read."""
-    names = ";".join(f"{prefix}{topic}.dlq" for topic in topics)
-    return f"""CREATE TEMPORARY TABLE dead_letters (
-            goes_to STRING METADATA FROM 'topic',
+def _refused_from(topic: str) -> str:
+    """The table for what a topic held and the job refused."""
+    return f"dead_{topic.replace('.', '_')}"
+
+
+def dead_letters(env: Mapping[str, str], prefix: str, *topics: str) -> list[str]:
+    """The statements for the topics of what is refused, one for each that the job reads."""
+    return [
+        f"""CREATE TEMPORARY TABLE {_refused_from(topic)} (
             topic STRING, `partition` INT, `offset` BIGINT, job STRING, reason STRING,
             failed_at STRING, payload STRING
-        ) WITH ({kafka_options(env)}, 'topic' = '{names}', 'format' = 'json')"""
+        ) WITH ({kafka_options(env)}, 'topic' = '{prefix}{topic}.dlq', 'format' = 'json')"""
+        for topic in topics
+    ]
 
 
-def refuse(job: str, prefix: str) -> str:
-    """The query from the view `refused` to these topics."""
-    return f"""INSERT INTO dead_letters
-        SELECT '{prefix}' || topic || '.dlq', topic, `partition`, `offset`, '{job}', reason,
-            failed_at, payload FROM refused"""
+def refuse(job: str, *topics: str) -> list[str]:
+    """The queries from the view `refused` to these topics."""
+    return [
+        f"""INSERT INTO {_refused_from(topic)}
+        SELECT topic, `partition`, `offset`, '{job}', reason, failed_at, payload
+        FROM refused WHERE topic = '{topic}'"""
+        for topic in topics
+    ]
 
 
 class Read(ProcessFunction):  # type: ignore[misc]

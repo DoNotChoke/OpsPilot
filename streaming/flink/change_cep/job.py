@@ -77,7 +77,7 @@ def statements(env: dict[str, str], prefix: str) -> list[str]:
     """Everything that the job reads and writes. Tests give a prefix."""
     return [
         messages(env, NAME, prefix, SPANS, METRICS, CHANGES),
-        dead_letters(env, prefix, METRICS, CHANGES),
+        *dead_letters(env, prefix, METRICS, CHANGES),
         service_window(env, prefix, "last_change STRING, trouble_after_change BOOLEAN"),
         catalog(env),
         "CREATE DATABASE IF NOT EXISTS lake.gold",
@@ -93,7 +93,7 @@ def statements(env: dict[str, str], prefix: str) -> list[str]:
 def inserts(prefix: str) -> list[str]:
     """What goes from the job to Kafka and to the lakehouse."""
     return [
-        refuse(NAME, prefix),
+        *refuse(NAME, METRICS, CHANGES),
         f"""INSERT INTO features SELECT service,
         {iso("at_ms - MOD(at_ms, 60000)")}, '{NAME}', IF(trouble, 1, 0),
         ROW({iso("changed_ms")}, trouble) FROM changes""",
