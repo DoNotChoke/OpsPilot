@@ -228,3 +228,36 @@ def test_the_comparison_names_what_differs(spark: SparkSession) -> None:
         ).collect()
         assert row.batch.startswith("trouble at") and row.stream.startswith(stream)
         assert (row.reason is None) == (row.stream == row.batch)
+
+
+def test_a_whole_day_is_compared(spark: SparkSession, monkeypatch: pytest.MonkeyPatch) -> None:
+    """From the tables to the counts of the job. The first minute of Flink does not count."""
+    day_ = when(NOON).date()
+    logs = [("cart", when(NOON + n * MINUTE), f"t{n % 7}", "x") for n in range(40)]
+    frame = spark.createDataFrame(
+        logs, "service string, time timestamp, template_id string, message string"
+    ).withColumns({"source": F.lit("shop"), "arrived": F.col("time"), "day": F.lit(day_)})
+    frame.writeTo("lake.probe.logs").create()
+    told = [(s, at, t, 1, at if n < 7 else None) for n, (s, at, t, _) in enumerate(logs)]
+    spark.createDataFrame(
+        told,
+        "service string, minute timestamp, template_id string, records long, first_at timestamp",
+    ).writeTo("lake.probe.stream_template_minute").create()
+    change_at = when(NOON + 90_000)
+    spark.createDataFrame(
+        [("cart", change_at, None), ("cart", when(NOON - MINUTE), None)],
+        "service string, changed_at timestamp, trouble_at timestamp",
+    ).writeTo("lake.probe.stream_change").create()
+    windows = [("cart", when(NOON + 2 * MINUTE), 0.5, False, "shop", day_)]
+    spark.createDataFrame(
+        windows,
+        "service string, moment timestamp, minutes_since_change double,"
+        " trouble_after_change boolean, source string, day date",
+    ).writeTo("lake.probe.windows").create()
+    monkeypatch.setattr(reconcile_features, "STG_LOGS", "lake.probe.logs")
+    monkeypatch.setattr(reconcile_features, "FEAT_SERVICE_WINDOW", "lake.probe.windows")
+    monkeypatch.setattr(reconcile_features, "PREFIX", {"shop": "lake.probe.", "generator": "no."})
+    for _ in range(2):  # a second run replaces the first
+        found = reconcile_features.reconcile_features(spark, day_)
+        assert found == {"template": 35, "change": 1, "unexplained": 0}
+    assert spark.table(reconcile_features.RECONCILIATION).count() == 36

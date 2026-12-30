@@ -87,7 +87,7 @@ def both_know(records: DataFrame, stream: DataFrame) -> tuple[datetime, datetime
     if told.first is None or came.last is None:
         return None
     end = min(told.last - timedelta(minutes=2), came.last - timedelta(minutes=3))
-    return told.first + timedelta(minutes=1), end
+    return (told.first + timedelta(minutes=1)).astimezone(UTC), end.astimezone(UTC)
 
 
 def reconcile(spark: SparkSession, day: date) -> dict[str, int]:
