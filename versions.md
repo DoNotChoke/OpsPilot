@@ -32,7 +32,7 @@
 | Kafka | — | 4.4.0 — `quay.io/strimzi/kafka:1.4.0-kafka-4.4.0` | [Strimzi 1.4.0](https://github.com/strimzi/strimzi-kafka-operator/releases/tag/1.4.0) | yes | Default version of Strimzi 1.4.0. Flink connector `flink-sql-connector-kafka` 5.1.0-2.3. |
 | Kafka client (Python) | — | 0.15.0 (`aiokafka`) | [PyPI](https://pypi.org/project/aiokafka/0.15.0/) | yes | Asyncio, like our services. Wheels for arm64 and amd64. Used by `change-publisher`. |
 | Debezium | — | 3.8.0.Final (Postgres connector) | [Maven](https://repo1.maven.org/maven2/io/debezium/debezium-connector-postgres/) | — | A plugin inside our own image on top of the Strimzi Kafka image; `build` of Strimzi needs a registry. |
-| Drain3 | — | 0.9.11 | [PyPI](https://pypi.org/project/drain3/0.9.11/) | — | Pure Python, last release 2022. |
+| ~~Drain3~~ | — | 0.9.11 | [PyPI](https://pypi.org/project/drain3/0.9.11/) | — | **Not used** (ADR 0013): `template_id` finds new templates. |
 | Great Expectations | — | 1.25.0 | [PyPI](https://pypi.org/project/great-expectations/1.25.0/) | — | Checks run through Trino. |
 | OpenLineage | — | 1.56.0 (`openlineage-spark_2.13`) | [Maven](https://repo1.maven.org/maven2/io/openlineage/openlineage-spark_2.13/) | — | Airflow uses the provider `apache-airflow-providers-openlineage`. |
 | Marquez | — | 0.51.1 | [Docker Hub](https://hub.docker.com/r/marquezproject/marquez/tags) | no | Runs under emulation, only while lineage is checked (L17). |

@@ -54,14 +54,6 @@ class Counts(NamedTuple):
     least_ready: float | None = None  # 0 if a container is not ready
 
 
-class Event(NamedTuple):
-    """What the pattern looks at."""
-
-    what: str  # change or trouble
-    at_ms: int
-    detail: str
-
-
 class Seen(NamedTuple):
     """What is kept of a service from one minute to the next."""
 
