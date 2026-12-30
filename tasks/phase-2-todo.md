@@ -125,7 +125,7 @@
 ---
 
 ## Checkpoint A — the riskiest assumptions are settled
-- [ ] Every profile is within 12 GiB, also in real use of the VM. `data`: 8.10 GiB requested, 7.6 of 15.7 used. `data-stream`: 11.04 GiB requested with Flink, 10.0 used. Still open: Debezium in it, and `data-batch` is an estimate until Flink and Airflow run
+- [ ] Every profile is within 12 GiB, also in real use of the VM. `data`: 8.10 GiB requested, 7.6 of 15.7 used. `data-stream`: 11.79 GiB requested with Flink, 12.4 used. Still open: Debezium in it, and `data-batch` is an estimate until Flink and Airflow run
 - [x] Five topics carry real data; SeaweedFS works with Iceberg, Spark and Trino
 - [x] User review (2026-12-28)
 
@@ -309,18 +309,18 @@
 ---
 
 ## T50: New log templates and "deploy, then errors" *(closes P2-07)*
-**Description:** `log_templates` counts templates per service and minute and reports new ones, with Drain3. `change_cep` finds a change that is followed by trouble within 10 minutes, with MATCH_RECOGNIZE. Both are features of a service, not alerts, and also go to `features.service_window`.
+**Description:** `log_templates` counts templates per service and minute and reports new ones. Planned with Drain3, built on `template_id` (ADR 0013). `change_cep` finds a change that is followed by trouble within 10 minutes, with MATCH_RECOGNIZE. Both are features of a service, not alerts, and also go to `features.service_window`.
 
 **Acceptance criteria:**
-- [ ] S05 raises a match for `currency`. No request fails in S05, so the pattern must also accept pods that cannot start
-- [ ] A deploy without errors gives no match, neither do errors without a deploy
-- [ ] A template that appears for the first time is reported once, not again after a restart
-- [ ] For the same hours, both features have the same values as those of Spark (T47); each difference is explained
-- [ ] All jobs run in one TaskManager within the budget
+- [x] S05 raises a match for `currency`. No request fails in S05, so the pattern must also accept pods that cannot start
+- [x] A deploy without errors gives no match, neither do errors without a deploy
+- [x] A template that appears for the first time is reported once, not again after a restart
+- [x] For the same hours, both features have the same values as those of Spark (T47); each difference is explained
+- [x] All jobs run in one TaskManager within the budget
 
 **Verification:**
-- [ ] Tests for the pattern with made-up streams
-- [ ] `make chaos SCENARIO=S05` in profile `data-stream`
+- [x] Tests for the pattern with made-up streams
+- [x] `make chaos SCENARIO=S05` in profile `data-stream`
 
 **Depends on:** T49, T38, T47
 **Files:** `streaming/flink/log_templates/`, `streaming/flink/change_cep/`, tests

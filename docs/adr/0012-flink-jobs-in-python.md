@@ -1,6 +1,6 @@
 # 0012 — Flink jobs in Python, on one cluster, with Kafka's time as the clock
 
-- **Status:** Accepted
+- **Status:** Accepted. Drain3 is not used after all (ADR 0013); the reasons for Python stay
 - **Date:** 2026-12-29
 
 ## Context

@@ -1,7 +1,7 @@
-"""`red_metrics` on the real cluster, through a crash of its TaskManager (P2-07). Takes 8 minutes.
+"""The jobs of Flink on the real cluster, through a crash of the TaskManager (P2-07). 8 minutes.
 
 One story for all tests: a second job reads topics made for this test, and in the middle of it the
-pod that runs both jobs is killed. What the job of the shop writes is compared with Kafka.
+pod that runs all jobs is killed. What `red_metrics` of the shop writes is compared with Kafka.
 """
 
 import json
@@ -232,6 +232,23 @@ def test_no_minute_of_the_shop_is_missing_or_counted_twice(story: Story) -> None
     found = {(row[0], row[1]): Red(*row[3:]) for row in sorted(rows, key=lambda row: row[3])}
     assert len(expected) > 20 and found == expected
     print(f"{len(found)} minutes of services, {len(refused)} messages refused")
+
+
+def test_no_template_is_new_again_after_the_crash(story: Story) -> None:
+    """`log_templates` went on from its checkpoint, so it still knows what it has seen."""
+    killed = f"from_unixtime({story.killed / 1000})"
+    after, again = 0, 0
+    for _ in range(24):  # rows are visible with the next checkpoint
+        [[after, again]] = query(f"""SELECT count_if(minute > {killed}),
+                count_if(before.known AND told.first_at > {killed})
+            FROM lake.gold.stream_template_minute told LEFT JOIN (
+                SELECT DISTINCT service, template_id, true AS known
+                FROM lake.gold.stream_template_minute WHERE minute < {killed} - INTERVAL '2' MINUTE
+            ) before USING (service, template_id)""")
+        if after > 20:
+            break
+        time.sleep(10)
+    assert after > 20 and again == 0
 
 
 def test_the_metrics_of_flink_are_in_prometheus(story: Story) -> None:

@@ -99,7 +99,7 @@ flowchart LR
 | Kafka (Strimzi, KRaft) | Bus for telemetry, change events, alerts, CDC | Local: 1 broker. EKS day: 3 brokers or MSK |
 | OTel Collector | Receives OTLP from the shop, fans out to Prom/Loki/Tempo and Kafka | uses `kafkaexporter` |
 | Debezium (Kafka Connect) | CDC from ITSM Postgres | Phase 2 |
-| Flink | `red_metrics`, `log_templates` (Drain3), `change_cep` (MATCH_RECOGNIZE), `push_online` | event-time, watermark, DLQ |
+| Flink | `red_metrics`, `log_templates` (new templates, ADR 0013), `change_cep` (MATCH_RECOGNIZE), `push_online` | event-time, watermark, DLQ |
 | Spark | bronze → silver → gold → features on Iceberg | jobs have unit tests; one pod per job, no operator (ADR 0008) |
 | Iceberg + Lakekeeper (REST catalog) + SeaweedFS (S3) | Lakehouse | EKS: S3. MinIO is discontinued, see ADR 0002 |
 | Trino | Query SQL; tool `run_readonly_sql` | whitelist query |

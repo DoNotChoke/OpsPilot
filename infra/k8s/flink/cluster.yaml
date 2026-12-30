@@ -23,15 +23,23 @@ apiVersion: flink.apache.org/v1beta1
 kind: FlinkDeployment
 metadata: {name: flink}
 spec:
-  image: flink-jobs:0.2.0   # scripts/build.py takes the name and version from here
+  image: flink-jobs:0.3.4   # scripts/build.py takes the name and version from here
   imagePullPolicy: Never
   flinkVersion: v2_3
   mode: standalone
   serviceAccount: flink
   jobManager: {replicas: 1, resource: {cpu: 0.2, memory: 1024m}}
-  taskManager: {replicas: 1, resource: {cpu: 0.5, memory: 1536m}}
+  taskManager: {replicas: 1, resource: {cpu: 0.5, memory: 2304m}}
   flinkConfiguration:
-    taskmanager.numberOfTaskSlots: "3"   # one per job
+    taskmanager.numberOfTaskSlots: "4"   # one per job, and one for a replay or a test
+    # Each job has a Python process of 150 to 200 MB, which lives from the managed memory. The windows
+    # of SQL take theirs from it too, inside of Java, and by default more than half.
+    taskmanager.memory.managed.fraction: "0.6"
+    taskmanager.memory.managed.consumer-weights: "OPERATOR:20,STATE_BACKEND:20,PYTHON:80"
+    taskmanager.memory.network.max: 64m
+    # The JobManager starts Python for each job that it is given, next to a heap of 320 MB.
+    jobmanager.memory.jvm-overhead.min: 320m
+    jobmanager.memory.jvm-overhead.max: 320m
     parallelism.default: "1"
     execution.checkpointing.interval: 60 s
     execution.checkpointing.mode: EXACTLY_ONCE

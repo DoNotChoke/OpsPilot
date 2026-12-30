@@ -17,7 +17,7 @@ A row at `moment` holds only what was known before that time:
 
 - A record becomes known when it arrived **and** was over. So a request that takes 90 seconds counts from its end.
 - It counts in the minute in which it became known, not in the one in which it began.
-- What arrives more than 2 minutes after its end counts nowhere. In the generated days that is about 1% of the spans. Flink will do the same (P2-07), so that a model sees the same numbers in training and in use.
+- What arrives more than 2 minutes after its end counts nowhere. In the generated days that is about 1% of the spans. Flink does the same (`docs/streaming.md`), so that a model sees the same numbers in training and in use.
 - Alerts of the generated days follow the same rule. They are computed from `known_at` and `known_failed` of `lake.silver.stg_calls`.
 
 `test_later_data_changes_no_feature` makes records of which some come very late, computes the features once with everything and once with only what had arrived, and compares all rows up to that moment.
@@ -25,6 +25,8 @@ A row at `moment` holds only what was known before that time:
 One thing does come from hindsight: which alerts form one incident. A later alert can join two incidents to one. The features of its suspects still use only alerts that were known at `moment`.
 
 ## `feat_service_window`
+
+`EventStream` of `flagd` is no request here, as in all other tables: this call stays open for minutes and ends with an error.
 
 The first 14 features exist three times, with the endings `_5m`, `_15m` and `_60m`. "The hour before" always ends where the window begins. A service has a row if anything at all was known about it in the last 2 hours. Databases have no spans of their own, so of the numbers about requests they only have `asked_error_ratio`.
 
