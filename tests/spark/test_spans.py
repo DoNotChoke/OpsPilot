@@ -157,7 +157,7 @@ def test_nothing_is_lost_and_nothing_stays_twice(
 def test_a_minute_counts_what_reached_the_service(spark: SparkSession) -> None:
     """Calls to others do not count, and a second later is another minute."""
     end = NOON + timedelta(seconds=59)
-    error = {"status": {"code": 2}}
+    error: dict[str, Any] = {"status": {"code": 2}}
     messages = [
         message(*(span(n, end, ms=n) for n in range(1, 11)), span(11, end, ms=11, **error)),
         message(

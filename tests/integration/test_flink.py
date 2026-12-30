@@ -11,15 +11,14 @@ import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from functools import partial
-from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
-import yaml
 
 from lakehouse.trino import connect
 from scripts.kafka_smoke import kafka
 from scripts.topics import problems
+from streaming.flink import submit
 from streaming.flink.red_metrics.red import LATE, MINUTE, Red, read, red
 from tests.integration.support import KUBECTL, eventually, http, kubectl_json, port_forward, prom
 from tests.test_red_metrics import message, span
@@ -27,7 +26,6 @@ from tests.test_red_metrics import message, span
 pytestmark = pytest.mark.integration
 
 NS, SPANS, FEATURES = "lakehouse", "otel.spans", "features.service_window"
-JOBS = Path(__file__).resolve().parents[2] / "infra/k8s/flink/jobs.yaml"
 ACCOUNT = f"system:serviceaccount:{NS}:flink"
 
 
@@ -142,16 +140,12 @@ def story() -> Iterator[Story]:
     """The probe tells a minute, the TaskManager dies, and more spans come for the same minute."""
     prefix = f"probe_{uuid.uuid4().hex[:6]}."
     topics = [prefix + name for name in (SPANS, f"{SPANS}.dlq", FEATURES)]
-    job = yaml.safe_load(JOBS.read_text())
-    job["metadata"] = {"name": prefix.strip(".").replace("_", "-"), "namespace": NS}
-    job["spec"]["job"]["args"].append(prefix)
-    job["spec"]["job"]["upgradeMode"] = "stateless"
+    name = prefix.strip(".").replace("_", "-")
     mine, shop = f"{prefix}red_metrics", "red_metrics"
-    command = [*KUBECTL, "apply", "-f", "-"]
     try:
         for topic in topics:
             kafka("kafka-topics", "--create", "--topic", topic, "--partitions", "1")
-        subprocess.run(command, input=json.dumps(job), text=True, check=True)
+        submit.start(name, "red_metrics/job.py", prefix)
         before = watch(lambda found: {mine, shop} <= found.keys())
         minute = now() // MINUTE * MINUTE
         end = minute + MINUTE
@@ -188,8 +182,7 @@ def story() -> Iterator[Story]:
             {name: after[name]["restored"] - before[name]["restored"] for name in (mine, shop)},
         )
     finally:
-        gone = ["delete", "flinksessionjob", job["metadata"]["name"], "--ignore-not-found"]
-        subprocess.run([*KUBECTL, "-n", NS, *gone], check=True, timeout=120)
+        submit.remove(name)
         kafka("kafka-topics", "--delete", "--topic", f"{prefix.replace('.', '[.]')}.*")
         query(f"DROP TABLE IF EXISTS {table(prefix)}")
 

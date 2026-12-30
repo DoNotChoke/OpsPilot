@@ -4,6 +4,7 @@ kind: FlinkSessionJob
 metadata: {name: red-metrics}
 spec:
   deploymentName: flink
+  restartNonce: 1
   job:
     jarURI: file:///opt/flink/artifacts/flink-python.jar
     entryClass: org.apache.flink.client.python.PythonDriver
