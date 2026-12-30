@@ -80,12 +80,14 @@ gold.fact_incident + fact_alert, silver.stg_calls ──────────
 |---|---|
 | `fact_service_minute` | Service and minute: rate, errors and duration (RED) from the spans of kind `server`, as the service saw them. Without `EventStream` of `flagd`, which stays open for minutes |
 | `red_reconciliation` | Service and minute: the same from Flink and from Spark, and why they differ (`make reconcile`, `docs/streaming.md`) |
+| `stream_service_minute`, `stream_template_minute`, `stream_change` | Written by Flink while the data arrives (`docs/streaming.md`) |
+| `feature_reconciliation` | Template in a minute, or change: what Flink and what Spark say about it (`make reconcile`) |
 | `service_dependency_edge` | Caller, called service and minute: the same as the caller saw it |
 | `fact_deployment` | Change that starts new pods: `deploy`, `config` or `scale`, with the old and new image tag. Flags are only in `stg_changes` |
 | `fact_alert` | Alert with start and end |
 | `fact_incident` | Incident with its alerts and services |
 
-`lakehouse/queries/` has a sample query for each of them except `red_reconciliation`, named after the table, and also for the two of `features`. All answer in under a second.
+`lakehouse/queries/` has a sample query for each table of Spark except the two reconciliations, named after the table, and also for the two of `features`. All answer in under a second.
 
 ### Rules for all jobs
 - **A job can always run again.** It replaces the day in its table in one step. Readers see the old day or the new one, never half of each. `raw_shop` adds instead, from the last offset in the table (ADR 0011).
@@ -170,7 +172,7 @@ A service can write plain text or JSON; both end up in the same columns. The lev
 | `lakehouse/labels.py` | `make labels` |
 | `lakehouse/spark/gold.py` | `fact_service_minute` and `fact_deployment` |
 | `lakehouse/alert_sync.py` | `make alert-sync` |
-| `lakehouse/spark/reconcile.py`, `lakehouse/reconcile.py` | Flink next to Spark: the comparison, and `make reconcile` around it |
+| `lakehouse/spark/reconcile.py`, `reconcile_features.py`, `lakehouse/reconcile.py` | Flink next to Spark: the comparisons, and `make reconcile` around it |
 | `lakehouse/spark/skew.py`, `scripts/skew.py` | The measurement with the very active user: in the pod, and the start of it with the report |
 | `lakehouse/spark/main.py` | What `spark-submit` runs. Prints a line of JSON per job and day |
 | `lakehouse/spark/pod.yaml` | The pod: image and version, memory, S3 key |

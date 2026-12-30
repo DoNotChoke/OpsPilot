@@ -1,4 +1,5 @@
 # The jobs. A changed `args` or `restartNonce` stops a job with a savepoint and starts it from there.
+# Never together with a new image in cluster.yaml (docs/streaming.md, "Change a job").
 apiVersion: flink.apache.org/v1beta1
 kind: FlinkSessionJob
 metadata: {name: red-metrics}
@@ -18,6 +19,7 @@ kind: FlinkSessionJob
 metadata: {name: log-templates}
 spec:
   deploymentName: flink
+  restartNonce: 1
   job:
     jarURI: file:///opt/flink/artifacts/flink-python.jar
     entryClass: org.apache.flink.client.python.PythonDriver
@@ -31,7 +33,7 @@ kind: FlinkSessionJob
 metadata: {name: change-cep}
 spec:
   deploymentName: flink
-  restartNonce: 1
+  restartNonce: 2
   job:
     jarURI: file:///opt/flink/artifacts/flink-python.jar
     entryClass: org.apache.flink.client.python.PythonDriver
