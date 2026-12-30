@@ -37,6 +37,9 @@ spec:
     taskmanager.memory.managed.fraction: "0.6"
     taskmanager.memory.managed.consumer-weights: "OPERATOR:20,STATE_BACKEND:20,PYTHON:80"
     taskmanager.memory.network.max: 64m
+    # The JobManager starts Python for each job that it is given, next to a heap of 320 MB.
+    jobmanager.memory.jvm-overhead.min: 320m
+    jobmanager.memory.jvm-overhead.max: 320m
     parallelism.default: "1"
     execution.checkpointing.interval: 60 s
     execution.checkpointing.mode: EXACTLY_ONCE

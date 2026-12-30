@@ -23,7 +23,10 @@ podSecurityContext:
   seccompProfile: {type: RuntimeDefault}
 operatorSecurityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
 jvmArgs: {operator: "-Xms128m -Xmx256m"}
-# Only jars from the disk above, none from the network.
 defaultConfiguration:
   config.yaml: |
+    # Only jars from the disk above, none from the network.
     kubernetes.operator.user.artifacts.allowed-schemes: file
+    # One job after the other: Flink cannot take two Python jobs at once, and each takes 10 s.
+    kubernetes.operator.reconcile.parallelism: 1
+    kubernetes.operator.flink.client.timeout: 120 s
