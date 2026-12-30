@@ -9,7 +9,7 @@ operatorPod:
   # Every Python job starts through this jar, which the operator uploads from its own disk.
   initContainers:
     - name: flink-python
-      image: flink-jobs:0.3.2   # as in infra/k8s/flink/cluster.yaml
+      image: flink-jobs:0.3.3   # as in infra/k8s/flink/cluster.yaml
       imagePullPolicy: Never
       command: [cp, /opt/flink/lib/flink-python-2.3.1.jar, /artifacts/flink-python.jar]
       volumeMounts: [{name: flink-artifacts-volume, mountPath: /artifacts}]

@@ -23,7 +23,7 @@ apiVersion: flink.apache.org/v1beta1
 kind: FlinkDeployment
 metadata: {name: flink}
 spec:
-  image: flink-jobs:0.3.2   # scripts/build.py takes the name and version from here
+  image: flink-jobs:0.3.3   # scripts/build.py takes the name and version from here
   imagePullPolicy: Never
   flinkVersion: v2_3
   mode: standalone
@@ -32,6 +32,8 @@ spec:
   taskManager: {replicas: 1, resource: {cpu: 0.5, memory: 2304m}}
   flinkConfiguration:
     taskmanager.numberOfTaskSlots: "4"   # one per job, and one for a replay or a test
+    # Python takes about 190 MB per job from the managed part, so Java's heap gets less than usual.
+    taskmanager.memory.managed.fraction: "0.55"
     parallelism.default: "1"
     execution.checkpointing.interval: 60 s
     execution.checkpointing.mode: EXACTLY_ONCE
