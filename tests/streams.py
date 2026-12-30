@@ -23,18 +23,26 @@ def nanos(ms: int) -> str:
 
 
 def request(
-    service: str, at: int, number: int = 0, *, failed: bool = False, asks: str = "", late: int = 0
+    service: str,
+    at: int,
+    number: int = 0,
+    *,
+    failed: bool = False,
+    asks: str = "",
+    how: str = "server.address",
+    name: str = "charge",
+    late: int = 0,
 ) -> Came:
     """A span of 10 ms that ends at a time: an answer, or a call of another service."""
     span = {
         "traceId": f"{at:020x}{number:012x}",
         "spanId": f"{number:016x}",
-        "name": "charge",
+        "name": name,
         "kind": CLIENT if asks else SERVER,
         "startTimeUnixNano": nanos(at - 10),
         "endTimeUnixNano": nanos(at),
         "status": {"code": 2} if failed else {},
-        "attributes": [{"key": "server.address", "value": {"stringValue": asks}}] if asks else [],
+        "attributes": [{"key": how, "value": {"stringValue": asks}}] if asks else [],
     }
     return "otel.spans", _otlp("Spans", "spans", {"service.name": service}, span), at + late
 

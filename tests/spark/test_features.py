@@ -23,7 +23,8 @@ from lakehouse.spark.features import (
 
 ROOT = Path(__file__).resolve().parents[2]
 NOON = datetime(2026, 10, 1, 12, tzinfo=UTC)
-SPAN = """trace_id string, span_id string, parent_span_id string, service string, kind string,
+SPAN = """trace_id string, span_id string, parent_span_id string, service string, name string,
+    kind string,
     start_time timestamp, duration_ms double, status string, attributes map<string, string>,
     source string, arrived timestamp"""
 LOG = """service string, time timestamp, level string, template_id string, message string,
@@ -55,12 +56,13 @@ def span(
     late: float = 0,
     names: str = "",
     source: str = "shop",
+    does: str = "charge",
 ) -> tuple[Any, ...]:
     """A span that starts so long after noon and arrives as it ends, or so many minutes later."""
     start = at(minutes)
     came = start + timedelta(milliseconds=ms, minutes=late)
     attributes = {"server.address": names} if names else {}
-    return ("t", "s", None, service, kind, start, ms, status, attributes, source, came)
+    return ("t", "s", None, service, does, kind, start, ms, status, attributes, source, came)
 
 
 def frames(spark: SparkSession, rows: Rows, known_before: datetime | None = None) -> Any:
@@ -110,6 +112,18 @@ def test_a_service_that_is_down_is_seen_by_its_callers(spark: SparkSession) -> N
     assert not found["cart", 0].in_trouble  # a single error is none
     rows["spans"] *= 2
     assert windows(spark, rows, 0, 1)["cart", 0].in_trouble
+
+
+def test_a_connection_that_stays_open_is_no_request(spark: SparkSession) -> None:
+    """It ends with an error every ten minutes, and so nobody is in trouble."""
+    does, rpc = "flagd.evaluation.v2.Service/EventStream", "flagd.evaluation.v2.Service"
+    rows = empty()
+    rows["spans"] = [span(-1, "flagd", "error", does=does)] * 3 + [span(-1, "flagd")]
+    call = span(-1, "cart", "error", kind="client")
+    rows["spans"].append((*call[:9], {"rpc.service": rpc}, *call[10:]))  # names no service
+    found = windows(spark, rows, 0, 1)
+    assert {service for service, _ in found} == {"flagd", "cart"}
+    assert found["flagd", 0].error_ratio_5m == 0 and not found["flagd", 0].in_trouble
 
 
 def test_the_generator_counts_as_the_whole_shop(spark: SparkSession) -> None:
@@ -190,7 +204,7 @@ def made_up(rng: Random) -> Rows:
             names = {"server.address": rng.choice(("cart", "ad", "valkey-cart"))}
             ms = rng.choice((5.0, 900.0, 90000.0))
             rows["spans"].append(
-                ("t", "s", None, service, kind, start, ms, status, names, "shop", came)
+                ("t", "s", None, service, "charge", kind, start, ms, status, names, "shop", came)
             )
         for _ in range(60):
             start, came = when()
@@ -262,8 +276,21 @@ def test_a_call_is_judged_by_what_was_there(spark: SparkSession) -> None:
     rows = []
     for trace, came in (("soon", at(1)), ("late", at(9))):
         rows += [
-            (trace, "1", None, "checkout", "client", NOON, 5.0, "ok", names, "shop", at(1)),
-            (trace, "2", "1", "cart", "server", NOON, 3.0, "error", {}, "shop", came),
+            (
+                trace,
+                "1",
+                None,
+                "checkout",
+                "charge",
+                "client",
+                NOON,
+                5.0,
+                "ok",
+                names,
+                "shop",
+                at(1),
+            ),
+            (trace, "2", "1", "cart", "charge", "server", NOON, 3.0, "error", {}, "shop", came),
         ]
     found = calls(spark.createDataFrame(rows, SPAN)).orderBy("trace_id").collect()
     assert [(r.failed, r.known_failed) for r in found] == [(True, False), (True, True)]

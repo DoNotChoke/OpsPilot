@@ -21,7 +21,7 @@ class SubmitError(Exception):
 
 def manifest(name: str, script: str, *args: str) -> dict[str, Any]:
     """A job like the ones of the cluster, with another script. It never uses an old state."""
-    found: dict[str, Any] = copy.deepcopy(yaml.safe_load(JOBS.read_text()))
+    found: dict[str, Any] = copy.deepcopy(next(yaml.safe_load_all(JOBS.read_text())))
     found["metadata"] = {"name": name, "namespace": "lakehouse"}
     job = found["spec"]["job"]
     job["args"] = [*job["args"][:-1], f"/app/streaming/flink/{script}", *args]

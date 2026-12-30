@@ -12,3 +12,29 @@ spec:
     parallelism: 1
     upgradeMode: savepoint
     state: running
+---
+apiVersion: flink.apache.org/v1beta1
+kind: FlinkSessionJob
+metadata: {name: log-templates}
+spec:
+  deploymentName: flink
+  job:
+    jarURI: file:///opt/flink/artifacts/flink-python.jar
+    entryClass: org.apache.flink.client.python.PythonDriver
+    args: [-pyclientexec, python, -pyexec, python, -py, /app/streaming/flink/log_templates/job.py]
+    parallelism: 1
+    upgradeMode: savepoint
+    state: running
+---
+apiVersion: flink.apache.org/v1beta1
+kind: FlinkSessionJob
+metadata: {name: change-cep}
+spec:
+  deploymentName: flink
+  job:
+    jarURI: file:///opt/flink/artifacts/flink-python.jar
+    entryClass: org.apache.flink.client.python.PythonDriver
+    args: [-pyclientexec, python, -pyexec, python, -py, /app/streaming/flink/change_cep/job.py]
+    parallelism: 1
+    upgradeMode: savepoint
+    state: running
